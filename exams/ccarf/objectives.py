@@ -12,6 +12,14 @@ CONTENT_DATE = "2026-11"  # month the questions were last checked; the pages war
 SIM_CASES = 4  # the real exam: four scenarios of 15 questions
 SIM_QUESTIONS = 60
 SIM_MINUTES = 120
+SIM_PER_CASE = 15  # the simulation draws 15 questions from each scenario's pool
+# start screen: the student chooses a question set first (scenario questions form the 'sim' track)
+TRACKS = (
+    ("bank", "Generated question bank",
+     "Standalone practice questions written from public Anthropic documentation. Practice mode with instant feedback, filters per domain and difficulty."),
+    ("sim", "Exam simulation: Michael's exam of 30 November 2026",
+     "Four scenarios with 15 questions each (60 questions, 120 minutes), reconstructed from one candidate's report of the exam taken on 30 November 2026 and from the Anthropic documentation. These are not the real exam questions."),
+)
 
 # Source: MichaelAanraad/CCAF d1.js to d5.js (150 questions; unofficial, community-reported domain weights), converted 2026-11-18.
 DOMAINS = {
@@ -39,13 +47,13 @@ GROUPS = {
         "Context Management & Reliability",
     ]),
 }
-TOTAL = 210  # question bank size; validate.py and build.py check against it
+TOTAL = 270  # question bank size; validate.py and build.py check against it
 OVERRIDE = {
-    "1.1.1": 38,
-    "2.1.1": 42,
-    "3.1.1": 43,
-    "4.1.1": 42,
-    "5.1.1": 45,
+    "1.1.1": 51,
+    "2.1.1": 53,
+    "3.1.1": 54,
+    "4.1.1": 53,
+    "5.1.1": 59,
 }
 
 

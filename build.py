@@ -44,7 +44,10 @@ data = {
              # optional simulation shape: SIM_CASES (case sections), SIM_QUESTIONS, SIM_MINUTES in objectives.py
              "sim": {k: v for k, v in (("cases", getattr(_settings, "SIM_CASES", None)),
                                        ("questions", getattr(_settings, "SIM_QUESTIONS", None)),
-                                       ("minutes", getattr(_settings, "SIM_MINUTES", None))) if v}},
+                                       ("perCase", getattr(_settings, "SIM_PER_CASE", None)),
+                                       ("minutes", getattr(_settings, "SIM_MINUTES", None))) if v},
+             # optional start screen: TRACKS = (("bank", "title", "text"), ("sim", "title", "text")) in objectives.py
+             "tracks": [{"id": i, "title": t, "text": x} for i, t, x in getattr(_settings, "TRACKS", ())]},
     "domains": {k: {"title": t, "weight": w} for k, (t, w) in DOMAINS.items()},
     "objectives": {k: t for k, (t, _) in objectives().items()},
     "questions": qs,

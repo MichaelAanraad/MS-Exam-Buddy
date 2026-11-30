@@ -167,8 +167,8 @@ def check(qs, groups):
             err.append(f"{i}: non-ASCII in stem or choices")
 
     # case studies and problem-solution series must be real groups
-    # relaxed exams may keep a larger shared context (the CCAR-F exam has 15 questions per scenario)
-    for key, lo, hi in (("case", 4, 20 if RELAXED_STYLE else 6), ("series", 3, 4)):
+    # relaxed exams may keep a larger shared context or scenario pool (CCAR-F: 15 per scenario in the exam, 30 in the pool)
+    for key, lo, hi in (("case", 4, 40 if RELAXED_STYLE else 6), ("series", 3, 4)):
         for g, c in Counter(q[key] for q in qs if q.get(key)).items():
             if not lo <= c <= hi:
                 err.append(f"{key} {g}: {c} questions, need {lo}-{hi}")

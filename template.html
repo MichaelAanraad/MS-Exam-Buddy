@@ -85,6 +85,8 @@ a { color: var(--accent); }
 .note { border-left: 4px solid var(--accent); padding: 8px 12px; background: var(--chip); border-radius: 6px; margin-bottom: 12px; font-size: .9rem; }
 .rv { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
 .rv button { text-align: left; font-weight: 500; }
+.track { display: block; width: 100%; text-align: left; margin: 0 0 12px; padding: 14px 16px; font-weight: 500; }
+.track .muted { color: inherit; opacity: .85; }
 /*__ACCENT__*/
 </style>
 </head>
@@ -100,7 +102,13 @@ a { color: var(--accent); }
 </main>
 <script>
 const DATA = /*__DATA__*/;
-const Q = DATA.questions, DOMAINS = DATA.domains, OBJ = DATA.objectives, CASES = DATA.cases || {};
+const QALL = DATA.questions, DOMAINS = DATA.domains, OBJ = DATA.objectives, CASES = DATA.cases || {};
+let Q = QALL;
+// optional start screen (TRACKS in objectives.py): the student picks a question set first.
+// Questions that belong to a case ("scenario") form the "sim" track, all others the "bank" track.
+const TRACKS = DATA.exam.tracks || [];
+const trackOf = q => q.case ? "sim" : "bank";
+let track = null;
 // per-exam storage prefix ("ai500" for AI-500), so several exams on one site keep separate progress
 const KEY = DATA.exam.id.toLowerCase().replace(/[^a-z0-9]/g, "");
 // optional per-exam simulation shape (SIM_CASES, SIM_QUESTIONS, SIM_MINUTES in objectives.py); default 1 case, 50 questions, 100 minutes
@@ -184,18 +192,34 @@ const item = q => ({ q, order: !q.choices ? [] : q.series ? [0, 1] : shuffle(q.c
 let S = null, tick = null;
 window.onbeforeunload = () => (S && S.mode === "exam" && !S.done ? true : undefined);
 
+function chooser() {
+  clearInterval(tick); S = null; track = null; Q = QALL;
+  $app.innerHTML = `
+  <div class="card">
+    <h2>What do you want to do?</h2>
+    <p class="muted">Choose a question set. You can come back here at any time.</p>
+    ${TRACKS.map(t => `<button type="button" class="track" data-t="${esc(t.id)}"><strong>${esc(t.title)}</strong><br>${esc(t.text)}<br><span class="muted">${QALL.filter(q => trackOf(q) === t.id).length} questions</span></button>`).join("")}
+  </div>`;
+  $$(".track").forEach(b => b.onclick = () => { track = b.dataset.t; Q = QALL.filter(q => trackOf(q) === track); home(); });
+}
+
 function home() {
+  if (TRACKS.length && !track) return chooser();
   clearInterval(tick); S = null;
-  const seen = Object.keys(history).length, wrong = Object.values(history).filter(v => !v).length;
-  const cfg = { d: Object.keys(DOMAINS), lv: ["easy", "medium", "hard"], n: "25", mode: "practice", pool: "all", ...store.get(KEY + ".cfg", {}) };
+  const ids = new Set(Q.map(q => q.id)), mine = Object.entries(history).filter(([k]) => ids.has(k));
+  const seen = mine.length, wrong = mine.filter(([, v]) => !v).length;
+  const tr = TRACKS.find(t => t.id === track);
+  const cfg = { d: Object.keys(DOMAINS), lv: ["easy", "medium", "hard"], n: "25", mode: track === "sim" ? "sim" : "practice", pool: "all", ...store.get(KEY + ".cfg", {}) };
+  if (track !== "sim" && TRACKS.length && cfg.mode === "sim") cfg.mode = "practice";
   const types = Object.entries(Q.reduce((a, q) => (a[q.case ? "case" : q.series ? "series" : q.type] = (a[q.case ? "case" : q.series ? "series" : q.type] || 0) + 1, a), {}));
   $app.innerHTML = `
+  ${tr ? `<div class="note"><strong>${esc(tr.title)}</strong><br>${esc(tr.text)} <button class="ghost" id="chtrack" type="button">Change</button></div>` : ""}
   <div class="card">
     <h2>New session</h2>
     <fieldset><legend>Mode</legend><select id="mode">
       <option value="practice" ${cfg.mode === "practice" ? "selected" : ""}>Practice (instant feedback)</option>
       <option value="exam" ${cfg.mode === "exam" ? "selected" : ""}>Exam (feedback at the end)</option>
-      <option value="sim" ${cfg.mode === "sim" ? "selected" : ""}>Exam simulation (${SIM.questions ?? 50} questions, ${SIM.minutes ?? 100} minutes)</option>
+      ${!TRACKS.length || track === "sim" ? `<option value="sim" ${cfg.mode === "sim" ? "selected" : ""}>Exam simulation (${SIM.questions ?? 50} questions, ${SIM.minutes ?? 100} minutes)</option>` : ""}
     </select>
     <p class="muted" id="simnote">Exam simulation ignores the filters below: questions are weighted by the study-guide domain percentages and include a problem-solution series and a case study in their own sections. No objective or difficulty hints, a countdown timer, mark for review, and a review screen per section. Once you leave a section you cannot return to it.</p>
     </fieldset>
@@ -228,6 +252,7 @@ function home() {
     document.getElementById("simnote").hidden = mode.value !== "sim";
   };
   mode.onchange = sync; sync();
+  if (tr) document.getElementById("chtrack").onclick = chooser;
   document.getElementById("start").onclick = start;
   document.getElementById("reset").onclick = () => { if (confirm("Reset all progress?")) { history = {}; store.set(KEY + ".history", history); home(); } };
 }
@@ -251,7 +276,11 @@ function simSections() {
   const caseIds = [...new Set(Q.filter(q => q.case).map(q => q.case))];
   const seriesIds = [...new Set(Q.filter(q => q.series).map(q => q.series))];
   // one case section per picked case (SIM.cases of them, default 1); every case is its own section
-  const cs = shuffle(caseIds).slice(0, SIM.cases ?? 1).map(c => grouped(Q.filter(q => q.case === c)));
+  // SIM.perCase: draw that many questions per case from a larger pool (the real exam shows 15 per scenario)
+  const cs = shuffle(caseIds).slice(0, SIM.cases ?? 1).map(c => {
+    const pool = Q.filter(q => q.case === c);
+    return grouped(SIM.perCase ? shuffle(pool).slice(0, SIM.perCase) : pool);
+  });
   const sr = seriesIds.length ? grouped(Q.filter(q => q.series === pick(seriesIds))) : [];
   const n = Math.max(0, (SIM.questions ?? 50) - cs.reduce((s, x) => s + x.length, 0) - sr.length);
   // domain share = midpoint of the study-guide weight range, largest remainder rounding
