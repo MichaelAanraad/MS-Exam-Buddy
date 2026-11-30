@@ -11,7 +11,8 @@ LEVEL = 1  # 1 entry/business, 2 associate, 3 expert
 CONTENT_DATE = "2026-11"  # month the questions were last checked; the pages warn after six months
 SIM_CASES = 4  # the real exam: four scenarios of 15 questions
 SIM_QUESTIONS = 60
-SIM_MINUTES = 120
+SIM_MINUTES = 120
+SIM_PASS = 720  # reported pass mark
 SIM_PER_CASE = 15  # the simulation draws 15 questions from each scenario's pool
 # start screen: the student chooses a question set first (scenario questions form the 'sim' track)
 TRACKS = (

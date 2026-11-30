@@ -45,7 +45,8 @@ data = {
              "sim": {k: v for k, v in (("cases", getattr(_settings, "SIM_CASES", None)),
                                        ("questions", getattr(_settings, "SIM_QUESTIONS", None)),
                                        ("perCase", getattr(_settings, "SIM_PER_CASE", None)),
-                                       ("minutes", getattr(_settings, "SIM_MINUTES", None))) if v},
+                                       ("minutes", getattr(_settings, "SIM_MINUTES", None)),
+                                       ("pass", getattr(_settings, "SIM_PASS", None))) if v},
              # optional start screen: TRACKS = (("bank", "title", "text"), ("sim", "title", "text")) in objectives.py
              "tracks": [{"id": i, "title": t, "text": x} for i, t, x in getattr(_settings, "TRACKS", ())]},
     "domains": {k: {"title": t, "weight": w} for k, (t, w) in DOMAINS.items()},

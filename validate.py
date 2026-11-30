@@ -20,6 +20,9 @@ IMPORTED_SINGLE_EXPLANATION = bool(getattr(_settings, "IMPORTED_SINGLE_EXPLANATI
 # Python-only, multi-stem, giveaway and minimum-explanation-length checks only; ASCII, explanations, refs
 # and coverage still apply.
 RELAXED_STYLE = bool(getattr(_settings, "RELAXED_STYLE", False))
+# Opt-in per exam: scenario pools (up to 40 questions per case) with a plain 5-10 line context instead of
+# a sectioned case study. Implied by RELAXED_STYLE; on its own it does not relax any style check.
+PLAIN_SCENARIOS = RELAXED_STYLE or bool(getattr(_settings, "PLAIN_SCENARIOS", False))
 REF_PREFIXES = tuple(getattr(_settings, "REF_PREFIXES", ("https://learn.microsoft.com/",)))
 DIFF = ("easy", "medium", "hard")
 TYPES = ("single", "multi", "yesno", "order", "dragdrop", "dropdown")
@@ -167,15 +170,15 @@ def check(qs, groups):
             err.append(f"{i}: non-ASCII in stem or choices")
 
     # case studies and problem-solution series must be real groups
-    # relaxed exams may keep a larger shared context or scenario pool (CCAR-F: 15 per scenario in the exam, 30 in the pool)
-    for key, lo, hi in (("case", 4, 40 if RELAXED_STYLE else 6), ("series", 3, 4)):
+    # exams with scenario pools may keep larger groups (CCAR-F: 15 per scenario in the exam, 30 in the pool)
+    for key, lo, hi in (("case", 4, 40 if PLAIN_SCENARIOS else 6), ("series", 3, 4)):
         for g, c in Counter(q[key] for q in qs if q.get(key)).items():
             if not lo <= c <= hi:
                 err.append(f"{key} {g}: {c} questions, need {lo}-{hi}")
     for c in cases.values():
         secs = c.get("sections", [])
         lines = c.get("lines")
-        if RELAXED_STYLE and lines is not None:  # plain scenario: 5-10 short lines shown next to the questions
+        if PLAIN_SCENARIOS and lines is not None:  # plain scenario: 5-10 short lines shown next to the questions
             if not c.get("title") or not 5 <= len(lines) <= 10 or any(not isinstance(x, str) or not x.strip() for x in lines):
                 err.append(f"case {c.get('id')}: a plain scenario needs a title and 5-10 non-empty lines")
         elif not c.get("title") or len(secs) < 3 or any(len(s) != 2 or not s[1].strip() for s in secs):

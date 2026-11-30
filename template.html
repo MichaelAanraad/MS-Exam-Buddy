@@ -283,10 +283,12 @@ function simSections() {
   const caseIds = [...new Set(Q.filter(q => q.case).map(q => q.case))];
   const seriesIds = [...new Set(Q.filter(q => q.series).map(q => q.series))];
   // one case section per picked case (SIM.cases of them, default 1); every case is its own section
-  // SIM.perCase: draw that many questions per case from a larger pool (the real exam shows 15 per scenario)
+  // SIM.perCase: draw that many questions per case from a larger pool (the real exam shows 15 per scenario);
+  // a number applies to every case, an object maps case id -> count (scenarios weighted by domain)
   const cs = shuffle(caseIds).slice(0, SIM.cases ?? 1).map(c => {
     const pool = Q.filter(q => q.case === c);
-    return grouped(SIM.perCase ? shuffle(pool).slice(0, SIM.perCase) : pool);
+    const per = typeof SIM.perCase === "object" ? SIM.perCase[c] : SIM.perCase;
+    return grouped(per ? shuffle(pool).slice(0, per) : pool);
   });
   const sr = seriesIds.length ? grouped(Q.filter(q => q.series === pick(seriesIds))) : [];
   const n = Math.max(0, (SIM.questions ?? 50) - cs.reduce((s, x) => s + x.length, 0) - sr.length);
@@ -346,7 +348,7 @@ function intro() {
     <div class="chips"><span class="chip">Section ${S.sec + 1} of ${S.secs.length}</span>${clockChip()}</div>
     <h2>${{ std: "Questions", series: "Problem-solution series", case: plain ? "Scenario" : "Case study" }[sec.kind]}</h2>
     <p>${esc(text)}</p>
-    ${S.sec === 0 ? `<p class="muted">${S.items.length} questions in total, ${SIM.minutes ?? 100} minutes. Passing score: 700 on a scale of 1 to 1000.</p>` : ""}
+    ${S.sec === 0 ? `<p class="muted">${S.items.length} questions in total, ${SIM.minutes ?? 100} minutes. Passing score: ${SIM.pass ?? 700} on a scale of 1 to 1000.</p>` : ""}
     <div class="actions"><button id="go" type="button">Start section</button></div></div>`;
   document.getElementById("go").onclick = () => { S.i = sec.start; S.tab = 0; show(); };
 }
@@ -590,7 +592,7 @@ function result() {
     <h2>Results</h2>
     <div class="big">${pct}%</div>
     <p>${+pts.toFixed(1)} of ${xs.length} points${S.sim ? `, ${mins} minutes used` : ""}. Multi-part questions earn partial credit.
-      ${pct >= 70 ? "Around passing level." : "Below passing level."} <span class="muted">The real exam reports a scaled score where 700 of 1000 passes; that is not exactly 70% correct.</span></p>
+      ${pct >= (SIM.pass ?? 700) / 10 ? "Around passing level." : "Below passing level."} <span class="muted">The real exam reports a scaled score where ${SIM.pass ?? 700} of 1000 passes; that is not exactly ${(SIM.pass ?? 700) / 10}% correct.</span></p>
     <table><tr><th>Domain</th><th>Points</th><th>%</th></tr>${per}</table>
     <div class="actions">
       ${wrong.length ? `<button id="rwrong" type="button">Review ${wrong.length} mistakes</button>` : ""}
