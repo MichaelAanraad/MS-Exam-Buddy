@@ -167,13 +167,18 @@ def check(qs, groups):
             err.append(f"{i}: non-ASCII in stem or choices")
 
     # case studies and problem-solution series must be real groups
-    for key, lo, hi in (("case", 4, 6), ("series", 3, 4)):
+    # relaxed exams may keep a larger shared context or scenario pool (CCAR-F: 15 per scenario in the exam, 30 in the pool)
+    for key, lo, hi in (("case", 4, 40 if RELAXED_STYLE else 6), ("series", 3, 4)):
         for g, c in Counter(q[key] for q in qs if q.get(key)).items():
             if not lo <= c <= hi:
                 err.append(f"{key} {g}: {c} questions, need {lo}-{hi}")
     for c in cases.values():
         secs = c.get("sections", [])
-        if not c.get("title") or len(secs) < 3 or any(len(s) != 2 or not s[1].strip() for s in secs):
+        lines = c.get("lines")
+        if RELAXED_STYLE and lines is not None:  # plain scenario: 5-10 short lines shown next to the questions
+            if not c.get("title") or not 5 <= len(lines) <= 10 or any(not isinstance(x, str) or not x.strip() for x in lines):
+                err.append(f"case {c.get('id')}: a plain scenario needs a title and 5-10 non-empty lines")
+        elif not c.get("title") or len(secs) < 3 or any(len(s) != 2 or not s[1].strip() for s in secs):
             err.append(f"case {c.get('id')}: needs a title and >=3 [heading, text] sections")
         if re.search(r"[^\x00-\x7f]", json.dumps(c, ensure_ascii=False)):
             err.append(f"case {c.get('id')}: non-ASCII text")

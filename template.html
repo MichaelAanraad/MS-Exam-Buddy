@@ -85,6 +85,15 @@ a { color: var(--accent); }
 .note { border-left: 4px solid var(--accent); padding: 8px 12px; background: var(--chip); border-radius: 6px; margin-bottom: 12px; font-size: .9rem; }
 .rv { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
 .rv button { text-align: left; font-weight: 500; }
+main:has(.split) { max-width: 1100px; }
+.split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: stretch; }
+.ctx { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; background: var(--bg); }
+.ctx h3 { margin: 0 0 8px; font-size: 1rem; }
+.ctx p { margin: 0 0 8px; }
+.ctx p:last-child { margin-bottom: 0; }
+@media (max-width: 760px) { .split { grid-template-columns: 1fr; } .ctx { position: static; } }
+.track { display: block; width: 100%; text-align: left; margin: 0 0 12px; padding: 14px 16px; font-weight: 500; }
+.track .muted { color: inherit; opacity: .85; }
 /*__ACCENT__*/
 </style>
 </head>
@@ -100,9 +109,17 @@ a { color: var(--accent); }
 </main>
 <script>
 const DATA = /*__DATA__*/;
-const Q = DATA.questions, DOMAINS = DATA.domains, OBJ = DATA.objectives, CASES = DATA.cases || {};
+const QALL = DATA.questions, DOMAINS = DATA.domains, OBJ = DATA.objectives, CASES = DATA.cases || {};
+let Q = QALL;
+// optional start screen (TRACKS in objectives.py): the student picks a question set first.
+// Questions that belong to a case ("scenario") form the "sim" track, all others the "bank" track.
+const TRACKS = DATA.exam.tracks || [];
+const trackOf = q => q.case ? "sim" : "bank";
+let track = null;
 // per-exam storage prefix ("ai500" for AI-500), so several exams on one site keep separate progress
 const KEY = DATA.exam.id.toLowerCase().replace(/[^a-z0-9]/g, "");
+// optional per-exam simulation shape (SIM_CASES, SIM_QUESTIONS, SIM_MINUTES in objectives.py); default 1 case, 50 questions, 100 minutes
+const SIM = DATA.exam.sim || {};
 const $app = document.getElementById("app");
 const $$ = s => [...$app.querySelectorAll(s)];
 // notice (set per category in build.py) and content date (CONTENT_DATE in objectives.py); the date ages by itself
@@ -182,18 +199,34 @@ const item = q => ({ q, order: !q.choices ? [] : q.series ? [0, 1] : shuffle(q.c
 let S = null, tick = null;
 window.onbeforeunload = () => (S && S.mode === "exam" && !S.done ? true : undefined);
 
+function chooser() {
+  clearInterval(tick); S = null; track = null; Q = QALL;
+  $app.innerHTML = `
+  <div class="card">
+    <h2>What do you want to do?</h2>
+    <p class="muted">Choose a question set. You can come back here at any time.</p>
+    ${TRACKS.map(t => `<button type="button" class="track" data-t="${esc(t.id)}"><strong>${esc(t.title)}</strong><br>${esc(t.text)}<br><span class="muted">${QALL.filter(q => trackOf(q) === t.id).length} questions</span></button>`).join("")}
+  </div>`;
+  $$(".track").forEach(b => b.onclick = () => { track = b.dataset.t; Q = QALL.filter(q => trackOf(q) === track); home(); });
+}
+
 function home() {
+  if (TRACKS.length && !track) return chooser();
   clearInterval(tick); S = null;
-  const seen = Object.keys(history).length, wrong = Object.values(history).filter(v => !v).length;
-  const cfg = { d: Object.keys(DOMAINS), lv: ["easy", "medium", "hard"], n: "25", mode: "practice", pool: "all", ...store.get(KEY + ".cfg", {}) };
+  const ids = new Set(Q.map(q => q.id)), mine = Object.entries(history).filter(([k]) => ids.has(k));
+  const seen = mine.length, wrong = mine.filter(([, v]) => !v).length;
+  const tr = TRACKS.find(t => t.id === track);
+  const cfg = { d: Object.keys(DOMAINS), lv: ["easy", "medium", "hard"], n: "25", mode: track === "sim" ? "sim" : "practice", pool: "all", ...store.get(KEY + ".cfg", {}) };
+  if (track !== "sim" && TRACKS.length && cfg.mode === "sim") cfg.mode = "practice";
   const types = Object.entries(Q.reduce((a, q) => (a[q.case ? "case" : q.series ? "series" : q.type] = (a[q.case ? "case" : q.series ? "series" : q.type] || 0) + 1, a), {}));
   $app.innerHTML = `
+  ${tr ? `<div class="note"><strong>${esc(tr.title)}</strong><br>${esc(tr.text)} <button class="ghost" id="chtrack" type="button">Change</button></div>` : ""}
   <div class="card">
     <h2>New session</h2>
     <fieldset><legend>Mode</legend><select id="mode">
       <option value="practice" ${cfg.mode === "practice" ? "selected" : ""}>Practice (instant feedback)</option>
       <option value="exam" ${cfg.mode === "exam" ? "selected" : ""}>Exam (feedback at the end)</option>
-      <option value="sim" ${cfg.mode === "sim" ? "selected" : ""}>Exam simulation (50 questions, 100 minutes)</option>
+      ${!TRACKS.length || track === "sim" ? `<option value="sim" ${cfg.mode === "sim" ? "selected" : ""}>Exam simulation (${SIM.questions ?? 50} questions, ${SIM.minutes ?? 100} minutes)</option>` : ""}
     </select>
     <p class="muted" id="simnote">Exam simulation ignores the filters below: questions are weighted by the study-guide domain percentages and include a problem-solution series and a case study in their own sections. No objective or difficulty hints, a countdown timer, mark for review, and a review screen per section. Once you leave a section you cannot return to it.</p>
     </fieldset>
@@ -226,6 +259,7 @@ function home() {
     document.getElementById("simnote").hidden = mode.value !== "sim";
   };
   mode.onchange = sync; sync();
+  if (tr) document.getElementById("chtrack").onclick = chooser;
   document.getElementById("start").onclick = start;
   document.getElementById("reset").onclick = () => { if (confirm("Reset all progress?")) { history = {}; store.set(KEY + ".history", history); home(); } };
 }
@@ -248,16 +282,21 @@ function grouped(qs) {
 function simSections() {
   const caseIds = [...new Set(Q.filter(q => q.case).map(q => q.case))];
   const seriesIds = [...new Set(Q.filter(q => q.series).map(q => q.series))];
-  const cs = caseIds.length ? grouped(Q.filter(q => q.case === pick(caseIds))) : [];
+  // one case section per picked case (SIM.cases of them, default 1); every case is its own section
+  // SIM.perCase: draw that many questions per case from a larger pool (the real exam shows 15 per scenario)
+  const cs = shuffle(caseIds).slice(0, SIM.cases ?? 1).map(c => {
+    const pool = Q.filter(q => q.case === c);
+    return grouped(SIM.perCase ? shuffle(pool).slice(0, SIM.perCase) : pool);
+  });
   const sr = seriesIds.length ? grouped(Q.filter(q => q.series === pick(seriesIds))) : [];
-  const n = 50 - cs.length - sr.length;
+  const n = Math.max(0, (SIM.questions ?? 50) - cs.reduce((s, x) => s + x.length, 0) - sr.length);
   // domain share = midpoint of the study-guide weight range, largest remainder rounding
   const w = Object.entries(DOMAINS).map(([k, d]) => { const [a, b] = d.weight.match(/\d+/g).map(Number); return [k, (a + (b ?? a)) / 2]; });
   const tot = w.reduce((s, [, x]) => s + x, 0);
   const cnt = w.map(([k, x]) => ({ k, c: Math.floor(n * x / tot), r: (n * x / tot) % 1 }));
   [...cnt].sort((a, b) => b.r - a.r).slice(0, n - cnt.reduce((s, x) => s + x.c, 0)).forEach(x => x.c++);
   const std = shuffle(cnt.flatMap(({ k, c }) => shuffle(Q.filter(q => isStd(q) && dom(q) === k)).slice(0, c)));
-  return [["std", std], ["series", sr], ["case", cs]].filter(([, xs]) => xs.length);
+  return [["std", std], ["series", sr], ...cs.map(xs => ["case", xs])].filter(([, xs]) => xs.length);
 }
 
 function start() {
@@ -280,7 +319,7 @@ function start() {
   secs.forEach(([kind, qs]) => { sections.push({ kind, start: items.length, end: items.length + qs.length }); items.push(...qs.map(item)); });
   S = { mode: mode === "practice" ? "practice" : "exam", sim: mode === "sim", items, secs: sections, sec: 0, i: 0, tab: 0, sel: null, t0: Date.now() };
   if (S.sim) {
-    S.deadline = Date.now() + 100 * 60000;
+    S.deadline = Date.now() + (SIM.minutes ?? 100) * 60000;
     tick = setInterval(() => {
       const left = S.deadline - Date.now(), el = document.getElementById("clock");
       if (left <= 0) { alert("Time is up. Your exam is submitted."); return finish(); }
@@ -295,23 +334,29 @@ const clockChip = () => S.deadline ? `<span class="chip clock" id="clock">${cloc
 
 function intro() {
   const sec = S.secs[S.sec], n = sec.end - sec.start;
+  const plain = sec.kind === "case" && simpleCase(S.items[sec.start].q.case);
   const text = {
     std: `This section contains ${n} questions. You can move back and forth, mark questions for review, and change your answers until you finish the section. When you finish it, you cannot return to it.`,
     series: `This section contains a problem-solution series of ${n} questions. ${SERIES_NOTE}`,
-    case: `This section contains a case study with ${n} questions. Each question uses the same scenario; use the tabs to read the parts of the case study. You can move between the questions of this case study until you finish the section.`,
+    case: plain
+      ? `This section contains ${n} questions about one scenario. The scenario stays visible next to every question. You can move between the questions of this section until you finish it.`
+      : `This section contains a case study with ${n} questions. Each question uses the same scenario; use the tabs to read the parts of the case study. You can move between the questions of this case study until you finish the section.`,
   }[sec.kind];
   $app.innerHTML = `<div class="card">
     <div class="chips"><span class="chip">Section ${S.sec + 1} of ${S.secs.length}</span>${clockChip()}</div>
-    <h2>${{ std: "Questions", series: "Problem-solution series", case: "Case study" }[sec.kind]}</h2>
+    <h2>${{ std: "Questions", series: "Problem-solution series", case: plain ? "Scenario" : "Case study" }[sec.kind]}</h2>
     <p>${esc(text)}</p>
-    ${S.sec === 0 ? `<p class="muted">${S.items.length} questions in total, 100 minutes. Passing score: 700 on a scale of 1 to 1000.</p>` : ""}
+    ${S.sec === 0 ? `<p class="muted">${S.items.length} questions in total, ${SIM.minutes ?? 100} minutes. Passing score: 700 on a scale of 1 to 1000.</p>` : ""}
     <div class="actions"><button id="go" type="button">Start section</button></div></div>`;
   document.getElementById("go").onclick = () => { S.i = sec.start; S.tab = 0; show(); };
 }
 
 // ---------- question ----------
+// a case with "lines" is a plain scenario: a few lines on the left, the question on the right
+const simpleCase = id => !!(CASES[id] && CASES[id].lines);
 function casePanel(id) {
   const c = CASES[id]; if (!c) return "";
+  if (c.lines) return `<aside class="ctx"><h3>${esc(c.title || "Scenario")}</h3><p>${inline(c.lines.join(" "))}</p></aside>`;  // one running text
   const t = Math.min(S.tab, c.sections.length - 1);
   return `<details class="case" ${S.caseClosed ? "" : "open"}><summary><strong>Case study: ${esc(c.title)}</strong></summary>
     <div class="tabs">${c.sections.map(([h], k) => `<button type="button" class="ghost sm" data-tab="${k}" aria-pressed="${k === t}">${esc(h)}</button>`).join("")}</div>
@@ -433,12 +478,13 @@ function show(keep) {
       ${it.mark ? `<span class="chip">Marked for review</span>` : ""}
       ${clockChip()}
     </div>
-    ${q.case ? casePanel(q.case) : ""}
+    ${simpleCase(q.case) ? `<div class="split">${casePanel(q.case)}<div class="qcol">` : (q.case ? casePanel(q.case) : "")}
     ${q.series ? `<div class="note">${esc(SERIES_NOTE)}</div>` : ""}
     <div class="stem">${stemHTML(it, lock, reveal)}</div>
     ${answerHTML(it, lock, reveal)}
     ${reveal ? feedback(it) : ""}
     <div class="actions">${practice ? navPractice(it) : navExam(it, sec)}</div>
+    ${simpleCase(q.case) ? "</div></div>" : ""}
   </div>`;
   bindAnswer(it, lock);
   $$("[data-tab]").forEach(b => b.onclick = () => { S.tab = +b.dataset.tab; show(true); });

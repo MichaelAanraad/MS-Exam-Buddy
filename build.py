@@ -40,7 +40,14 @@ if not partial and (err or len(qs) != TOTAL):
 
 data = {
     "exam": {"id": EXAM, "title": EXAM_TITLE, "notice": _style[2] if _style else "",
-             "contentDate": getattr(_settings, "CONTENT_DATE", "")},
+             "contentDate": getattr(_settings, "CONTENT_DATE", ""),
+             # optional simulation shape: SIM_CASES (case sections), SIM_QUESTIONS, SIM_MINUTES in objectives.py
+             "sim": {k: v for k, v in (("cases", getattr(_settings, "SIM_CASES", None)),
+                                       ("questions", getattr(_settings, "SIM_QUESTIONS", None)),
+                                       ("perCase", getattr(_settings, "SIM_PER_CASE", None)),
+                                       ("minutes", getattr(_settings, "SIM_MINUTES", None))) if v},
+             # optional start screen: TRACKS = (("bank", "title", "text"), ("sim", "title", "text")) in objectives.py
+             "tracks": [{"id": i, "title": t, "text": x} for i, t, x in getattr(_settings, "TRACKS", ())]},
     "domains": {k: {"title": t, "weight": w} for k, (t, w) in DOMAINS.items()},
     "objectives": {k: t for k, (t, _) in objectives().items()},
     "questions": qs,

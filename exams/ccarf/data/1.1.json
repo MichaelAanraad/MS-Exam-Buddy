@@ -736,5 +736,406 @@
    "Incorrect: Fewer calls is not the same as correct outcomes."
   ],
   "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "1.1.1-31",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The system prompt already calls a skipped step a serious violation in capitals, yet 3.1 percent of audited chats called issue_refund before get_order_status. issue_refund cannot be reversed. You need to guarantee that the agent never calls issue_refund before the earlier steps of the required order have run. Which change should you make?",
+  "choices": [
+   "Add five example chats to the system prompt that show customer lookup, order lookup, status check and refund in the required order",
+   "Add a second Claude call after each chat that audits the order of the tool calls and flags every chat with a skipped step for review",
+   "Track completed steps per chat in the service and reject a call whose earlier step is missing, naming that step in the error",
+   "Move the required order to the end of the system prompt as a numbered list and call a skipped step a serious violation"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The current prompt already calls a skipped step a serious violation in capitals, yet 3.1 percent of chats still skip one, so more wording only lowers the rate. A check in the service is a deterministic gate, and the error tells the model which tool to run next. An after-the-fact audit finds a wrong refund only after the irreversible issue_refund call has run.",
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.1-32",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-support",
+  "stem": "An audit found 41 chats in which the agent kept replying after escalate_to_human, and chats in which the customer saw an empty reply because the loop reached its limit of 12 iterations per customer message. The widget allows 30 seconds per reply. Which change should you make to the loop in the service?",
+  "choices": [
+   "End the loop as soon as issue_refund or escalate_to_human has run, and ask the customer to open a new chat for more help",
+   "End the loop when the assistant text mentions a human agent, and return the last assistant text when the iteration limit is reached",
+   "Raise the iteration limit from 12 to 30 and end the loop only when stop_reason is end_turn",
+   "After escalate_to_human succeeds, send a fixed handoff message and end the loop; at the iteration limit, escalate from the service"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The loop normally continues on tool_use and ends on end_turn, but the policy adds a terminal case: after escalation the customer must receive no further automated replies, so the service ends the loop itself. Reaching the limit must produce a handoff, not an empty reply. Ending after issue_refund leaves no refund confirmation, parsing the text for a human is fragile, and a higher limit cannot fit in the 30-second widget window.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "id": "1.1.1-33",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "case": "C-support",
+  "stem": "A colleague proposes design changes for the agent. The order of the first three tools is fixed, but customers raise different problems, may discuss several orders and may not need a refund. The system prompt describes the order, yet 3.1 percent of chats still skip a step. Which two statements about the design are correct? Select 2.",
+  "choices": [
+   "The service can enforce the order of the first three tools in code, while the model still decides what to ask and say in the conversation",
+   "Because the order is fixed, the chat should be a hard-coded pipeline of four sequential model calls, with no tool loop and no free conversation",
+   "Because the system prompt already describes the required order, code-level checks on the tool calls are redundant and only add latency",
+   "Whether issue_refund runs depends on the delivery state and the request, so the model keeps that decision, within code-checked limits",
+   "Because the client ID comes from the widget session, get_customer can be dropped and the agent can start with get_order"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "This design combines a fixed order for the lookups with open conversation: customers raise different problems, discuss several orders and may not need a refund, so a loop with code-enforced prerequisites fits better than a rigid pipeline. The prompt alone already fails in 3.1 percent of chats, so code checks are not redundant, and dropping get_customer would break the required order.",
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.1-34",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-support",
+  "stem": "For order 88213 (EUR 64), get_customer, get_order and get_order_status have run, and the carrier status is delivered on 3 November. The customer now writes that the parcel never arrived and asks for a refund. Which action should the agent take next?",
+  "choices": [
+   "Call escalate_to_human with the verified order facts, because the claim conflicts with the carrier status",
+   "Call issue_refund for EUR 64, because the customer reports a loss and the amount is below the EUR 100 limit",
+   "Call get_order_status again to confirm that the carrier did not record the delivery by mistake",
+   "Tell the customer that delivery is confirmed and end the chat without offering any other option for help"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The policy sends a not-received claim against a delivered status to a human, and a refund requires a verified delivery state that supports the claim. A second get_order_status call is billed and would return the same carrier state. Ending the chat with no option leaves the customer without a path and lowers escalation accuracy.",
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.1-35",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "About 600 new or amended contracts are processed each night, and a team of paralegals is available for manual review. The contract management system rejects invalid records. Where should a second pass and a human review step belong in the nightly flow so that the contract management system receives only verified records?",
+  "choices": [
+   "Run a second extraction over every contract and let a paralegal review only the records on which the two passes give different values for any field",
+   "Validate in code, re-submit only the failures with the errors fed back, and send records that still fail to a paralegal queue with reasons",
+   "Send every record to a paralegal for review before the record is released to the contract management system and to the nightly finance feed",
+   "Send valid and invalid records to the contract management system and let a paralegal correct the records that it rejects, one by one"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The second pass belongs where code has found a specific failure, so that it gets the errors as input and the extra cost applies to a few records only. Human review belongs after that for the records that still fail, with the reasons attached. A full second pass doubles the cost and two passes can share the same misreading, review of all 600 contracts does not scale, and sending invalid records to the downstream system fails the nightly file.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts"
+ },
+ {
+  "id": "1.1.1-36",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-context",
+  "stem": "A team must replace the home-grown TaxHelper class with a new TaxService class. About 400 call sites in billing/ and warehouse/ change over 8 working days, shared by several people, and billing/ has no documentation. How should the developers start the migration of billing/?",
+  "choices": [
+   "Use direct execution, convert the call sites module by module and fix failing tests as they appear",
+   "Start one subagent per module at once so that all 400 call sites change in a single pass",
+   "Use plan mode for the first module only and direct execution for all the other modules",
+   "Use plan mode to explore billing/ and propose a plan, review it, and then execute it"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Billing is undocumented, the change touches about 400 call sites and spans 8 days and several people, so a reviewed plan before any edit pays off. Plan mode reads the code and proposes changes without editing, and the plan is re-injected from disk after compaction. Direct execution would surface wrong assumptions only as failing tests, and parallel subagents would multiply them across modules.",
+  "ref": "https://code.claude.com/docs/en/permission-modes"
+ },
+ {
+  "id": "1.1.1-37",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "A project subagent reviews diffs. It must read files and read ticket descriptions with get_ticket from the ticketing MCP server, which also offers update_ticket, and it must not be able to change anything. How should the platform team define this reviewer subagent so that it cannot change anything?",
+  "choices": [
+   "Describe the subagent as read-only in its prompt and keep the default tool access",
+   "Disallow the Write and Edit tools and keep the rest of the inherited tools",
+   "Rely on the committed deny rules, because a subagent inherits the permission rules of the main session",
+   "List only Read, Grep, Glob and the get_ticket tool in the tools field of the subagent definition"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A subagent inherits every tool of the main conversation, including Bash and the MCP tools such as update_ticket, unless its tools field narrows the set. An allowlist of Read, Grep, Glob and get_ticket gives the reviewer exactly what it needs and nothing that can write. Disallowing only Write and Edit leaves Bash and update_ticket available, a prompt statement is advisory, and the inherited deny rules cover only the protected folders, not editing in general.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-38",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "A nightly CI job runs Claude Code in headless mode through the Agent SDK to apply lint fixes. One run kept retrying failing tool calls for three hours and used its entire budget. Which controls should the platform team add to the job so that it cannot spend hours retrying failing tool calls?",
+  "choices": [
+   "A maximum number of turns and a maximum spend for the run",
+   "A PostToolUse hook that exits with code 2 after three failed tool calls",
+   "A CLAUDE.md instruction that tells Claude Code to stop after three failed attempts",
+   "Plan mode for the run, so that Claude Code stops after it has produced a plan"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The agent loop continues until Claude answers without a tool call, so only limits set on the run end it, and hitting a turn or budget cap returns an error result instead of running on. The budget also counts subagent spending. A PostToolUse hook cannot stop the loop because the tool has already run, a CLAUDE.md instruction is advisory, and plan mode would stop the job from applying the lint fixes.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "id": "1.1.1-39",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-support",
+  "stem": "A customer with a delivered, damaged EUR 85 order asks for a refund and also asks how the 40-page returns policy handbook treats a bundled item. The chat is already 40 to 60 messages long. You decide to delegate the handbook lookup to a subagent so that the handbook stays out of the chat context. What should you do?",
+  "choices": [
+   "Start a subagent with the complete 40 to 60 message chat history, and let it look up the handbook, issue the refund and answer the customer",
+   "Start a subagent that receives only the instruction to check the handbook, because a subagent can read the earlier part of the chat itself",
+   "Start a subagent with a brief of the question, the product lines and the delivery date; keep issue_refund in the main loop",
+   "Add the full handbook to the system prompt of the main loop so that every chat can answer such questions without any subagent at all"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A subagent starts with an empty context and works only from the brief the main loop writes, so the brief must carry the question and the order facts it needs, and the subagent should return a short answer instead of the pages it read. The irreversible issue_refund call and the confirmation in the chat stay in the main loop. Passing the full history wastes the isolation, a one-line brief leaves the subagent without facts, and a 40-page prompt adds cost to every chat.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-40",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The service records per chat which tools have run. A customer discusses orders 88213 and 90412. get_order_status ran only for 88213 (delivered, damaged). The model then calls issue_refund for order 90412 (EUR 52), and the service lets the call pass. Which change should you make?",
+  "choices": [
+   "Record completed steps per chat and order ID, and let issue_refund pass only after get_order_status succeeded for that order",
+   "Allow one order per chat, and ask customers who have more orders to start a new chat for every additional order they have",
+   "Clear the record of completed steps after each issue_refund, so that the next refund needs a new round of checks in the chat",
+   "Tell the model in the system prompt to treat each order separately and to name the order ID in every message that it writes"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A customer may discuss several orders in one chat, and the status step is verified per order ID, so the gate must key its record on the order, and its error can name the missing step for that order. Limiting chats to one order hurts resolution and enforces nothing, clearing the record after a refund does not close the gap before the first refund, and a prompt request is not a check.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "id": "1.1.1-41",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The shop plans a Track my parcel button in the chat widget. The customer picks an order from a list and sees its delivery state, without any conversation. The lookup is always get_order, then get_order_status. How should you implement it?",
+  "choices": [
+   "Open a support agent chat in the background with all five tools and tell the model in the prompt to report only the delivery state",
+   "Start a coordinator agent that delegates get_order and get_order_status to two subagents and merges their answers into one reply",
+   "Let the customer write a message and run the full support agent loop, so that the model decides which tools the lookup needs",
+   "Run a fixed sequence in the service: get_order, then get_order_status, and one model call to phrase the result"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The steps are known in advance and never change, so a workflow with a predefined code path is simpler, cheaper and more consistent than an agent that directs its own tool use. A loop with all five tools adds the risk of a refund or an escalation from a status lookup, and subagents add latency inside the 30-second widget window without any benefit.",
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.1-42",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-support",
+  "stem": "get_customer has already run. The customer writes: \"Please check orders 88213 and 90412.\" The model response has stop_reason tool_use and holds two tool_use blocks, both for get_order with different order IDs. What should the loop do next?",
+  "choices": [
+   "Run only the first call and return its result, because the model will request the second call again in the next turn",
+   "Run both calls and return both results as tool_result blocks in one user message, each with the matching tool_use_id",
+   "Run both calls and return each result in a separate user message, so that the model reads them one at a time",
+   "Treat two calls in one response as a sign of confusion, and call escalate_to_human with both order IDs"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A customer may discuss several orders, and the model can request both lookups in one turn. The loop must answer every tool_use block, and all results go back together in a single user message, matched by tool_use_id. Answering only one block leaves a call without a result, separate messages undercut parallel calls, and two lookups are no escalation trigger under the policy.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+ },
+ {
+  "id": "1.1.1-43",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "About 600 new or amended contracts arrive each night, some with 80 pages. Definitions on early pages affect clauses near the end, and amendments replace clauses. The record has 31 fields. The team wants an orchestrator that delegates the analysis to parallel subagents. Which design should you use?",
+  "choices": [
+   "One subagent per 10-page block of each contract, each receiving its pages and the record schema, with the orchestrator merging the 31 fields",
+   "One subagent per field group, each receiving only the pages that a keyword search finds for its fields",
+   "One subagent per contract, each receiving a summary of the contract that the orchestrator wrote and the schema",
+   "One subagent per contract, each receiving the full text with page markers, the amendments and the instructions in its prompt"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Contracts are independent of each other, so a contract is the natural unit for parallel work. A subagent starts without the conversation of its parent, so everything it needs must be in the prompt it receives: the complete text, which keeps the definition on page 3 visible for a clause on page 70, and the amendments. Page blocks, keyword pages and summaries split or drop the context that the values depend on.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.1.1-44",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "An amendment arrives in the nightly batch as a separate file that carries the identifier of the original contract. The original and earlier amendments are in the archive, and the record must show the value that is in force after the amendments. Which orchestration should you use?",
+  "choices": [
+   "Give Claude a tool that fetches archived contracts and let it decide in an open loop which documents to fetch before it records the amendment",
+   "Let the service detect the amendment, fetch the original and earlier amendments from the archive and send all in one request",
+   "Extract the amendment on its own and have a paralegal merge the new values into the record of the original contract",
+   "Run one subagent on the original and one on the amendment, and let a third subagent choose the value for each field"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The steps are known in advance, because the amendment names its original, so a fixed workflow in code can fetch the documents and make a single call that sees them together. Anthropic advises predefined code paths for well-defined tasks and an open agent loop only when flexibility is needed. An open loop adds calls, cost and variance, manual merging does not scale, and separate subagents each lack the other document, so the third cannot tell which clause was replaced.",
+  "ref": "https://www.anthropic.com/research/building-effective-agents"
+ },
+ {
+  "id": "1.1.1-45",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-context",
+  "stem": "Before choosing a design for replacing TaxHelper with TaxService, a developer must learn how billing/ and how warehouse/ each use TaxHelper. The two studies do not depend on each other, each one reads many files, and the main session holds the plan for the migration. Which approach should the developer use?",
+  "choices": [
+   "Read both sub-projects in the main session one after the other and then run /compact",
+   "Start one subagent per call site so that all 400 call sites are studied at once",
+   "Start two subagents at the same time, one per sub-project, and ask each for a short summary",
+   "Start one subagent and tell it to study warehouse/ only after billing/ is finished"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Independent investigations that read many files fit subagents, because each reads in its own context window and only a summary returns to the main session that holds the plan. Reading everything in the main session fills it with output that compaction can shrink only afterward. One subagent per call site multiplies cost without a benefit, and one subagent for both studies gives up the parallel work.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-46",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-context",
+  "stem": "In the last hour a developer and Claude Code agreed the exact conversion rules and the exceptions for moving billing/ from TaxHelper to TaxService in one session. The developer now has four tasks. Which task should stay in the main session?",
+  "choices": [
+   "Listing every TaxHelper call site in warehouse/ that passes a rounding argument",
+   "Applying the agreed conversion rules and exceptions to the billing/ call sites",
+   "Running the full test suite and reporting only the tests that fail",
+   "Reviewing the finished diff for missed call sites without changing any file"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Applying the agreed rules depends on a conversation that a subagent has not seen, because a subagent starts with a fresh context and only the prompt content. The call-site search and the full suite produce bulky output that is better kept out of the main context, and a read-only review gains from a fresh reader who did not take part in the decisions.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-47",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-context",
+  "stem": "A developer converted billing/pricing (about 150 files) from TaxHelper to TaxService and wants a read-only review of the result in a subagent. The subagent did not take part in the earlier conversation. Which delegation prompt should the developer write?",
+  "choices": [
+   "Review my changes against the rules that we agreed earlier in this conversation and tell me whether everything looks fine to you",
+   "Read all 150 files in billing/pricing and return the full text of every function that changed so that I can check them myself",
+   "Fix any problems that you find in billing/pricing, run the tests, and send me your complete analysis of the whole module",
+   "Check the billing/pricing diff for leftover TaxHelper calls and changed rounding. Edit nothing. Return at most 15 findings with file and line"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A subagent works only from its prompt, so the prompt must name the scope, the checks, the read-only limit, and the shape of the result so that a short, usable summary comes back. Pointing at rules agreed earlier fails because the subagent never saw them, and a full dump of function text defeats the purpose of keeping the main context small. Asking the subagent to fix problems removes the read-only limit.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-48",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "During a long session a developer told Claude Code that three deprecation warnings in the route-cost code are accepted until next quarter. The developer then asked Claude Code to use a read-only review subagent on the diff, and the reviewer reported those warnings as defects. Which explanation and fix are correct?",
+  "choices": [
+   "The review subagent inherits the conversation only when its tools field is empty, so the tools field should be removed",
+   "The review subagent starts in a fresh context and never sees the conversation, so the warnings belong in the task message or in CLAUDE.md",
+   "The review subagent sees the whole conversation but drops details from early turns, so the warnings should be repeated at the end of every message",
+   "Subagents ignore both CLAUDE.md and the task message, so the accepted warnings must be written in the tools field of the definition"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A subagent does not see the conversation history of the main session. It starts with its own system prompt, the task message that Claude writes for it and the project CLAUDE.md, so anything the developer decided earlier has to be passed on in that message or recorded in CLAUDE.md. Removing the tools field would not add history and would remove the read-only restriction, and the tools field holds tool names, not instructions.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-49",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Before rewriting the route-cost calculation, a developer must understand how it is used in each of six services, about 40 files in total. The investigations are independent, and the developer wants the answers quickly with a small main context. What should the developer do?",
+  "choices": [
+   "Read all 40 files in the main session in plan mode, because plan mode keeps the context small",
+   "Start six subagents that can edit files, so that each begins changing its service while it investigates",
+   "Use one subagent that reads the services one after another and returns the full contents of every file",
+   "Start one subagent per service in parallel, limited to read tools, each returning a short summary"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Independent investigations can run in parallel as separate subagents, each in its own context, and only a summary of each returns to the main session. Read-only tools match the task and prevent six agents from editing code that the team has not planned yet. A single sequential subagent loses the speed gain and returning full file contents defeats the purpose. Plan mode only blocks edits and does not reduce what the main session reads.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-50",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "A project subagent investigates incidents through a database MCP server that offers run_query and run_statement, which accepts any SQL. The personal database logins of the analytics engineers allow writes. Which subagent definition gives it the SELECT query capability and no way to write through the database server?",
+  "choices": [
+   "A tools field that lists only the run_query tool of the database server",
+   "An mcpServers entry that scopes the database server to the subagent, with the tools field omitted",
+   "A disallowedTools field with Write and Edit, with the other tools inherited",
+   "A prompt that tells the subagent to run only SELECT statements, with the tools inherited"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The tools field is an allowlist, and it can name a single MCP tool, so the subagent receives run_query and nothing that accepts arbitrary SQL. Scoping the server to the subagent changes where the server is connected but still exposes both run_query and run_statement. Disallowing Write and Edit leaves run_statement and Bash available, and a prompt instruction is advice that the model can ignore.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-51",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "The team has a read-only review subagent and an incident-analysis subagent. Which task should stay in the main session instead of going to a subagent?",
+  "choices": [
+   "Summarizing the output of a full test run that prints several thousand lines of logs",
+   "Reviewing a finished diff of 40 files against the review checklist with the review subagent",
+   "Renaming one function after the developer chose between three names over ten messages",
+   "Running 15 exploratory queries on the reporting database replica with the incident-analysis subagent"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A small targeted change that depends on a long exchange belongs in the main session, because a subagent starts fresh and would receive only the task message, not the decisions made in the conversation. Verbose output, a self-contained review and a series of exploratory queries are the cases where a subagent keeps the noise out of the main context and returns a short summary.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
  }
 ]
