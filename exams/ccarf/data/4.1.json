@@ -731,7 +731,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-support",
-  "stem": "You are rewriting the system prompt of SupportAgent1, which is now one dense paragraph with rules in capitals. Which change should you make?",
+  "stem": "You are rewriting the system prompt of the agent, which is now one dense paragraph with rules in capitals. The agent needs the refund limit and the escalation criteria on every turn, and a 40-page returns policy handbook exists. Which change should you make?",
   "choices": [
    "Put every rule in capitals and repeat the refund limit at the start, in the middle and at the end of the prompt",
    "Add the full text of the 40-page returns policy handbook so that every rule of the company appears in the prompt",
@@ -750,7 +750,7 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-support",
-  "stem": "Seven refunds above EUR 100 were issued after customers wrote that a manager had approved a higher amount. Which change should you make?",
+  "stem": "Seven refunds above the EUR 100 limit were issued after customers wrote that a manager had approved a higher amount. The system prompt states the limit, and issue_refund cannot be reversed. Which change should you make?",
   "choices": [
    "Add a rule in capitals to the system prompt that every claim of manager approval must be ignored, whatever wording the customer uses",
    "Reject amounts above EUR 100 in the issue_refund handler with an error that says to escalate, and explain the limit in the prompt",
@@ -769,7 +769,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-support",
-  "stem": "The model writes handoff summaries of up to 2,000 characters, and the helpdesk cuts them at 1,500, losing the refunds issued, which are mentioned last. Which change should you make?",
+  "stem": "The model writes handoff summaries for escalate_to_human of up to 2,000 characters. Human agents see only the reason and summary, limited together to 1,500 characters, so the helpdesk cuts the text and loses the refunds issued, which are mentioned last. Which change should you make?",
   "choices": [
    "Tell the model in the system prompt to keep every summary under 1,500 characters and to list the refunds first",
    "Cut the summary at 1,500 characters in the service, and ask the model to list the refunds at the start of the text",
@@ -788,11 +788,11 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-extract",
-  "stem": "You must stop the replies that contain prose around the JSON or syntax errors before they reach ContractHub. Which change should you make?",
+  "stem": "The prompt asks Claude for JSON only, and the service parses the text reply. About 3 percent of replies contain prose around the JSON or a syntax error. The record schema is also available as the input schema of a tool named record_contract. You must stop these replies before they reach the contract management system. Which change should you make?",
   "choices": [
    "Add three complete example records to the prompt and repeat the JSON-only instruction at the end",
    "Extract the text between the first and the last curly brace of each reply with a regular expression and parse it",
-   "Enable strict tool use on record_contract so that its input must follow the ContractRecord schema",
+   "Enable strict tool use on record_contract so that its input must follow the record schema",
    "Ask Claude to wrap the JSON in tags and retry the call whenever the parser raises an error"
   ],
   "answer": [
@@ -807,7 +807,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-extract",
-  "stem": "You must stop Claude from inventing governing_law and liability caps for contracts that contain no such clause. Which change should you make?",
+  "stem": "Claude fills in governing_law (text) and liability_cap_amount (number) for contracts that contain no such clause; Delaware is the most common invented governing_law. The contract management system requires every field to be present and accepts null for an absent value. You must stop the invented values. Which change should you make?",
   "choices": [
    "Keep the fields as required text and tell Claude to write NONE when the contract has no such clause",
    "Make every field in the record optional so that Claude can leave out any value it is unsure about",
@@ -817,7 +817,7 @@
   "answer": [
    3
   ],
-  "explanation": "A nullable field together with explicit permission to say that the information is absent gives Claude a legitimate answer, which matches ContractHub accepting null for an absent value. NONE would break the numeric liability_cap_amount type, and with every field optional effective_date could disappear, which ContractHub rejects. An instruction that no field may stay empty adds pressure to invent a value, which is the opposite of the guidance on reducing hallucinations.",
+  "explanation": "A nullable field together with explicit permission to say that the information is absent gives Claude a legitimate answer, which matches the downstream system accepting null for an absent value. NONE would break the numeric liability_cap_amount type, and with every field optional effective_date could disappear, which the downstream system rejects. An instruction that no field may stay empty adds pressure to invent a value, which is the opposite of the guidance on reducing hallucinations.",
   "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
  },
  {
@@ -826,17 +826,17 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-extract",
-  "stem": "Where should the rule that effective_date must not be later than term_end_date be enforced so that ContractHub never receives a record that breaks it?",
+  "stem": "The contract management system rejects a record in which effective_date is later than term_end_date, and one rejected record fails the whole nightly file. Where should this rule be enforced so that the contract management system never receives a record that breaks it?",
   "choices": [
    "In the JSON schema, by adding the date format keyword to both date fields and marking both as required",
    "In validation code in the service that checks every record after the schema-valid reply",
    "In the prompt, with an instruction that term_end_date must come after effective_date",
-   "In ContractHub, which already rejects every record that breaks the rule and reports the reason"
+   "In the contract management system, which already rejects every record that breaks the rule and reports the reason"
   ],
   "answer": [
    1
   ],
-  "explanation": "A schema checks the shape and type of each field on its own; the date format keyword only confirms that each string is a date, and a comparison between two fields is not something the schema can express. A prompt instruction lowers the error rate but is not a guarantee, and ContractHub is too late because one rejected record fails the whole nightly file. Code in the service can test every record, and its failures feed the retry and the Watchtower report.",
+  "explanation": "A schema checks the shape and type of each field on its own; the date format keyword only confirms that each string is a date, and a comparison between two fields is not something the schema can express. A prompt instruction lowers the error rate but is not a guarantee, and the downstream system is too late because one rejected record fails the whole nightly file. Code in the service can test every record, and its failures feed the retry and the failure report.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
@@ -845,7 +845,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-extract",
-  "stem": "After strict mode was enabled on the record schema, ContractHub no longer receives malformed JSON, but about 4 percent of the records carry the signature date as effective_date. Which change should you make?",
+  "stem": "After strict mode was enabled on the record schema, the contract management system no longer receives malformed JSON. But about 4 percent of the records carry the date from the signature page as effective_date. Which change should you make?",
   "choices": [
    "Describe effective_date as the date the obligations start, not the signing date, and add examples where they differ",
    "Add a regular expression pattern for YYYY-MM-DD to effective_date so that only valid dates can ever be returned",
@@ -855,7 +855,7 @@
   "answer": [
    0
   ],
-  "explanation": "The signature date is a valid date, which is all the schema guarantees, so the failure is a content error caused by an ambiguous field. A precise description and few-shot examples of the ambiguous case show Claude the distinction and improve consistency. A pattern checks only the format, null would give ContractHub an empty field that it rejects for effective_date, and more tokens have no effect on which date Claude picks.",
+  "explanation": "The signature date is a valid date, which is all the schema guarantees, so the failure is a content error caused by an ambiguous field. A precise description and few-shot examples of the ambiguous case show Claude the distinction and improve consistency. A pattern checks only the format, null would give the downstream system an empty field that it rejects for effective_date, and more tokens have no effect on which date Claude picks.",
   "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/multishot-prompting"
  },
  {
@@ -864,7 +864,7 @@
   "difficulty": "hard",
   "type": "multi",
   "case": "C-extract",
-  "stem": "Strict mode is enabled for the ContractRecord schema. Which two statements about what it guarantees are true? (Select 2)",
+  "stem": "Strict mode is enabled for the record schema, which has enum fields such as contract_type, the date fields effective_date and term_end_date, and a governing_law string. Which two statements about what it guarantees are true? (Select 2)",
   "choices": [
    "The schema ensures that every non-null value is actually stated in the contract",
    "A reply that stops at max_tokens can be incomplete and fail the schema, so the service must check stop_reason",
@@ -885,17 +885,17 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-extract",
-  "stem": "On the review screen, a record fails the ContractHub date rules after a schema-valid reply. How should the service handle the failure?",
+  "stem": "A record from a schema-valid reply breaks the date rules of the contract management system. The review screen allows 30 seconds, and one call for an 80-page contract takes about 11 seconds. How should the service handle the failure?",
   "choices": [
-   "Retry the same request up to five times and show the first record that passes every ContractHub rule",
+   "Retry the same request up to five times and show the first record that passes every rule of the contract management system",
    "Retry the same request once without any changes, because a second sample from Claude usually corrects such an error",
    "Retry once in the same conversation with the failed rules and values fed back, and flag the record if it still fails",
-   "Send the record to ContractHub anyway and show the reviewer the rejection message that ContractHub returns"
+   "Send the record to the contract management system anyway and show the reviewer the rejection message that it returns"
   ],
   "answer": [
    2
   ],
-  "explanation": "With a 30 second limit and about 11 seconds per call on an 80-page contract, one retry (about 22 seconds) fits and five retries do not. Feeding back the specific failed rules with the values and pages lets Claude correct the exact field, whereas an unchanged retry repeats the same situation. Sending the record to ContractHub breaks the constraint that it must not receive a record it would reject.",
+  "explanation": "With a 30 second limit and about 11 seconds per call on an 80-page contract, one retry (about 22 seconds) fits and five retries do not. Feeding back the specific failed rules with the values and pages lets Claude correct the exact field, whereas an unchanged retry repeats the same situation. Sending the record to the downstream system breaks the constraint that it must not receive a record it would reject.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts"
  },
  {
@@ -904,17 +904,17 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-extract",
-  "stem": "Which design should the nightly batch use so that the finance file is delivered and Watchtower gets a reason for every failed contract?",
+  "stem": "One bad record fails the whole nightly file for the ERP. The alerting system must show for each failed contract a reason code, the field, the page and a readable message. Which design should the nightly batch use so that the finance file is delivered and the alerting system gets a reason for every failed contract?",
   "choices": [
    "Validate every record in code, log each violation with contract, field, rule and page, and exclude failed records from the file",
-   "Send all records to the ERP and forward the ERP rejection message for the failed file to Watchtower as the reason",
-   "Stop the batch at the first failed record and send the exception text of that failure to Watchtower as the alert",
-   "Ask Claude to write a short explanation for each failed record and forward every explanation to Watchtower in the nightly report"
+   "Send all records to the ERP and forward the ERP rejection message for the failed file to the alerting system as the reason",
+   "Stop the batch at the first failed record and send the exception text of that failure to the alerting system as the alert",
+   "Ask Claude to write a short explanation for each failed record and forward every explanation to the alerting system in the nightly report"
   ],
   "answer": [
    0
   ],
-  "explanation": "One bad record fails the whole ERP file, so failed records must be excluded before the file is built, and code that validates every record produces exactly the reason code, field and page that Watchtower needs for every violation. The ERP rejection arrives after the file has failed, stopping at the first failure hides all other problems, and an explanation written by Claude is not a reliable reason for failures such as a truncated reply or a missing quote.",
+  "explanation": "One bad record fails the whole ERP file, so failed records must be excluded before the file is built, and code that validates every record produces exactly the reason code, field and page that the alerting system needs for every violation. The ERP rejection arrives after the file has failed, stopping at the first failure hides all other problems, and an explanation written by Claude is not a reliable reason for failures such as a truncated reply or a missing quote.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
@@ -923,11 +923,11 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-extract",
-  "stem": "Reviewers must see where each extracted value came from, and fabricated values must be caught. Which design should you use?",
+  "stem": "Reviewers must see where in the contract each extracted value came from, and fabricated values must be caught. The service stores the contract text with page markers. Which design should you use?",
   "choices": [
    "Ask Claude for a confidence score from 0 to 1 for each field and approve a record automatically when all scores are above 0.9",
    "Run the extraction twice with two different prompts and approve only the values on which both runs give the same result",
-   "Enable the citations feature on the contract document and request the ContractRecord schema in the same call",
+   "Enable the citations feature on the contract document and request the record schema in the same call",
    "Add a source quote and page to each clause, and check in code that each quote occurs on that page of the stored text"
   ],
   "answer": [
@@ -942,7 +942,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-context",
-  "stem": "Which wording should the team use to replace the line \"Test your changes\" in the CLAUDE.md?",
+  "stem": "The project CLAUDE.md contains the vague line \"Test your changes\". The full test suite takes 25 minutes and prints thousands of lines, while one module is tested with make test-unit MODULE=<name>. Which wording should the team use to replace the line?",
   "choices": [
    "Run make test-unit MODULE=<name> for each changed module before you commit",
    "IMPORTANT: always test every change very carefully before you do anything else",
@@ -961,7 +961,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-support",
-  "stem": "A customer returned a delivered, undamaged lamp (EUR 60) because of a change of mind, and SupportAgent1 refunded it. The system prompt says: \"Refunds are allowed up to EUR 100 and everything else goes to a human.\" Which change to the prompt should you make?",
+  "stem": "A customer returned a delivered, undamaged lamp (EUR 60) because of a change of mind, and the agent refunded it. The system prompt says: \"Refunds are allowed up to EUR 100 and everything else goes to a human.\" Policy allows an agent refund only for delivered and damaged, or lost-in-transit orders. Which change to the prompt should you make?",
   "choices": [
    "State the conditions for an agent refund (delivered and damaged, or lost in transit), and send other cases to a human",
    "Repeat the EUR 100 limit in capitals at the start and at the end of the prompt, and add that the model must follow it at all times",
@@ -980,7 +980,7 @@
   "difficulty": "medium",
   "type": "multi",
   "case": "C-support",
-  "stem": "A colleague reviews the system prompt of SupportAgent1 and says which rules belong in the prompt and which in the service. Which two statements are correct? Select 2.",
+  "stem": "A colleague reviews the agent's system prompt and says which rules belong in the prompt and which in the service. The prompt already shows the refund limit in capitals, and some chats still break rules. The loop has an iteration limit of 12 per customer message. Which two statements are correct? Select 2.",
   "choices": [
    "A rule that must hold in every chat, such as no reply after escalation, is enforced in the service, and the prompt explains it",
    "Because the prompt shows the refund limit in capitals, a check of the amount in the issue_refund handler of the service is redundant",
@@ -1001,7 +1001,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-support",
-  "stem": "Handoff summaries sent to escalate_to_human arrive in the customer's language about half the time, and the human agents spend part of their 6 minutes per ticket translating. Which change should you make?",
+  "stem": "Handoff summaries sent to escalate_to_human arrive in the customer's language about half the time. Customers write in Dutch, German, French or English, human agents read tickets in English, and they have about 6 minutes per ticket. Which change should you make?",
   "choices": [
    "Reply to every customer in English, so that all text in the chat and in the ticket is in the language of the human agents",
    "Let the helpdesk translate each ticket with a second model call after the handoff, and leave the prompt as it is for the chat",
@@ -1020,7 +1020,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-extract",
-  "stem": "Some replies write effective_date as 31/03/2025, and ContractHub rejects the record. Which change guarantees the YYYY-MM-DD format?",
+  "stem": "Some replies write effective_date as 31/03/2025, and the contract management system rejects a record in which a date is not in YYYY-MM-DD format. Which change guarantees the YYYY-MM-DD format?",
   "choices": [
    "Convert every date that does not match the format in the service, with a parsing rule applied after the reply arrives",
    "Add more examples of correctly formatted dates to the prompt until the test set shows no other format",
@@ -1039,7 +1039,7 @@
   "difficulty": "hard",
   "type": "multi",
   "case": "C-extract",
-  "stem": "Strict mode is on for record_contract, and the record carries a source quote and page for each clause. Which two checks must the service implement in code because the schema cannot guarantee them? (Select 2)",
+  "stem": "Strict mode is on for record_contract, a tool with a 31-field schema, and the record carries a source quote and page for each clause. The service stores the contract text with page markers. Which two checks must the service implement in code because the schema cannot guarantee them? (Select 2)",
   "choices": [
    "The parties field is a list of items that each have a name and a role",
    "Each source quote returned with a value occurs on the page that the record cites",
@@ -1060,7 +1060,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-extract",
-  "stem": "A developer adds minimum 1 and maximum 365 to renewal_notice_days in the raw JSON schema of record_contract, and every request now fails with a 400 error. What should you do?",
+  "stem": "A developer adds minimum 1 and maximum 365 to renewal_notice_days (an integer) in the raw JSON schema of the strict tool record_contract, and every request now fails with a 400 error. What should you do?",
   "choices": [
    "Remove the keywords from the schema, state the range in the field description and check the range in code",
    "Turn off strict mode for the tool so that the keywords are accepted and enforced during sampling",
@@ -1070,7 +1070,7 @@
   "answer": [
    0
   ],
-  "explanation": "Strict schemas do not support numerical constraints such as minimum and maximum, and the API answers with a 400 error. The range therefore becomes part of the description, which guides Claude, and a check in code, which also feeds the retry and the Watchtower report. Without strict mode the keywords are not enforced, a string gives up the integer guarantee that ContractHub relies on, and a second tool does not change which keywords are supported.",
+  "explanation": "Strict schemas do not support numerical constraints such as minimum and maximum, and the API answers with a 400 error. The range therefore becomes part of the description, which guides Claude, and a check in code, which also feeds the retry and the failure report. Without strict mode the keywords are not enforced, a string gives up the integer guarantee that the downstream system relies on, and a second tool does not change which keywords are supported.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
@@ -1079,17 +1079,17 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-extract",
-  "stem": "A contract states its liability cap as \"the sum of $2,000,000\" without saying which dollar. Claude returns 2000000 with the code USD, and paralegals find that many such records should be CAD or AUD. Which design should you use?",
+  "stem": "A contract states its liability cap as \"the sum of $2,000,000\" without saying which dollar. Claude returns 2000000 with the code USD, and paralegals find that many such records should be CAD or AUD. The contract management system rejects a record in which exactly one of liability_cap_amount and liability_cap_currency is null. Which design should you use?",
   "choices": [
    "Add an enum of ISO 4217 codes to liability_cap_currency so that the currency is always a correct code",
-   "Return null for both liability fields whenever the currency is not named, so that ContractHub accepts the record",
-   "Tell Claude to use EUR for every contract that does not name its currency, because Northwind legal teams sit in Rotterdam and Cork",
+   "Return null for both liability fields whenever the currency is not named, so that the contract management system accepts the record",
+   "Tell Claude to use EUR for every contract that does not name its currency, because the legal teams are in the Netherlands and Ireland",
    "Allow null for the currency unless the contract names it, check the pair in code and send failures to a paralegal"
   ],
   "answer": [
    3
   ],
-  "explanation": "A schema can guarantee a valid code but not the right one, so the ambiguity needs a legitimate null for Claude plus a check in code. ContractHub rejects a record in which exactly one of the two fields is null, so the service must catch that pair and send it to a paralegal with the page of the cap. Nulling both fields would silently report no cap for a contract that has one, and a default currency only hides the guess.",
+  "explanation": "A schema can guarantee a valid code but not the right one, so the ambiguity needs a legitimate null for Claude plus a check in code. The downstream system rejects a record in which exactly one of the two fields is null, so the service must catch that pair and send it to a paralegal with the page of the cap. Nulling both fields would silently report no cap for a contract that has one, and a default currency only hides the guess.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
@@ -1136,17 +1136,17 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-extract",
-  "stem": "The service must not send ContractHub a record that it would reject. Which sequence of steps should it apply to each reply from record_contract?",
+  "stem": "The service must not send the contract management system a record that it would reject, and about 600 contracts are processed each night. Which sequence of steps should it apply to each reply from record_contract?",
   "choices": [
    "Check stop_reason, validate the record in code, retry once with the violations fed back, send the record to the paralegal queue if it still fails",
    "Validate the record in code, check stop_reason, retry once with the violations fed back, send the record to the paralegal queue if it still fails",
-   "Check stop_reason, retry once without feedback, validate the record in code, release the record to ContractHub and log the violations that remain",
+   "Check stop_reason, retry once without feedback, validate the record in code, release the record to the contract management system and log the violations that remain",
    "Validate the record in code, send it to the paralegal queue on the first violation, and retry only the records that a paralegal approves for another attempt"
   ],
   "answer": [
    0
   ],
-  "explanation": "A reply with stop_reason max_tokens can be incomplete and fail the schema, and a refusal may not follow the schema either, so stop_reason comes first; only then do the validators mean anything. One retry with the concrete violations fits the time budget, and a record that still fails goes to a human and not to ContractHub. Releasing a record with remaining violations breaks the constraint, and a paralegal gate before every retry does not scale to 600 contracts a night.",
+  "explanation": "A reply with stop_reason max_tokens can be incomplete and fail the schema, and a refusal may not follow the schema either, so stop_reason comes first; only then do the validators mean anything. One retry with the concrete violations fits the time budget, and a record that still fails goes to a human and not to the downstream system. Releasing a record with remaining violations breaks the constraint, and a paralegal gate before every retry does not scale to 600 contracts a night.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
@@ -1155,7 +1155,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-context",
-  "stem": "Three developers typed the same correction in separate sessions: new code must call TaxService, although TaxHelper is still used everywhere. Which wording should the team add to the project CLAUDE.md?",
+  "stem": "Three developers typed the same correction in separate sessions: new code must call TaxService, although TaxHelper is still used in about 400 existing call sites in billing/ and warehouse/. Which wording should the team add to the project CLAUDE.md?",
   "choices": [
    "Prefer the modern tax class where possible and keep clear of the old helper in new code",
    "Call TaxService, not TaxHelper, in new code in billing/ and warehouse/; leave existing calls as they are",

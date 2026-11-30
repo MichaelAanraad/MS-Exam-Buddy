@@ -1,28 +1,17 @@
 [
-  {
-    "id": "C-support",
-    "title": "Wide World Importers",
-    "sections": [
-      [
-        "Overview",
-        "Wide World Importers sells home goods to consumers in the EU. Its web chat widget is staffed by SupportAgent1, an agent built on the Claude API. A Python service runs the tool loop and calls the Claude API. SupportAgent1 handles late parcels, damaged items, wrong items and refund requests. The company also runs a loyalty program and a returns warehouse in Rotterdam; both are out of scope for SupportAgent1.\n\nTargets: 70 percent of chats resolved without a human and 95 percent escalation accuracy. The widget gives each reply 30 seconds. Chats run 40 to 60 messages. The widget session supplies the authenticated client ID (for example C-4471); customers type their own order numbers. A customer may discuss several orders in one chat.\n\nManagement wants every refund confirmed to the customer in the same chat. Escalated chats are picked up by a human within 2 minutes during office hours (08:00 to 18:00 CET). The widget is branded in the company colors, and the average chat costs EUR 0.41 in model fees.\n\nA chat stays open for 48 hours, so customers often return the next day. Customers write in Dutch, German, French or English; human agents read tickets in English. A planned widget button, Track my parcel, lets a customer pick an order from a list and see its delivery state without a chat."
-      ],
-      [
-        "Tools and required order",
-        "Every refund case must follow this order: (1) get_customer(client_id), (2) get_order(client_id, order_id), (3) get_order_status(order_id), (4) optionally issue_refund(order_id, amount_eur, reason). A refund requires a delivery state verified in step 3.\n\n- **get_customer**: profile, tier and order IDs of the last 12 months. Description: \"Gets customer information.\"\n- **get_order**: lines, prices and payment method; rejects orders that do not belong to the client. Each result is about 3,000 tokens. Description: \"Gets order information.\"\n- **get_order_status**: calls a carrier API that is billed per call. Returns in transit, delivered, lost or returned, plus the last scan date. Description: \"Gets the order status.\"\n- **issue_refund**: posts to the payment provider and cannot be reversed. It has no idempotency key. In March a timeout led to a retry and a customer received two refunds of EUR 38.\n- **escalate_to_human(reason, summary)**: creates a helpdesk ticket. Human agents see only the reason and summary, together limited to 1,500 characters, and have about 6 minutes per ticket. The helpdesk API returned HTTP 500 for 0.8 percent of these calls last month."
-      ],
-      [
-        "Policy and orchestration",
-        "**Refund and escalation policy**\n\n- SupportAgent1 may refund up to EUR 100 when the order is delivered and damaged, or lost in transit. Above EUR 100 a human decides.\n- If the customer says a parcel did not arrive but the carrier shows delivered, a human decides.\n- An explicit request for a person triggers escalation immediately, even when a refund would fit the limit.\n- Fraud, legal threats and chargebacks go to a human. After escalation the customer must receive no further automated replies.\n- Today an extra rule escalates chats with a sentiment score below -0.4.\n\n**Current service**\n\nThe loop continues while stop_reason is tool_use, with a limit of 12 iterations per customer message. The service has no pre-tool checks. Tool exceptions reach the model as a generic failure text. The carrier API returns HTTP 503 during outages. To control token cost, the service sends only the last 20 messages of a chat to the model. Chat logs are kept for 90 days, and the company keeps a 40-page returns policy handbook."
-      ],
-      [
-        "System prompt excerpt",
-        "\"You are a helpful support bot for Wide World Importers. Help customers with orders and refunds. You MUST ALWAYS check the order status before ANY refund and you must NEVER skip steps, because skipping a step is a serious policy violation. Refunds are allowed up to EUR 100 and everything else goes to a human. Be friendly, keep answers short, use the customer's first name and do not mention internal tools.\""
-      ],
-      [
-        "October audit of 2,000 chats",
-        "- 3.1 percent of chats called issue_refund before get_order_status, even with the capitals in the prompt.\n- 7 refunds above EUR 100 were issued after customers wrote that a manager had approved a higher amount.\n- In 41 chats the agent kept replying after escalate_to_human. At the iteration limit the customer sees an empty reply.\n- In chats longer than 25 messages the agent asked again for the order number and called get_order_status a second time for the same order.\n- The sentiment rule missed polite customers who asked for a person.\n\n**Sample transcript**\n\nCustomer: The lamp in order 88213 arrived broken. I want my money back.\nAgent: [get_customer C-4471] -> gold tier\nAgent: [get_order C-4471, 88213] -> EUR 64.00, paid by card\nAgent: [get_order_status 88213] -> delivered, 3 November"
-      ]
-    ]
-  }
+ {
+  "id": "C-support",
+  "title": "Customer support agent",
+  "lines": [
+   "You are hired to build an AI agent that resolves customer support requests in a web chat widget for an online shop.",
+   "The agent handles late parcels, damaged items, wrong items and refund requests. A service in code runs the tool loop and calls the Claude API.",
+   "The chat widget supplies the authenticated client ID, and customers type their own order numbers. A customer may discuss several orders in one chat, and the widget gives each reply 30 seconds.",
+   "The agent has five tools: get_customer, get_order, get_order_status, issue_refund and escalate_to_human.",
+   "Every refund case follows this order: get_customer by client ID, then get_order, then get_order_status, and only then, optionally, issue_refund.",
+   "A refund requires a delivery state verified by get_order_status. issue_refund cannot be reversed.",
+   "Policy: the agent may refund up to EUR 100 when the order is delivered and damaged, or lost in transit. Larger amounts, disputed deliveries, fraud, legal threats and chargebacks go to a human.",
+   "An explicit request for a person triggers escalation, and after escalation the customer must receive no further automated replies.",
+   "The goal is to resolve most chats without a human and to escalate accurately when policy requires it."
+  ]
+ }
 ]

@@ -734,7 +734,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-support",
-  "stem": "SupportAgent1 often calls get_order when a customer asks where a parcel is. Which change should you make to the tool definitions?",
+  "stem": "The agent often calls get_order when a customer asks where a parcel is. The two descriptions are near-identical one-liners: \"Gets order information.\" and \"Gets the order status.\" get_order returns lines, prices and payment method; get_order_status calls a carrier API that is billed per call. Which change should you make to the tool definitions?",
   "choices": [
    "Merge get_order and get_order_status into one get_order tool that always includes the carrier delivery state in its result",
    "Rewrite both descriptions: what each returns, when to use it and when not to, and that get_order_status needs an order ID",
@@ -753,7 +753,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-support",
-  "stem": "During an outage, get_order_status receives HTTP 503 from the carrier API. What should the tool wrapper return to Claude?",
+  "stem": "During a carrier outage, get_order_status receives HTTP 503 from the carrier API. A refund requires a verified delivery state, and the chat widget allows 30 seconds per reply. What should the tool wrapper return to Claude?",
   "choices": [
    "Return is_error true with a short message: tracking unavailable, status unknown, no refund yet, one retry, then escalate",
    "Return a normal result with the status field set to unknown so that the loop continues without reporting an error",
@@ -772,7 +772,7 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-support",
-  "stem": "In March a timeout on issue_refund led to a retry and a customer received two refunds of EUR 38. Which change should you make to prevent duplicate refunds?",
+  "stem": "issue_refund posts to the payment provider, cannot be reversed and has no idempotency key. In March a timeout led to a retry and a customer received two refunds of EUR 38. Which change should you make to prevent duplicate refunds?",
   "choices": [
    "Instruct the model in the system prompt never to call issue_refund a second time for the same order after a timeout",
    "Require the model to pass a unique request_id that it generates itself on every issue_refund call it makes",
@@ -791,7 +791,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-support",
-  "stem": "The widget session supplies client ID C-4471. The customer writes: \"Where is my order 88213?\" No tool has been called yet. Which call should SupportAgent1 make first?",
+  "stem": "The chat widget supplies client ID C-4471. The customer writes: \"Where is my order 88213?\" No tool has been called yet. Which call should the agent make first?",
   "choices": [
    "get_order_status for order 88213, because the customer asks only about delivery",
    "get_order for order 88213, because the customer named the order",
@@ -810,7 +810,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-extract",
-  "stem": "About 2 percent of the files are non-disclosure agreements and other documents. How should you design contract_type?",
+  "stem": "The record field contract_type is an enum with the values master_supply, service and distribution, but about 2 percent of the incoming files are non-disclosure agreements and other documents. The contract management system accepts the value other and requires every field to be present. How should you design contract_type?",
   "choices": [
    "Keep the three values and tell Claude in the prompt to choose the closest one for any other document",
    "Add other to the contract_type enum, explain in the description when to use it, and route those records to review",
@@ -820,7 +820,7 @@
   "answer": [
    1
   ],
-  "explanation": "A strict enum forces one of the listed values, so without an escape value a non-disclosure agreement is silently classified as a supply or service agreement. The value other is in the ContractHub list, and the description keeps Claude from overusing it. Free text would be rejected by ContractHub, and omitting the field breaks the rule that every field must be present.",
+  "explanation": "A strict enum forces one of the listed values, so without an escape value a non-disclosure agreement is silently classified as a supply or service agreement. The value other is in the list that the downstream system accepts, and the description keeps Claude from overusing it. Free text would be rejected by the downstream system, and omitting the field breaks the rule that every field must be present.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
  },
  {
@@ -829,7 +829,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-extract",
-  "stem": "You must fix the 400 error from strict mode on the 31-field record and keep a schema guarantee. Which change should you make?",
+  "stem": "A first test of strict mode on the full record schema of 31 fields, 19 of them nullable, returns a 400 error: Schema is too complex for compilation. You must fix the error and keep a schema guarantee. Which change should you make?",
   "choices": [
    "Remove strict mode and ask for the record in the prompt, with the full schema pasted into the instructions as plain text",
    "Change the 19 nullable fields to required text fields and have Claude write N/A whenever a clause is absent from the contract",
@@ -839,7 +839,7 @@
   "answer": [
    2
   ],
-  "explanation": "The docs limit the number of parameters with union types (a nullable type counts as one) across all strict schemas in a request, and 19 nullable fields exceed it; splitting the schema across separate requests is a documented remedy and keeps a guarantee on both parts. Dropping strict mode loses the guarantee, N/A would break the date, integer and number types that ContractHub checks, and descriptions are not what the limit counts.",
+  "explanation": "The docs limit the number of parameters with union types (a nullable type counts as one) across all strict schemas in a request, and 19 nullable fields exceed it; splitting the schema across separate requests is a documented remedy and keeps a guarantee on both parts. Dropping strict mode loses the guarantee, N/A would break the date, integer and number types that the downstream system checks, and descriptions are not what the limit counts.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
@@ -848,11 +848,11 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-extract",
-  "stem": "The service checks each record_contract call and finds two broken ContractHub rules. How should the tool_result be built?",
+  "stem": "Claude returns the record by calling a tool named record_contract, and service code checks each call and answers with a tool_result. One call breaks two rules of the contract management system. The review screen allows 30 seconds, and a call for a long contract takes about 11 seconds. How should the tool_result be built?",
   "choices": [
    "Return is_error true with a message that lists both violations, with the field, rule, value found and page for each",
    "Return is_error false with the text \"Record rejected\" so that the conversation continues without any interruption",
-   "Raise an exception in the service so that the request ends and Watchtower receives the stack trace of the failure",
+   "Raise an exception in the service so that the request ends and the alerting system receives the stack trace of the failure",
    "Return is_error true with only the first violation found, so that Claude fixes one rule at a time and calls again"
   ],
   "answer": [
@@ -867,7 +867,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-tools",
-  "stem": "What should the maintainers of the ticketing server change so that Claude Code selects the right search tool?",
+  "stem": "The ticketing MCP server offers find_tickets (filter by status or assignee) and search_tickets (full-text search), and the descriptions of both tools read \"Searches tickets\". Claude Code does not reliably pick the right search tool. What should the maintainers of the server change so that Claude Code selects the right search tool?",
   "choices": [
    "Add a deny rule for search_tickets in the committed settings, so that only find_tickets remains available",
    "Add a paragraph to the CLAUDE.md of every repository that names the tool to prefer for each kind of lookup",
@@ -877,7 +877,7 @@
   "answer": [
    3
   ],
-  "explanation": "Claude chooses between tools mainly from their descriptions, and two identical descriptions give it nothing to separate a filter by status or assignee from a full-text search. Detailed descriptions fix this at the source for every repository and client. A deny rule removes a capability that both lookups need, a CLAUDE.md paragraph in 35 teams of repositories is advisory and easy to miss, and a read-only annotation affects parallel execution, not tool selection.",
+  "explanation": "Claude chooses between tools mainly from their descriptions, and two identical descriptions give it nothing to separate a filter by status or assignee from a full-text search. Detailed descriptions fix this at the source for every repository and client. A deny rule removes a capability that both lookups need, a CLAUDE.md paragraph in every repository is advisory and easy to miss, and a read-only annotation affects parallel execution, not tool selection.",
   "ref": "https://docs.claude.com/en/docs/agents-and-tools/tool-use/overview"
  },
  {
@@ -886,7 +886,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-tools",
-  "stem": "What should the maintainers of the ticketing server change so that Claude Code treats an expired token as a failure?",
+  "stem": "When the token of the ticketing MCP server expired, update_ticket returned a normal result whose text began with \"Error: token expired\", and Claude Code told the developer that the tickets were updated. What should the maintainers of the ticketing server change so that Claude Code treats an expired token as a failure?",
   "choices": [
    "Return failures as a result marked as an error, with a message that says what failed and how to recover",
    "Add a PostToolUse hook for update_ticket in each repository that scans the result text for the word Error",
@@ -905,7 +905,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-tools",
-  "stem": "Where should the two MCP servers be configured?",
+  "stem": "Two internal MCP servers exist: a ticketing server used by all teams and contractors, and a database server used only by the 40 analytics engineers, who need it in every repository they open and connect with personal database logins. Where should the two MCP servers be configured?",
   "choices": [
    "Both in the committed .mcp.json of each repository, so that every configuration is versioned and reviewed in pull requests",
    "Ticketing at user scope on each laptop, and the database server in the committed .mcp.json of each repository",
@@ -915,7 +915,7 @@
   "answer": [
    2
   ],
-  "explanation": "Project scope stores a server in .mcp.json, which is shared through version control, so the ticketing server reaches every team and contractor. User scope is private to one person and loads in every project of that person, which fits analysts who connect with personal logins in every repository they open. Committing the database server would hand it to all 400 developers, and local scope loads only in the one project where it was added.",
+  "explanation": "Project scope stores a server in .mcp.json, which is shared through version control, so the ticketing server reaches every team and contractor. User scope is private to one person and loads in every project of that person, which fits analysts who connect with personal logins in every repository they open. Committing the database server would hand it to every developer, and local scope loads only in the one project where it was added.",
   "ref": "https://code.claude.com/docs/en/mcp"
  },
  {
@@ -924,7 +924,7 @@
   "difficulty": "hard",
   "type": "multi",
   "case": "C-tools",
-  "stem": "Which two actions should the platform team take so that the database server follows least privilege? Select 2.",
+  "stem": "The database MCP server offers run_query and run_statement, which accepts any SQL. It connects to a replica of the reporting database with the personal database logins of the analytics engineers, and those logins allow writes. Which two actions should the platform team take so that the database server follows least privilege? Select 2.",
   "choices": [
    "Add a permission deny rule for the run_statement tool of the database server",
    "Add an allow rule for every tool of the database server so that analysts are no longer prompted for queries",
@@ -945,7 +945,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-tools",
-  "stem": "Which change should the maintainers of the ticketing server make so that ticket lookups can run in parallel?",
+  "stem": "Looking up 20 tickets through the ticketing MCP server takes about 40 seconds because the lookups run one after another. Its five tools (get_ticket, find_tickets, search_tickets, update_ticket, close_ticket) carry no annotations. Which change should the maintainers of the server make so that ticket lookups can run in parallel?",
   "choices": [
    "Add an allow rule for every ticketing tool in the committed settings, so that no lookup waits for a prompt",
    "Mark get_ticket, find_tickets and search_tickets with the read-only annotation in their tool definitions",
@@ -955,7 +955,7 @@
   "answer": [
    1
   ],
-  "explanation": "Claude Code runs MCP tool calls in parallel with other read-only calls when the tool is marked read-only, and the tools in the case carry no annotations, which is why the 20 lookups run one after another. Only the three lookup tools qualify. update_ticket and close_ticket change data, so marking them read-only would be wrong. Allow rules only remove prompts, and a CLAUDE.md instruction cannot make tools that are not marked read-only run concurrently.",
+  "explanation": "Claude Code runs MCP tool calls in parallel with other read-only calls when the tool is marked read-only, and the ticketing tools carry no annotations, which is why the 20 lookups run one after another. Only the three lookup tools qualify. update_ticket and close_ticket change data, so marking them read-only would be wrong. Allow rules only remove prompts, and a CLAUDE.md instruction cannot make tools that are not marked read-only run concurrently.",
   "ref": "https://code.claude.com/docs/en/mcp"
  },
  {
@@ -964,7 +964,7 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-support",
-  "stem": "Each get_order result is about 3,000 tokens, and chats run 40 to 60 messages with several orders. The agent needs only the lines, prices and payment method to decide on a refund. Which change should you make to get_order?",
+  "stem": "Each get_order result is about 3,000 tokens, chats run 40 to 60 messages with several orders, and only the last 20 messages reach the model. The agent needs only the lines, prices and payment method to decide on a refund. Which change should you make to get_order?",
   "choices": [
    "Return a concise result by default (lines, prices, payment method) and add a response_format option for the full record",
    "Cut every result after the first 500 tokens, whatever the order contains, so that the context of the chat stays small",
@@ -983,7 +983,7 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-support",
-  "stem": "The authenticated client is C-4471. The customer types order number 90412, which belongs to another client, so get_order rejects the call. What should the tool return to Claude?",
+  "stem": "The authenticated client is C-4471. The customer types order number 90412, which belongs to another client, so get_order rejects the call, as it rejects every order that does not belong to the client. What should the tool return to Claude?",
   "choices": [
    "is_error true with the text \"Access denied (403)\", so that the model knows that the order service refused the call to the order",
    "is_error true with the text \"Order 90412 belongs to client C-9120\", so that the model can tell the customer whose order it is",
@@ -1002,7 +1002,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-support",
-  "stem": "issue_refund for EUR 38 on order 88213 has just returned success with a refund ID, and the customer has not been told yet. Which action should SupportAgent1 take next?",
+  "stem": "Policy requires every refund to be confirmed to the customer in the same chat. issue_refund for EUR 38 on order 88213 has just returned success with a refund ID, and the customer has not been told yet. Which action should the agent take next?",
   "choices": [
    "Call get_order_status again to check that the refund is visible on the order before telling the customer",
    "Confirm the refund to the customer in the same chat, with the amount and the refund ID from the tool result of the call",
@@ -1021,7 +1021,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-support",
-  "stem": "Logs of issue_refund calls show amount_eur values such as \"38,00\" and \"EUR 38\" as text, and reason values such as \"bad\" and \"customer upset\". The policy allows only damaged and lost-in-transit refunds. Which change should you make?",
+  "stem": "Logs of issue_refund calls show amount_eur values such as \"38,00\" and \"EUR 38\" as text, and reason values such as \"bad\" and \"customer upset\". The policy allows refunds only for delivered and damaged, or lost-in-transit orders. Which change should you make?",
   "choices": [
    "Tell the model in the system prompt to write amounts with a decimal point and to give the reason in one word, in every refund call",
    "Convert the amounts in the service and map each free-text reason to the nearest policy reason with a list of keywords for the mapping",
@@ -1040,7 +1040,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-extract",
-  "stem": "A distributor agreement can list up to 60 parties, each with a name and a role. How should parties be declared in the strict schema of record_contract?",
+  "stem": "A distributor agreement can list up to 60 parties, each with a name and a role. The record is returned through a strict tool schema for record_contract. How should parties be declared in that schema?",
   "choices": [
    "As an object whose keys are the party names and whose values are the roles",
    "As 60 pairs of fields named party_1_name, party_1_role and so on up to party_60_role",
@@ -1050,7 +1050,7 @@
   "answer": [
    2
   ],
-  "explanation": "A strict schema must list every key of an object, so an object keyed by party names cannot work because Claude can only return the keys that are listed; the docs advise an array of items with named fields instead. Sixty numbered pairs would add 120 fields and make the schema far more complex, and one string moves the parsing to the service and loses the structure that ContractHub expects.",
+  "explanation": "A strict schema must list every key of an object, so an object keyed by party names cannot work because Claude can only return the keys that are listed; the docs advise an array of items with named fields instead. Sixty numbered pairs would add 120 fields and make the schema far more complex, and one string moves the parsing to the service and loses the structure that the downstream system expects.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
@@ -1059,7 +1059,7 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-extract",
-  "stem": "Some clauses are truly ambiguous, for example a liability cap defined as the fees of the previous year, with no figure. Reviewers want to see which values Claude could not settle. The service removes extra fields before it sends a record to ContractHub. How should you extend the input_schema of record_contract?",
+  "stem": "Some clauses are truly ambiguous, for example a liability cap defined as the fees of the previous year, with no figure. Reviewers want to see which values Claude could not settle. The service removes extra fields before it sends a record to the contract management system. How should you extend the input_schema of record_contract?",
   "choices": [
    "Add a confidence number from 0 to 1 for each of the 31 fields and route records with a value below 0.8 to review",
    "Add an optional notes string in which Claude may describe any doubt, and let paralegals read it on the review screen",
@@ -1069,7 +1069,7 @@
   "answer": [
    3
   ],
-  "explanation": "A structured, required list gives code something to act on: it names the field, the reason and the page, and an empty list means no doubt. It is neither an optional nor a union parameter, so it stays well inside the strict-schema limits. Confidence numbers are self-reported and their 0 to 1 range cannot be declared with minimum and maximum, free text cannot drive routing, and strings for every field would break the types that ContractHub checks.",
+  "explanation": "A structured, required list gives code something to act on: it names the field, the reason and the page, and an empty list means no doubt. It is neither an optional nor a union parameter, so it stays well inside the strict-schema limits. Confidence numbers are self-reported and their 0 to 1 range cannot be declared with minimum and maximum, free text cannot drive routing, and strings for every field would break the types that the downstream system checks.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
@@ -1078,17 +1078,17 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-extract",
-  "stem": "Claude fills renewal_notice_days with the notice period for ending the contract for convenience when the renewal clause names no period. Which description of renewal_notice_days should you use in the schema?",
+  "stem": "Claude fills renewal_notice_days with the notice period for ending the contract for convenience when the renewal clause names no period. The field is a nullable integer, and the contract management system accepts null when no renewal period exists. Which description of renewal_notice_days should you use in the schema?",
   "choices": [
    "Days of notice before the end of the term to stop automatic renewal, taken from the renewal clause only; null if it names none.",
    "Notice period in days. Use the period of the first clause that mentions notice, and write 0 when the contract names no period.",
    "Integer between 1 and 365 for the notice period. Return the most common value in the archive, which is 30, when the clause does not state one.",
-   "The number of days in the notice period of the contract, which is always filled in because ContractHub needs a value in every field."
+   "The number of days in the notice period of the contract, which is always filled in because the downstream system needs a value in every field."
   ],
   "answer": [
    0
   ],
-  "explanation": "Descriptions are the main lever on how Claude uses a field: they should say what the field means, where it comes from, what it is not and what to return when it is absent. The correct text separates the renewal notice from other notice periods and uses null, which ContractHub accepts. The others invite the invented values behind the production problems: 0 and 30 are valid integers, and an instruction that a value is always needed adds pressure to guess.",
+  "explanation": "Descriptions are the main lever on how Claude uses a field: they should say what the field means, where it comes from, what it is not and what to return when it is absent. The correct text separates the renewal notice from other notice periods and uses null, which the downstream system accepts. The others invite the invented values behind the production problems: 0 and 30 are valid integers, and an instruction that a value is always needed adds pressure to guess.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
  },
  {
@@ -1097,7 +1097,7 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-tools",
-  "stem": "The ticketing server needs a bearer token. Its configuration will live in the committed .mcp.json of each repository so that all 35 teams and the contractors get it. Which approach should the platform team use for the token?",
+  "stem": "The ticketing MCP server needs a bearer token. Its configuration will live in the committed .mcp.json of each repository so that every team and the contractors get it. Which approach should the platform team use for the token?",
   "choices": [
    "Write the token as a literal value in the committed .mcp.json, because the repositories are private and reviewed",
    "Register the server at local scope on each laptop with the token typed in, so that no MCP configuration is committed to any repository",
@@ -1116,7 +1116,7 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-tools",
-  "stem": "Claude Code often calls find_tickets with the status value open or Open, but the ticketing server accepts only OPEN, IN_PROGRESS and DONE, so the calls return empty lists. What should the maintainers of the server change?",
+  "stem": "Claude Code often calls find_tickets on the ticketing MCP server with the status value open or Open, but the server accepts only OPEN, IN_PROGRESS and DONE, so the calls return empty lists. What should the maintainers of the server change?",
   "choices": [
    "Add a paragraph to the CLAUDE.md of every repository that lists the accepted status values",
    "Define status in the input schema as a fixed set of values, with a description for the parameter",
@@ -1126,7 +1126,7 @@
   "answer": [
    1
   ],
-  "explanation": "Claude learns how to call an MCP tool from its definition, and an input schema that lists the allowed values, with a description for the parameter, fixes the problem for every repository and every client. A CLAUDE.md paragraph in 35 teams is advisory and easy to miss. A hook in each repository is a copied workaround that breaks when a status is added, and a longer name does not tell Claude which values are valid.",
+  "explanation": "Claude learns how to call an MCP tool from its definition, and an input schema that lists the allowed values, with a description for the parameter, fixes the problem for every repository and every client. A CLAUDE.md paragraph in every repository is advisory and easy to miss. A hook in each repository is a copied workaround that breaks when a status is added, and a longer name does not tell Claude which values are valid.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
  },
  {
@@ -1135,7 +1135,7 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-tools",
-  "stem": "Developers are prompted for every ticketing tool call. The platform team wants no prompt for looking up tickets, but a prompt before a ticket is updated or closed, in every repository. What should the team add to the committed .claude/settings.json?",
+  "stem": "Developers are prompted for every call to the ticketing MCP server, which offers get_ticket, find_tickets, search_tickets, update_ticket and close_ticket. The platform team wants no prompt for looking up tickets, but a prompt before a ticket is updated or closed, in every repository. What should the team add to the committed .claude/settings.json?",
   "choices": [
    "Allow rules for get_ticket, find_tickets and search_tickets of the ticketing server only",
    "A single allow rule that matches every tool of the ticketing server, because the update tools keep their own prompt",
@@ -1154,7 +1154,7 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-tools",
-  "stem": "The nightly job should read ticket details to write the pull request text, but it must not change or close tickets. The job runs in headless mode with a ticketing entry in the committed .mcp.json, and nobody can answer prompts. Which configuration should the team use?",
+  "stem": "A nightly CI job runs Claude Code in headless mode, where nobody can answer prompts, and the committed .mcp.json contains the ticketing MCP server. The job should read ticket details to write the pull request text, but it must not change or close tickets. Which configuration should the team use?",
   "choices": [
    "Allow rules for all five ticketing tools, because a headless run must approve every server in .mcp.json before it can load it",
    "Bypass permissions mode, with a CLAUDE.md sentence that forbids update_ticket and close_ticket",

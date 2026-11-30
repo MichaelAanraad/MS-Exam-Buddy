@@ -1,32 +1,16 @@
 [
  {
   "id": "C-extract",
-  "title": "Northwind Traders",
-  "sections": [
-   [
-    "Overview",
-    "Northwind Traders is a wholesale distributor with legal teams in Rotterdam and Cork. It holds about 4,200 active contracts and is building a service on the Claude API that reads a contract and returns one structured record, so that downstream systems can use the data without re-keying. The service runs on two paths: an interactive review screen for paralegals and a nightly batch for new and amended contracts. Contract text is taken from PDF files that have a text layer and is stored with page markers; scanned files are handled by another team. Contracts are written in English, and the governing law varies by country. The legal department has 14 paralegals and 3 lawyers, and its archive moves to a new file share next year."
-   ],
-   [
-    "Contracts and target record",
-    "The service handles master supply agreements, service agreements and distributor agreements. An amendment is a separate document that can replace a clause of the original. About 2 percent of the files are other documents, such as non-disclosure agreements.\n\nThe record (ContractRecord, version 3) has 31 fields. Examples:\n\n- contract_type: master_supply, service, distribution or other\n- parties: list of name and role; distributor agreements can list up to 60 parties\n- effective_date: date, always present; term_end_date: date, absent for open-ended contracts\n- auto_renewal (true or false), renewal_notice_days and renewal_term_months (integers): absent when there is no renewal clause\n- payment_terms_days (integer): absent in about 1 of 5 contracts\n- liability_cap_amount (number) and liability_cap_currency (ISO 4217 code): absent in about 1 of 4 contracts\n- governing_law (text): absent when the contract names none\n\nNineteen of the 31 fields can be absent. They are declared as nullable, because ContractHub requires every field to be present and accepts null for an absent value. Claude will return the record by calling a tool named record_contract whose input_schema is the record schema. Service code checks each call and answers with a tool_result.\n\nEvery amendment names the contract that it amends. When an amended contract is processed, the original and all of its amendments are available from the archive, and the record must show the value that is in force after the amendments. Payment terms are worded in many ways, for example Net 30, 30 days after the end of the month, or within 60 days of receipt of the invoice."
-   ],
-   [
-    "Downstream systems",
-    "- ContractHub, the contract management system, rejects a record when the JSON is malformed, a field is missing, a date is not in YYYY-MM-DD format, an enum value is not in its list, or effective_date is later than term_end_date. It also rejects a record in which exactly one of liability_cap_amount and liability_cap_currency is null.\n- The nightly finance feed sends one file to the ERP. A single bad record fails the whole file and delays the treasury forecast.\n- Watchtower, the alerting system, must show for each failed contract a reason code, the field, the page and a readable message, so that a paralegal can act without reading logs. Today it receives only the text \"extraction failed\"."
-   ],
-   [
-    "Volume, latency and documents",
-    "About 600 new or amended contracts arrive each night. The batch is submitted at 22:00, the file is built when all results are in, and it must reach the ERP by 06:00. Cost matters for this path. About 150 contracts a day are opened on the review screen, where the record must appear within 30 seconds.\n\nA typical contract has 12 pages and takes about 4 seconds to process. The longest have 80 pages (about 60,000 tokens of text, well within the context window) and take about 11 seconds. Clauses are spread across the document: definitions on early pages, renewal and liability in the general terms near the end, and amendments that replace clauses of the original. A value on page 70 can depend on a definition on page 3.\n\nThe instructions and examples at the start of every request are the same for all contracts and take about 6,000 tokens. A few scanned files reach the service by mistake and have an empty text layer."
-   ],
-   [
-    "Current production problems",
-    "Today the prompt asks Claude for \"JSON only\" and the service parses the text reply, with max_tokens set to 2,048. In the last month:\n\n- About 3 percent of replies contained prose around the JSON or a syntax error.\n- governing_law and liability caps were filled in for contracts that have no such clause; Delaware was the most common invented value.\n- effective_date was taken from the signature page, and some dates were written as 31/03/2025.\n- Replies for distributor agreements were cut off in the middle of the parties list.\n- A first test of strict mode on the full 31-field schema returned a 400 error: \"Schema is too complex for compilation\"."
-   ],
-   [
-    "Constraints and other notes",
-    "- Reviewers must see for every extracted value where in the contract it came from.\n- The service must not send ContractHub a record that it would reject, and a failed contract must never be dropped silently.\n- Only the Claude API with the model that is already approved may be used; there is no fine-tuning.\n- The review screen uses the Northwind blue theme, and the legal team meets on Tuesdays."
-   ]
+  "title": "Contract analysis",
+  "lines": [
+   "You are hired to create an AI solution that generates structured output from contract analysis.",
+   "Claude reads one contract and returns one record that follows a target schema.",
+   "The output is sent to downstream systems and must be processed reliably: without errors, or with comprehensive error messages and valid error logging.",
+   "Contracts are of different types and lengths, from a few pages to about 80 pages, and an amendment can replace a clause of the original.",
+   "Some fields can be absent from a contract, and the downstream systems accept null for an absent value.",
+   "A downstream contract management system rejects records that are malformed or break its rules, and one bad record can fail a whole nightly file.",
+   "Contracts are processed in a nightly batch and on an interactive review screen used by paralegals.",
+   "Failures are reported to an alerting system, and a failed contract must never be dropped silently."
   ]
  }
 ]
