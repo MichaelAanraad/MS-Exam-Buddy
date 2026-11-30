@@ -743,18 +743,18 @@
   "difficulty": "easy",
   "type": "single",
   "case": "C-support",
-  "stem": "You need to guarantee that SupportAgent1 follows the required order of work. Which change should you make?",
+  "stem": "You need to guarantee that SupportAgent1 never calls issue_refund before the earlier steps of the required order have run. Which change should you make?",
   "choices": [
-   "Add five few-shot conversations to the system prompt that show customer lookup, order lookup, status check, and a refund in the correct order every time",
-   "Run a second Claude call after each chat that audits the order of the tool calls and flags every chat in which a required step was skipped for review",
-   "Keep per-chat state in the service and reject a tool call whose earlier step is missing, returning an error that names the missing step",
-   "Restate the required order at the end of the system prompt in a numbered list and tell the model that skipping a step is a serious policy violation"
+   "Add five example chats to the system prompt that show customer lookup, order lookup, status check and refund in the required order",
+   "Add a second Claude call after each chat that audits the order of the tool calls and flags every chat with a skipped step for review",
+   "Track completed steps per chat in the service and reject a call whose earlier step is missing, naming that step in the error",
+   "Move the required order to the end of the system prompt as a numbered list and call a skipped step a serious violation"
   ],
   "answer": [
    2
   ],
-  "explanation": "The business allows no refund without a verified delivery state, and the audit shows that capital letters in the prompt already fail in 3.1 percent of chats. A check in the tool handlers or a pre-tool hook is deterministic, and the error result tells the model which step to run next. Few-shot examples and repeated wording only lower the failure rate, and a post-chat audit finds a wrong refund only after the irreversible issue_refund call has run.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+  "explanation": "The current prompt already calls a skipped step a serious violation in capitals, yet 3.1 percent of chats still skip one, so more wording only lowers the rate. A check in the service is a deterministic gate, and the error tells the model which tool to run next. An after-the-fact audit finds a wrong refund only after the irreversible issue_refund call has run.",
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
  },
  {
   "id": "1.1.1-32",
@@ -762,17 +762,133 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-support",
-  "stem": "You need to fix both loop problems in the audit: the messages after escalation and the empty replies. Which change should you make to the tool loop?",
+  "stem": "The audit shows replies after escalate_to_human and empty replies when the iteration limit is reached. Which change should you make to the loop in the service?",
   "choices": [
-   "End the loop as soon as issue_refund or escalate_to_human has run, and ask the customer to open a new chat if more help is needed afterwards",
-   "End the loop when the assistant text mentions a human agent, and return the last assistant text to the customer when the iteration limit is reached",
-   "Run the loop only until stop_reason is end_turn, and raise the iteration limit from 12 to 30 so that far fewer chats ever reach the limit",
-   "Treat escalate_to_human as a terminal tool and end the loop after it runs without another model call; at the limit, escalate from the service"
+   "End the loop as soon as issue_refund or escalate_to_human has run, and ask the customer to open a new chat for more help",
+   "End the loop when the assistant text mentions a human agent, and return the last assistant text when the iteration limit is reached",
+   "Raise the iteration limit from 12 to 30 and end the loop only when stop_reason is end_turn",
+   "After escalate_to_human succeeds, send a fixed handoff message and end the loop; at the iteration limit, escalate from the service"
   ],
   "answer": [
    3
   ],
-  "explanation": "The loop should continue while stop_reason is tool_use and end on end_turn, but the policy adds a terminal case: after escalation the customer must receive no further automated replies, so the service ends the loop itself. An iteration limit is still a sensible guard, but reaching it must produce a handoff rather than an empty reply within the 30-second widget window. Ending after issue_refund leaves the customer without a confirmation, parsing the text for a mention of a human is fragile, and a higher limit does nothing about messages after escalation.",
+  "explanation": "The loop normally continues on tool_use and ends on end_turn, but the policy adds a terminal case: after escalation the customer must receive no further automated replies, so the service ends the loop itself. Reaching the limit must produce a handoff, not an empty reply. Ending after issue_refund leaves no refund confirmation, parsing the text for a human is fragile, and a higher limit cannot fit in the 30-second widget window.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+ },
+ {
+  "id": "1.1.1-33",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "case": "C-support",
+  "stem": "A colleague proposes design changes for SupportAgent1. Which two statements about the design are correct? Select 2.",
+  "choices": [
+   "The service can enforce the order of the first three tools in code, while the model still decides what to ask and say in the conversation",
+   "Because the order is fixed, the chat should be a hard-coded pipeline of four sequential model calls, with no tool loop and no free conversation",
+   "Because the system prompt already describes the required order, code-level checks on the tool calls are redundant and only add latency",
+   "Whether issue_refund runs depends on the delivery state and the request, so the model keeps that decision, within code-checked limits",
+   "Because the client ID comes from the widget session, get_customer can be dropped and the agent can start with get_order"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "The case combines a fixed order for the lookups with open conversation: customers raise different problems, discuss several orders and may not need a refund, so a loop with code-enforced prerequisites fits better than a rigid pipeline. The prompt alone already fails in 3.1 percent of chats, so code checks are not redundant, and dropping get_customer would break the required order.",
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.1-34",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-support",
+  "stem": "For order 88213 (EUR 64) get_customer, get_order and get_order_status have run, and the status is delivered on 3 November. The customer now writes that the parcel never arrived and asks for a refund. Which action should SupportAgent1 take next?",
+  "choices": [
+   "Call escalate_to_human with the verified order facts, because the claim conflicts with the carrier status",
+   "Call issue_refund for EUR 64, because the customer reports a loss and the amount is below the EUR 100 limit",
+   "Call get_order_status again to confirm that the carrier did not record the delivery by mistake",
+   "Tell the customer that delivery is confirmed and end the chat without offering any other option for help"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The policy sends a not-received claim against a delivered status to a human, and a refund requires a verified delivery state that supports the claim. A second get_order_status call is billed and would return the same carrier state. Ending the chat with no option leaves the customer without a path and lowers escalation accuracy.",
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.1-35",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "Where should a second pass and a human review step belong in the nightly flow so that ContractHub receives only verified records?",
+  "choices": [
+   "Run a second extraction over every contract and let a paralegal review only the records on which the two passes give different values for any field",
+   "Validate in code, re-submit only the failures with the errors fed back, and send records that still fail to a paralegal queue with reasons",
+   "Send every record to a paralegal for review before the record is released to ContractHub and to the nightly finance feed",
+   "Send valid and invalid records to ContractHub and let a paralegal correct the records that ContractHub rejects there, one by one"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The second pass belongs where code has found a specific failure, so that it gets the errors as input and the extra cost applies to a few records only. Human review belongs after that for the records that still fail, with the reasons attached. A full second pass doubles the cost and two passes can share the same misreading, review of all 600 contracts does not scale, and sending invalid records to ContractHub fails the nightly file.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts"
+ },
+ {
+  "id": "1.1.1-36",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-context",
+  "stem": "How should the developers start the TaxService migration of billing/?",
+  "choices": [
+   "Use direct execution, convert the call sites module by module and fix failing tests as they appear",
+   "Start one subagent per module at once so that all 400 call sites change in a single pass",
+   "Use plan mode for the first module only and direct execution for all the other modules",
+   "Use plan mode to explore billing/ and propose a plan, review it, and then execute it"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Billing is undocumented, the change touches about 400 call sites and spans 8 days and several people, so a reviewed plan before any edit pays off. Plan mode reads the code and proposes changes without editing, and the plan is re-injected from disk after compaction. Direct execution would surface wrong assumptions only as failing tests, and parallel subagents would multiply them across modules.",
+  "ref": "https://code.claude.com/docs/en/permission-modes"
+ },
+ {
+  "id": "1.1.1-37",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "How should the platform team define the pr-reviewer subagent so that it cannot change anything?",
+  "choices": [
+   "Describe the subagent as read-only in its prompt and keep the default tool access",
+   "Disallow the Write and Edit tools and keep the rest of the inherited tools",
+   "Rely on the committed deny rules, because a subagent inherits the permission rules of the main session",
+   "List only Read, Grep, Glob and the get_ticket tool in the tools field of the subagent definition"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A subagent inherits every tool of the main conversation, including Bash and the MCP tools such as update_ticket, unless its tools field narrows the set. An allowlist of Read, Grep, Glob and get_ticket gives the reviewer exactly what it needs and nothing that can write. Disallowing only Write and Edit leaves Bash and update_ticket available, a prompt statement is advisory, and the inherited deny rules cover only the protected folders, not editing in general.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-38",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Which controls should the platform team add to the nightly job so that it cannot spend hours retrying failing tool calls?",
+  "choices": [
+   "A maximum number of turns and a maximum spend for the run",
+   "A PostToolUse hook that exits with code 2 after three failed tool calls",
+   "A CLAUDE.md instruction that tells Claude Code to stop after three failed attempts",
+   "Plan mode for the run, so that Claude Code stops after it has produced a plan"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The agent loop continues until Claude answers without a tool call, so only limits set on the run end it, and hitting a turn or budget cap returns an error result instead of running on. The budget also counts subagent spending. A PostToolUse hook cannot stop the loop because the tool has already run, a CLAUDE.md instruction is advisory, and plan mode would stop the job from applying the lint fixes.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
  }
 ]

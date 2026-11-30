@@ -103,6 +103,8 @@ const DATA = /*__DATA__*/;
 const Q = DATA.questions, DOMAINS = DATA.domains, OBJ = DATA.objectives, CASES = DATA.cases || {};
 // per-exam storage prefix ("ai500" for AI-500), so several exams on one site keep separate progress
 const KEY = DATA.exam.id.toLowerCase().replace(/[^a-z0-9]/g, "");
+// optional per-exam simulation shape (SIM_CASES, SIM_QUESTIONS, SIM_MINUTES in objectives.py); default 1 case, 50 questions, 100 minutes
+const SIM = DATA.exam.sim || {};
 const $app = document.getElementById("app");
 const $$ = s => [...$app.querySelectorAll(s)];
 // notice (set per category in build.py) and content date (CONTENT_DATE in objectives.py); the date ages by itself
@@ -193,7 +195,7 @@ function home() {
     <fieldset><legend>Mode</legend><select id="mode">
       <option value="practice" ${cfg.mode === "practice" ? "selected" : ""}>Practice (instant feedback)</option>
       <option value="exam" ${cfg.mode === "exam" ? "selected" : ""}>Exam (feedback at the end)</option>
-      <option value="sim" ${cfg.mode === "sim" ? "selected" : ""}>Exam simulation (50 questions, 100 minutes)</option>
+      <option value="sim" ${cfg.mode === "sim" ? "selected" : ""}>Exam simulation (${SIM.questions ?? 50} questions, ${SIM.minutes ?? 100} minutes)</option>
     </select>
     <p class="muted" id="simnote">Exam simulation ignores the filters below: questions are weighted by the study-guide domain percentages and include a problem-solution series and a case study in their own sections. No objective or difficulty hints, a countdown timer, mark for review, and a review screen per section. Once you leave a section you cannot return to it.</p>
     </fieldset>
@@ -248,16 +250,17 @@ function grouped(qs) {
 function simSections() {
   const caseIds = [...new Set(Q.filter(q => q.case).map(q => q.case))];
   const seriesIds = [...new Set(Q.filter(q => q.series).map(q => q.series))];
-  const cs = caseIds.length ? grouped(Q.filter(q => q.case === pick(caseIds))) : [];
+  // one case section per picked case (SIM.cases of them, default 1); every case is its own section
+  const cs = shuffle(caseIds).slice(0, SIM.cases ?? 1).map(c => grouped(Q.filter(q => q.case === c)));
   const sr = seriesIds.length ? grouped(Q.filter(q => q.series === pick(seriesIds))) : [];
-  const n = 50 - cs.length - sr.length;
+  const n = Math.max(0, (SIM.questions ?? 50) - cs.reduce((s, x) => s + x.length, 0) - sr.length);
   // domain share = midpoint of the study-guide weight range, largest remainder rounding
   const w = Object.entries(DOMAINS).map(([k, d]) => { const [a, b] = d.weight.match(/\d+/g).map(Number); return [k, (a + (b ?? a)) / 2]; });
   const tot = w.reduce((s, [, x]) => s + x, 0);
   const cnt = w.map(([k, x]) => ({ k, c: Math.floor(n * x / tot), r: (n * x / tot) % 1 }));
   [...cnt].sort((a, b) => b.r - a.r).slice(0, n - cnt.reduce((s, x) => s + x.c, 0)).forEach(x => x.c++);
   const std = shuffle(cnt.flatMap(({ k, c }) => shuffle(Q.filter(q => isStd(q) && dom(q) === k)).slice(0, c)));
-  return [["std", std], ["series", sr], ["case", cs]].filter(([, xs]) => xs.length);
+  return [["std", std], ["series", sr], ...cs.map(xs => ["case", xs])].filter(([, xs]) => xs.length);
 }
 
 function start() {
@@ -280,7 +283,7 @@ function start() {
   secs.forEach(([kind, qs]) => { sections.push({ kind, start: items.length, end: items.length + qs.length }); items.push(...qs.map(item)); });
   S = { mode: mode === "practice" ? "practice" : "exam", sim: mode === "sim", items, secs: sections, sec: 0, i: 0, tab: 0, sel: null, t0: Date.now() };
   if (S.sim) {
-    S.deadline = Date.now() + 100 * 60000;
+    S.deadline = Date.now() + (SIM.minutes ?? 100) * 60000;
     tick = setInterval(() => {
       const left = S.deadline - Date.now(), el = document.getElementById("clock");
       if (left <= 0) { alert("Time is up. Your exam is submitted."); return finish(); }
@@ -304,7 +307,7 @@ function intro() {
     <div class="chips"><span class="chip">Section ${S.sec + 1} of ${S.secs.length}</span>${clockChip()}</div>
     <h2>${{ std: "Questions", series: "Problem-solution series", case: "Case study" }[sec.kind]}</h2>
     <p>${esc(text)}</p>
-    ${S.sec === 0 ? `<p class="muted">${S.items.length} questions in total, 100 minutes. Passing score: 700 on a scale of 1 to 1000.</p>` : ""}
+    ${S.sec === 0 ? `<p class="muted">${S.items.length} questions in total, ${SIM.minutes ?? 100} minutes. Passing score: 700 on a scale of 1 to 1000.</p>` : ""}
     <div class="actions"><button id="go" type="button">Start section</button></div></div>`;
   document.getElementById("go").onclick = () => { S.i = sec.start; S.tab = 0; show(); };
 }

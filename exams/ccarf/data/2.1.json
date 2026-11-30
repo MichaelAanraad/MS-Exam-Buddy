@@ -734,36 +734,36 @@
   "difficulty": "medium",
   "type": "single",
   "case": "C-support",
-  "stem": "SupportAgent1 often calls get_order when a customer asks where a parcel is. Which change should you make to reduce this?",
+  "stem": "SupportAgent1 often calls get_order when a customer asks where a parcel is. Which change should you make to the tool definitions?",
   "choices": [
-   "Rewrite both descriptions to state what each tool returns, when to use it, when not to, and that get_order_status needs an order ID",
-   "Merge the two tools into a single get_order tool that always includes the carrier delivery state in its result for every order",
-   "Rename the tools to lookup_order_record and lookup_order_delivery, and keep the current one-line descriptions for both of them",
-   "Add a sentence to the system prompt that says to use get_order_status for delivery questions, and keep the current tool descriptions"
+   "Merge get_order and get_order_status into one get_order tool that always includes the carrier delivery state in its result",
+   "Rewrite both descriptions: what each returns, when to use it and when not to, and that get_order_status needs an order ID",
+   "Rename the tools to lookup_order_record and lookup_order_delivery, and keep the current one-line descriptions",
+   "Add a sentence to the system prompt that says delivery questions use get_order_status, and keep the current descriptions"
   ],
   "answer": [
-   0
+   1
   ],
-  "explanation": "The two descriptions are nearly identical one-liners, and detailed descriptions are the main factor in how well Claude selects tools. Merging would call the billed carrier API on every order lookup and remove the separate status step that the policy requires. Better names or one sentence in the system prompt help a little, but they leave the tool contract itself ambiguous, so the description is the right place to fix it.",
+  "explanation": "Both descriptions are near-identical one-liners, and the description is the most important factor in how Claude chooses a tool. Merging would call the billed carrier API on every order lookup and remove the separate status step the required order depends on. New names or one prompt sentence help a little but leave the tool contract itself unclear.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
  },
  {
   "id": "2.1.1-32",
   "obj": "2.1.1",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "type": "single",
   "case": "C-support",
   "stem": "During an outage, get_order_status receives HTTP 503 from the carrier API. What should the tool wrapper return to Claude?",
   "choices": [
-   "A normal result with the status field set to unknown, so that the loop continues on the next iteration without reporting an error",
-   "A result with is_error set to true that contains the raw HTTP response and the stack trace, so that the model can diagnose the outage",
-   "A result produced after the service retries silently for up to two minutes, so that the model always receives a delivery status",
-   "An is_error result that says tracking is unavailable, the status is unknown, no refund may be issued yet, and one retry is allowed before escalation"
+   "Return is_error true with a short message: tracking unavailable, status unknown, no refund yet, one retry, then escalate",
+   "Return a normal result with the status field set to unknown so that the loop continues without reporting an error",
+   "Return is_error true with the raw HTTP response and the stack trace so that the model can diagnose the outage itself",
+   "Retry silently in the service for up to two minutes so that the model always receives a delivery status in the end"
   ],
   "answer": [
-   3
+   0
   ],
-  "explanation": "An error result should carry is_error and an actionable message that states what failed and what to do next. An unknown status returned as a normal result invites the model to treat the order as eligible, which risks a wrong refund. A silent two-minute retry exceeds the 30-second widget timeout, and a raw stack trace is not actionable and exposes internal details.",
+  "explanation": "A failed tool call should be returned with is_error and an instructive message that says what failed and what to do next. A normal result with an unknown status invites the model to treat the order as refundable, and a two-minute silent retry exceeds the 30-second widget window. A raw stack trace gives the model nothing to act on.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
  },
  {
@@ -771,18 +771,191 @@
   "obj": "2.1.1",
   "difficulty": "hard",
   "type": "single",
-  "case": "C-extract",
-  "stem": "You define strict extraction tools for the invoice, contract and claim records. Which tool configuration should you use for the incoming documents?",
+  "case": "C-support",
+  "stem": "In March a timeout on issue_refund led to a retry and a customer received two refunds of EUR 38. Which change should you make to prevent duplicate refunds?",
   "choices": [
-   "tool_choice auto with the three extraction tools and a prompt that tells Claude to always call one",
-   "tool_choice set to the invoice tool, because invoices are the majority of the documents",
-   "tool_choice any with the three extraction tools plus a fourth tool for unrecognized documents",
-   "One extraction tool that has every field of the three record types as optional, with tool_choice set to that tool"
+   "Instruct the model in the system prompt never to call issue_refund a second time for the same order after a timeout",
+   "Require the model to pass a unique request_id that it generates itself on every issue_refund call it makes",
+   "Have the service derive an idempotency key from client ID, order ID and amount, and return the first refund on a repeat",
+   "Make the service retry a timed-out issue_refund up to three times before it reports the result back to the model"
   ],
   "answer": [
    2
   ],
-  "explanation": "Documents arrive without a type label, so Claude must choose the tool, and tool_choice any makes it call one of the tools instead of replying in text, with strict schemas guaranteeing the input shape. The fourth tool gives the 1 percent of unrelated documents a legitimate outcome instead of an invented record. Forcing the invoice tool would push every contract and claim into the invoice schema, auto allows a plain text reply, and a single all-optional tool loses the per-type required fields that Ledger1 needs. Forced tool choice is not supported on every model or with manual extended thinking, which is why the case states the model and that thinking is off.",
+  "explanation": "The refund cannot be reversed and the tool has no idempotency key, so the duplicate must be prevented in the service. A repeat call then returns the first refund instead of paying again. A model-generated ID is new on every retry, a prompt rule is not enforced, and extra silent retries make duplicates more likely, because Claude may also call the tool again after an error.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "2.1.1-34",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The widget session supplies client ID C-4471. The customer writes: \"Where is my order 88213?\" No tool has been called yet. Which call should SupportAgent1 make first?",
+  "choices": [
+   "get_order_status for order 88213, because the customer asks only about delivery",
+   "get_order for order 88213, because the customer named the order",
+   "escalate_to_human, because no order data has been verified yet",
+   "get_customer with client ID C-4471"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The required order starts with get_customer(client_id), then get_order, then get_order_status. Calling get_order_status first skips the ownership check that get_order performs and the client lookup before it. Escalating immediately is not warranted, because no policy trigger has occurred.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.1-35",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "About 2 percent of the files are non-disclosure agreements and other documents. How should you design contract_type?",
+  "choices": [
+   "Keep the three values and tell Claude in the prompt to choose the closest one for any other document",
+   "Add other to the contract_type enum, explain in the description when to use it, and route those records to review",
+   "Change contract_type to free text so that Claude can describe any document it receives",
+   "Make contract_type optional so that Claude can leave it out for documents that are not one of the three types"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A strict enum forces one of the listed values, so without an escape value a non-disclosure agreement is silently classified as a supply or service agreement. The value other is in the ContractHub list, and the description keeps Claude from overusing it. Free text would be rejected by ContractHub, and omitting the field breaks the rule that every field must be present.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
+ },
+ {
+  "id": "2.1.1-36",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "You must fix the 400 error from strict mode on the 31-field record and keep a schema guarantee. Which change should you make?",
+  "choices": [
+   "Remove strict mode and ask for the record in the prompt, with the full schema pasted into the instructions as plain text",
+   "Change the 19 nullable fields to required text fields and have Claude write N/A whenever a clause is absent from the contract",
+   "Split the extraction into two requests, each with its own strict schema for half of the fields, and merge the results in code",
+   "Shorten the field descriptions of all 31 fields so that the schema compiles within the limits of the grammar compiler"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The docs limit the number of parameters with union types (a nullable type counts as one) across all strict schemas in a request, and 19 nullable fields exceed it; splitting the schema across separate requests is a documented remedy and keeps a guarantee on both parts. Dropping strict mode loses the guarantee, N/A would break the date, integer and number types that ContractHub checks, and descriptions are not what the limit counts.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "2.1.1-37",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "The service checks each record_contract call and finds two broken ContractHub rules. How should the tool_result be built?",
+  "choices": [
+   "Return is_error true with a message that lists both violations, with the field, rule, value found and page for each",
+   "Return is_error false with the text \"Record rejected\" so that the conversation continues without any interruption",
+   "Raise an exception in the service so that the request ends and Watchtower receives the stack trace of the failure",
+   "Return is_error true with only the first violation found, so that Claude fixes one rule at a time and calls again"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The docs advise returning failures to Claude as a result with is_error true instead of crashing, with text that says what went wrong and what to do next, so Claude can correct the exact fields. Listing every violation matters because the 30 second limit leaves room for one retry, not one retry per rule. A bare message with is_error false hides the failure, and an exception ends the loop with nothing Claude or a paralegal can act on.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/build-a-tool-using-agent"
+ },
+ {
+  "id": "2.1.1-38",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "What should the maintainers of the ticketing server change so that Claude Code selects the right search tool?",
+  "choices": [
+   "Add a deny rule for search_tickets in the committed settings, so that only find_tickets remains available",
+   "Add a paragraph to the CLAUDE.md of every repository that names the tool to prefer for each kind of lookup",
+   "Mark find_tickets and search_tickets with the read-only annotation so that Claude Code ranks them higher",
+   "Rewrite both descriptions to say what the tool does, when to use it, and what each parameter means"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude chooses between tools mainly from their descriptions, and two identical descriptions give it nothing to separate a filter by status or assignee from a full-text search. Detailed descriptions fix this at the source for every repository and client. A deny rule removes a capability that both lookups need, a CLAUDE.md paragraph in 35 teams of repositories is advisory and easy to miss, and a read-only annotation affects parallel execution, not tool selection.",
+  "ref": "https://docs.claude.com/en/docs/agents-and-tools/tool-use/overview"
+ },
+ {
+  "id": "2.1.1-39",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "What should the maintainers of the ticketing server change so that Claude Code treats an expired token as a failure?",
+  "choices": [
+   "Return failures as a result marked as an error, with a message that says what failed and how to recover",
+   "Add a PostToolUse hook for update_ticket in each repository that scans the result text for the word Error",
+   "Add a CLAUDE.md rule that tells Claude Code to call get_ticket after each update and compare the status",
+   "Raise the MCP output token limit so that the full error text reaches Claude Code"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When a tool returns a result marked as an error, Claude receives its text as the error message and can retry, change course or report the failure. The ticketing server returns the failure as a normal result, so nothing tells Claude that the call failed. A per-repository hook scanning for a word is a workaround that every team would have to copy, a CLAUDE.md rule is advisory and doubles the calls, and the error text is short, so output limits are not involved.",
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "2.1.1-40",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Where should the two MCP servers be configured?",
+  "choices": [
+   "Both in the committed .mcp.json of each repository, so that every configuration is versioned and reviewed in pull requests",
+   "Ticketing at user scope on each laptop, and the database server in the committed .mcp.json of each repository",
+   "Ticketing in the committed .mcp.json of each repository, and the database server at user scope on each analyst laptop",
+   "Both at local scope on each laptop, so that every developer decides which servers to connect to"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Project scope stores a server in .mcp.json, which is shared through version control, so the ticketing server reaches every team and contractor. User scope is private to one person and loads in every project of that person, which fits analysts who connect with personal logins in every repository they open. Committing the database server would hand it to all 400 developers, and local scope loads only in the one project where it was added.",
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "2.1.1-41",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "case": "C-tools",
+  "stem": "Which two actions should the platform team take so that the database server follows least privilege? Select 2.",
+  "choices": [
+   "Add a permission deny rule for the run_statement tool of the database server",
+   "Add an allow rule for every tool of the database server so that analysts are no longer prompted for queries",
+   "Add a PostToolUse hook for run_statement that reverts any rows that were changed by the statement",
+   "Make the server connect with a read-only login instead of the personal logins that allow writes",
+   "Add a CLAUDE.md sentence that says run_statement is meant for read queries"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "A deny rule for the run_statement tool removes the one tool that accepts any SQL, and a read-only login makes the database itself refuse writes even if another route is found. A blanket allow rule widens access, a PostToolUse hook runs after the statement and cannot undo it, and a CLAUDE.md sentence is guidance that the model may ignore.",
+  "ref": "https://code.claude.com/docs/en/permissions"
+ },
+ {
+  "id": "2.1.1-42",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Which change should the maintainers of the ticketing server make so that ticket lookups can run in parallel?",
+  "choices": [
+   "Add an allow rule for every ticketing tool in the committed settings, so that no lookup waits for a prompt",
+   "Mark get_ticket, find_tickets and search_tickets with the read-only annotation in their tool definitions",
+   "Mark all five ticketing tools with the read-only annotation so that Claude Code can batch every call",
+   "Add a CLAUDE.md instruction that asks Claude Code to issue all lookups in a single turn"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Claude Code runs MCP tool calls in parallel with other read-only calls when the tool is marked read-only, and the tools in the case carry no annotations, which is why the 20 lookups run one after another. Only the three lookup tools qualify. update_ticket and close_ticket change data, so marking them read-only would be wrong. Allow rules only remove prompts, and a CLAUDE.md instruction cannot make tools that are not marked read-only run concurrently.",
+  "ref": "https://code.claude.com/docs/en/mcp"
  }
 ]

@@ -8,7 +8,10 @@ RELAXED_STYLE = True
 REF_PREFIXES = ('https://docs.anthropic.com/', 'https://docs.claude.com/', 'https://platform.claude.com/', 'https://code.claude.com/', 'https://modelcontextprotocol.io/', 'https://www.anthropic.com/', 'https://claude.com/')
 CATEGORY = "Anthropic"
 LEVEL = 1  # 1 entry/business, 2 associate, 3 expert
-CONTENT_DATE = "2026-11"  # month the questions were last checked; the pages warn after six months
+CONTENT_DATE = "2026-11"  # month the questions were last checked; the pages warn after six months
+SIM_CASES = 4  # the real exam: four scenarios of 15 questions
+SIM_QUESTIONS = 60
+SIM_MINUTES = 120
 
 # Source: MichaelAanraad/CCAF d1.js to d5.js (150 questions; unofficial, community-reported domain weights), converted 2026-11-18.
 DOMAINS = {
@@ -36,13 +39,13 @@ GROUPS = {
         "Context Management & Reliability",
     ]),
 }
-TOTAL = 168  # question bank size; validate.py and build.py check against it
+TOTAL = 210  # question bank size; validate.py and build.py check against it
 OVERRIDE = {
-    "1.1.1": 32,
-    "2.1.1": 33,
-    "3.1.1": 35,
-    "4.1.1": 34,
-    "5.1.1": 34,
+    "1.1.1": 38,
+    "2.1.1": 42,
+    "3.1.1": 43,
+    "4.1.1": 42,
+    "5.1.1": 45,
 }
 
 

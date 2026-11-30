@@ -736,15 +736,15 @@
   "case": "C-support",
   "stem": "A polite customer with a delivered, damaged order of EUR 45 writes: \"Please refund this, and I would like to talk to a person.\" The sentiment score is neutral. What should SupportAgent1 do?",
   "choices": [
-   "Issue the EUR 45 refund first so that the chat counts as resolved, and then offer the customer a human agent",
-   "Ask the customer why a person is needed, and escalate only if the answer shows that the case is outside policy",
    "Call escalate_to_human now, because an explicit request for a person requires immediate escalation",
-   "Continue the chat, because the sentiment score is above -0.4 and the current escalation rule does not apply"
+   "Issue the EUR 45 refund first so that the chat counts as resolved, and then offer a human agent",
+   "Ask why a person is needed, and escalate only if the answer shows that the case is outside policy",
+   "Continue the chat, because the sentiment score is above -0.4 and the escalation rule does not apply"
   ],
   "answer": [
-   2
+   0
   ],
-  "explanation": "The policy says that an explicit request for a person triggers escalation immediately, even when the refund is within the EUR 100 limit. Resolving the chat first would help the resolution rate but breaks the policy, and questioning the customer delays the handoff. The sentiment rule is the current weakness: it missed polite customers who asked for a person.",
+  "explanation": "The policy escalates an explicit request for a person immediately, even when the refund fits the EUR 100 limit. Refunding first would help the resolution rate but breaks the policy, and questioning the customer delays the handoff. The sentiment rule is the known weakness: it misses polite customers who ask for a person.",
   "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat"
  },
  {
@@ -753,55 +753,270 @@
   "difficulty": "hard",
   "type": "single",
   "case": "C-support",
-  "stem": "You are defining what SupportAgent1 passes to escalate_to_human for a refund above the limit. Which handoff content should you require?",
+  "stem": "You are defining what SupportAgent1 must pass to escalate_to_human for a EUR 140 refund request. Which handoff content should you require?",
   "choices": [
-   "Customer ID, order ID, tool-verified order and delivery state, refunds already issued with IDs, the escalation reason, and what was tried",
-   "A model-written narrative of the complaint and the customer mood, with the full chat transcript attached so that nothing is lost on handover",
-   "The last customer message and the order ID only, so that the human agent verifies the whole case again from the very start of the ticket",
-   "The customer ID, the order ID, and a recommended refund amount, so that the human agent can approve the refund with a single click"
+   "A model-written account of the complaint and the customer mood, without identifiers, so that the human agent reads one clear story",
+   "The last customer message and the order ID only, so that the human agent verifies the whole case again from the very start",
+   "Client ID, order ID, tool-verified delivery state, refund IDs already issued, the escalation reason and actions tried",
+   "Client ID, order ID and a recommended refund amount, so that the human agent can approve the refund with a single click"
   ],
   "answer": [
-   0
+   2
   ],
-  "explanation": "Human agents see only reason and summary within 1,500 characters and have about 6 minutes, so the handoff must be compact and complete: identifiers, verified tool facts, and actions already taken such as refund IDs, which prevents a repeat of the duplicate refund. A full transcript of 40 to 60 messages does not fit and costs review time. A bare last message or a recommendation alone forces the customer to repeat information and hides what the agent already did.",
-  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat"
+  "explanation": "Human agents see only the reason and summary within 1,500 characters and have about 6 minutes, so the handoff must be compact and complete: identifiers, verified tool facts and actions already taken, such as refund IDs. A story without identifiers or a bare last message forces the agent to repeat lookups. A recommendation alone hides the verified facts the agent needs to decide.",
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
  },
  {
   "id": "5.1.1-33",
   "obj": "5.1.1",
   "difficulty": "medium",
   "type": "single",
-  "case": "C-extract",
-  "stem": "You must fix the truncated replies for the consolidated statements, which are processed overnight. Which design should you use?",
+  "case": "C-support",
+  "stem": "In chats longer than 25 messages, SupportAgent1 asks again for the order number and calls get_order_status a second time for the same order. Which change should you make?",
   "choices": [
-   "Keep max_tokens at 4,096 because the strict schema guarantees that the JSON is always complete and valid",
-   "Use the Message Batches API with max_tokens sized for 400 line items, and re-queue results that stop at max_tokens",
-   "Split each statement into 5-page chunks, extract each chunk with synchronous calls, and concatenate the line items afterwards",
-   "Send each statement through the interactive path with streaming enabled so that long output is not cut off"
+   "Raise the window from the last 20 messages to the last 40 messages so that most of the chat stays in the model context",
+   "Let the model summarize the whole chat after every 10 messages and replace all older messages with that summary text",
+   "Cache each get_order_status result for ten minutes so that repeated calls cost nothing, and change nothing else in the service",
+   "Keep the 20-message window and send a compact case record from the service with each request: IDs, verified status, refunds"
   ],
   "answer": [
-   1
+   3
   ],
-  "explanation": "A 400-line record needs far more than 4,096 output tokens, so the limit must be raised, and any response with stop_reason max_tokens must be treated as incomplete and retried because the docs state that the output might not match the schema. The statements are not urgent (two business days), so the Message Batches API gives the 50 percent discount and works with structured outputs. Chunking fails because the invoice number and supplier ID exist only on page 1 and the totals only on the last page, and streaming changes delivery, not the max_tokens limit, and costs more.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+  "explanation": "The cause is the service sending only the last 20 messages, so facts from early in the chat drop out. A compact case record kept by the service keeps the key facts without resending 3,000-token get_order results. A 40-message window still cuts chats of 40 to 60 messages, model summaries are lossy and can drop IDs, and a cache hides the repeated call but not the lost order number.",
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
  },
  {
   "id": "5.1.1-34",
   "obj": "5.1.1",
   "difficulty": "hard",
-  "type": "single",
-  "case": "C-legacy",
-  "stem": "Which approach should the tech lead use to compare the two designs for the LegacyDateUtil refactor?",
+  "type": "multi",
+  "case": "C-support",
+  "stem": "The helpdesk API returns HTTP 500 for 0.8 percent of escalate_to_human calls. Which two changes should you make so that these chats are handled reliably? Select 2.",
   "choices": [
-   "Try the adapter layer in the current session, then ask Claude Code to forget it and try the in-place replacement in the same session",
-   "Fork the session once for each design, so that both start from the Billing findings and remain independent",
-   "Run /clear, then describe both designs and the Billing details again in a new session and ask for both",
-   "Run /compact in the current session, then implement both designs one after the other in that conversation"
+   "Have the service retry once and, if the call still fails, store the handoff data in a durable queue that creates the ticket later",
+   "Let the model call escalate_to_human again after every failure until it succeeds, without a limit on the number of calls",
+   "Send a fixed message from the service that tells the customer a human will follow up and shows the support phone number",
+   "Allow the model to approve refunds above EUR 100 while the helpdesk is unavailable",
+   "Tell the customer that the case is resolved and close the chat, so that no unresolved ticket remains"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "A failed handoff must neither be lost nor leave the customer in silence: a bounded retry plus a durable queue keeps the case, and a fixed message from the service stays accurate. Unlimited retries by the model can exceed the 30-second widget window, and letting the model approve refunds above EUR 100 or claim a resolution breaks the policy.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "5.1.1-35",
+  "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "You must fix the replies for distributor agreements that are cut off in the middle of the parties list. Which design should you use?",
+  "choices": [
+   "Close the open brackets of a cut-off reply with a repair step and then validate the repaired record",
+   "Check stop_reason on every reply, treat max_tokens as a failure and retry with a limit sized for 60 parties",
+   "Keep max_tokens at 2,048 because strict mode guarantees that the record is always complete",
+   "Tell Claude to list only the first 20 parties in the reply so that it fits in 2,048 tokens"
   ],
   "answer": [
    1
   ],
-  "explanation": "A fork copies the conversation so far into a new session and leaves the original unchanged, so each design starts with what the three-hour session learned about Billing and the two attempts cannot contaminate each other. Staying in one conversation, with or without /compact, mixes both designs in the same history, which is exactly the drift and conflicting-approach problem the team has seen. /clear gives a clean context but throws away the Billing findings, so it fits an unrelated new task rather than a comparison that builds on that knowledge. For example, claude --continue --fork-session creates a fork from the command line.",
-  "ref": "https://docs.anthropic.com/en/docs/claude-code/cli-reference"
+  "explanation": "A reply that stops at max_tokens can be incomplete and fail the schema, and the documented remedy is to retry with a higher max_tokens. Repairing the brackets would silently deliver a record with missing parties, strict mode does not remove the token limit, and listing only 20 parties drops data that the contract management system needs.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "5.1.1-36",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "Which approach should you use for an 80-page contract in which a renewal clause on page 70 depends on a definition on page 3 and an amendment replaces a clause?",
+  "choices": [
+   "Search the contract for keywords such as renewal and liability and send only the pages that match",
+   "Split the contract into 10-page chunks, extract each chunk separately and keep the first non-null value of each field",
+   "Summarize each 10-page chunk first and then extract the record from the summaries of all chunks",
+   "Send the whole contract text with page markers in one request, placed before the instructions"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "At about 60,000 tokens the contract fits in the context window, so one request can see the definition, the renewal clause and the amendment together. Chunks each see a fragment, and keeping the first non-null value can keep a clause that a later amendment has replaced, while keyword pages and summaries drop the definitions that the clauses depend on. The docs advise putting long documents before the instructions and the query.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/long-context-tips"
+ },
+ {
+  "id": "5.1.1-37",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "case": "C-extract",
+  "stem": "Which two design decisions should you make for the nightly batch? (Select 2)",
+  "choices": [
+   "Send the 150 daily review-screen requests through the Message Batches API as well to get the same discount",
+   "Read the batch results in the order in which the requests were submitted",
+   "Submit the nightly requests through the Message Batches API and set custom_id to the contract identifier",
+   "Use the synchronous API for the nightly run because batches do not support structured outputs",
+   "Re-submit the contracts whose batch result is errored or expired instead of failing the whole file"
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explanation": "The nightly path is not urgent and cost matters, so the Message Batches API (50 percent cheaper, most batches finish within an hour) fits, and because results can come back in any order they must be matched by custom_id. Each request has its own result type, so errored or expired ones can be re-submitted without failing the file. The review screen needs an answer within 30 seconds while a batch can take up to 24 hours, and batches do support structured outputs.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "5.1.1-38",
+  "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-context",
+  "stem": "What should User7 do before starting the storefront bug?",
+  "choices": [
+   "Continue in the same session, because Claude Code already knows the repository",
+   "Run /compact in the same session and then describe the storefront bug",
+   "Run /clear, or start a new session, and describe the storefront bug there",
+   "Fork the session with /branch and describe the storefront bug in the fork"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The storefront bug is unrelated to three days of billing history, so a fresh context keeps old conversation from crowding out the files needed next and from costing tokens on every message. /clear saves the previous session, so the billing work can still be resumed. A summary or a fork still carries the billing history into an unrelated task.",
+  "ref": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "id": "5.1.1-39",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-context",
+  "stem": "Which approach should a developer use to learn how billing/pricing calculates discounts without filling the context of the refactoring session?",
+  "choices": [
+   "Read the 150 files in the refactoring session and run /compact afterwards",
+   "Ask Claude Code to explore the module in a subagent and return a short summary",
+   "Paste the most important pricing files into the prompt of the refactoring session",
+   "Add the pricing directory to the project CLAUDE.md so that it loads at launch"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A subagent works in its own context window, so the file reads stay there and only a summary comes back to the refactoring session. Reading 150 files in the main session fills the context first, and /compact then reduces it only after the damage is done. Pasting files still adds them to the main context, and CLAUDE.md is for stable conventions, not for exploration of one module.",
+  "ref": "https://code.claude.com/docs/en/context-window"
+ },
+ {
+  "id": "5.1.1-40",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-context",
+  "stem": "How should the team carry the state of the 8-day refactoring between sessions and people?",
+  "choices": [
+   "Each developer resumes the most recent session every morning with claude --continue",
+   "Each developer relies on auto memory so that Claude Code recalls the progress",
+   "One session stays open for all 8 days and automatic compaction manages the context",
+   "Keep a plan and progress file in the branch and start each session by reading it"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A plan and progress file committed to the branch is plain text that any session on any laptop can read, so the contractor who joins on day 5 starts with the decisions and the list of converted modules. Sessions and auto memory are stored locally and do not move to another laptop. One session open for 8 days invites the drift that the team has already seen.",
+  "ref": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "id": "5.1.1-41",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-context",
+  "stem": "Which approach should User3 use to compare the adapter layer and the in-place replacement?",
+  "choices": [
+   "Fork the investigation session once per design, so both start from its findings",
+   "Run /clear and describe the findings and both designs again in a new session",
+   "Try the adapter layer, ask Claude Code to forget it, then try the in-place design",
+   "Run /compact and implement both designs one after the other in the same session"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A fork copies the conversation so far into a new session and leaves the original unchanged, so each design starts from the three-hour investigation and the two attempts cannot influence each other. /clear discards the findings that both designs need. Working one after the other in the same conversation, with or without /compact, mixes both designs in one history, which is the drift the team wants to avoid.",
+  "ref": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "id": "5.1.1-42",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-context",
+  "stem": "What should User5 do next?",
+  "choices": [
+   "Correct the mistake a fourth time and add that earlier decisions must not change",
+   "Run /resume on the same session so that Claude Code reloads the earlier decisions",
+   "Save the agreed decisions to a notes file, run /clear and restart from that file",
+   "Run /compact without instructions and continue with the corrections in that session"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Rejected names returning and files being re-read are signs of drift, and the conversation now contains three failed corrections that Claude Code keeps re-reading. Writing the decisions to a file and starting a clean session with one better prompt works better than a fourth correction. /resume restores the same conversation, and /compact would keep a summary of the failed attempts in the same session.",
+  "ref": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "id": "5.1.1-43",
+  "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "multi",
+  "case": "C-context",
+  "stem": "Billing sessions of several days are compacted automatically. Which two statements about what happens to instructions are correct? Select 2.",
+  "choices": [
+   "Every correction typed in the conversation is kept word for word in the summary",
+   "The root CLAUDE.md is re-read from disk, but a rule given only in chat may be lost",
+   "A CLAUDE.md in billing/ that loaded earlier is removed for the rest of the session",
+   "A CLAUDE.md in billing/ loaded earlier is summarized away and reloads on demand",
+   "Resuming the session later starts with only the CLAUDE.md files and no earlier messages"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Project-root CLAUDE.md is re-injected from disk after compaction, so rules that must persist belong in a file, not in chat. Nested CLAUDE.md files load into the message history, so compaction summarizes them away, and they load again on demand. Summaries do not keep corrections word for word, and a resumed session restores the conversation from the last compaction summary onward.",
+  "ref": "https://code.claude.com/docs/en/context-window"
+ },
+ {
+  "id": "5.1.1-44",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-context",
+  "stem": "Which command should User6 use to continue the migration session?",
+  "choices": [
+   "claude --continue",
+   "claude --resume tax-migration",
+   "claude --continue --fork-session",
+   "A new claude session in which Claude Code is asked to recall the migration"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "claude --resume with a session name resumes that session directly, and User6 named it tax-migration. claude --continue reopens the most recent session in the directory, which is the hotfix session from yesterday afternoon, and with --fork-session it would copy that hotfix conversation instead. A new session has no memory of the earlier conversation.",
+  "ref": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "id": "5.1.1-45",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "How should the platform team keep the large query results out of the main context of incident sessions?",
+  "choices": [
+   "Raise the MCP output token limit so that each query returns all rows in a single result",
+   "Run /compact after each query to summarize the rows that have entered the conversation",
+   "Delegate the queries to the incident-analyst subagent, which returns only a summary",
+   "Add a CLAUDE.md instruction that each query must end with a limit of ten rows"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A subagent works in its own context window and returns only its final summary, so the thousands of rows stay out of the main session while the findings come back. Raising the output limit puts even more rows into the context, and /compact runs only after the rows have already entered it and loses detail. A ten-row limit is advisory and would hide the rows that an incident analysis needs.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
  }
 ]
