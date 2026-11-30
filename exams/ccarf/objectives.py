@@ -22,7 +22,7 @@ TRACKS = (
      "Four scenarios with 15 questions each (60 questions, 120 minutes), reconstructed from one candidate's report of the exam taken on 30 November 2026 and from the Anthropic documentation. These are not the real exam questions."),
 )
 
-# Source: MichaelAanraad/CCAF d1.js to d5.js (150 questions; unofficial, community-reported domain weights), converted 2026-11-18.
+# Source: the 29 official test objectives from the CCAR-F score report (30 November 2026); domain weights are community-reported. Questions are classified to the official objectives.
 DOMAINS = {
     "1": ("Agentic Architecture & Orchestration", "27%"),
     "2": ("Tool Design & MCP Integration", "18%"),
@@ -33,28 +33,76 @@ DOMAINS = {
 # group id: (title, questions per objective, objectives); OVERRIDE holds the real counts
 GROUPS = {
     "1.1": ("Agentic Architecture & Orchestration", 0, [
-        "Agentic Architecture & Orchestration",
+        "Design orchestration-layer safeguards ensuring every agent session ends with a completed resolution or human escalation, regardless of how the agentic loop terminates.",
+        "Design structured handoff packages that preserve accumulated context, findings, and authorization state when transferring control between agent steps or to a human operator.",
+        "Decompose complex tasks into dynamically generated subtasks that adapt as new information is discovered, rather than executing a fixed sequence regardless of intermediate findings.",
+        "Explain how the agentic loop uses model responses and stop_reason signals to decide whether to continue tool execution or terminate and return a final response.",
+        "Apply escalation decision criteria to determine when an agent should immediately honor a human escalation request versus attempt autonomous resolution using available tools.",
     ]),
     "2.1": ("Tool Design & MCP Integration", 0, [
-        "Tool Design & MCP Integration",
+        "Implement MCP tool error handling that surfaces structured, type-specific error information to the agent - including recoverability status and suggested next actions - rather than generic failure messages.",
+        "Improve tool selection reliability by expanding tool descriptions with use-case examples, input format specifications, and explicit disambiguation guidance for semantically similar tools.",
+        "Integrate MCP servers into Claude Code and agent applications by selecting the correct server scope, configuring authentication via environment variable expansion, and verifying tool discovery.",
+        "Configure the tool_choice parameter to guarantee tool invocation when structured output is required, and sequence multi-tool workflows so prerequisite data is obtained before dependent tools are called.",
     ]),
     "3.1": ("Claude Code Configuration & Workflows", 0, [
-        "Claude Code Configuration & Workflows",
+        "Apply PreToolUse and PostToolUse hook patterns to enforce business rules and policy constraints not delegated to model discretion.",
+        "Implement PostToolUse hooks that automatically enforce code quality constraints - such as formatting, linting, or test execution - after every file edit, independent of model instruction-following.",
+        "Create and deploy custom slash commands in the correct project or user directory so they are available to intended users and invoked on demand for task-specific workflows.",
+        "Determine when to use plan mode versus direct execution based on task scope, reversibility, architectural uncertainty, and the need for stakeholder review before implementation.",
+        "Distinguish instructions that must be enforced through settings permissions or hooks from those appropriately placed in CLAUDE.md, and restructure configurations accordingly.",
+        "Select the correct Claude Code configuration mechanism - CLAUDE.md, .claude/rules/ with glob patterns, Skills, hooks, or settings permissions - based on guidance type and when it should apply.",
+        "Configure MCP servers and project settings at the correct scope - project-level for shared team tooling and user-level for personal or experimental configurations.",
+        "Select the appropriate method for providing project context to Claude Code - @ references, CLAUDE.md, or inline description - based on reusability, specificity, and cross-session need.",
     ]),
     "4.1": ("Prompt Engineering & Structured Output", 0, [
-        "Prompt Engineering & Structured Output",
+        "Structure iterative refinement workflows by providing concrete input-output examples, targeted feedback on specific failures, and batched issue descriptions for consolidated evaluation.",
+        "Select and implement the most reliable structured output method - tool use with JSON schema, prompt-based formatting, or prefilled responses - based on required schema compliance strictness.",
+        "Implement tool use with defined JSON schemas to enforce structured output compliance, and configure tool_choice to guarantee tool invocation when conversational responses would cause downstream failures.",
+        "Design extraction schemas with optional fields, nullable values, and appropriate enum definitions that allow the model to accurately represent missing or ambiguous information without fabricating values.",
+        "Apply extraction accuracy patterns - structured schemas with optional fields, format normalization instructions, and few-shot examples - to reduce hallucination and improve consistency across varied document formats.",
+        "Design feedback loop mechanisms that capture structured metadata about model errors and use those patterns to improve prompts, schemas, or few-shot examples in future iterations.",
+        "Design human review routing strategies that direct extractions to reviewers based on confidence scores, document characteristics, and field-level ambiguity rather than random sampling.",
+        "Select the appropriate API processing mode - synchronous Messages API or asynchronous Message Batches API - based on latency requirements, workflow blocking behavior, and acceptable processing windows.",
     ]),
     "5.1": ("Context Management & Reliability", 0, [
-        "Context Management & Reliability",
+        "Apply session resumption techniques - including targeted re-analysis of changed files and context injection - to restore agent state accurately without repeating prior work.",
+        "Apply systematic codebase exploration strategies using Grep, Glob, and Read tools that build incremental understanding while managing context window constraints.",
+        "Apply context management strategies - subagent isolation, scratchpad files, and targeted file reading - to sustain coherent codebase exploration across sessions exceeding context limits.",
+        "Explain why conversation history must be explicitly included in each API request and identify the correct mechanism for maintaining state across multiple turns in a stateless API.",
     ]),
 }
-TOTAL = 270  # question bank size; validate.py and build.py check against it
+TOTAL = 354  # question bank size; validate.py and build.py check against it
 OVERRIDE = {
-    "1.1.1": 51,
-    "2.1.1": 53,
-    "3.1.1": 54,
-    "4.1.1": 53,
-    "5.1.1": 59,
+    "1.1.1": 12,
+    "1.1.2": 10,
+    "1.1.3": 10,
+    "1.1.4": 8,
+    "1.1.5": 10,
+    "2.1.1": 21,
+    "2.1.2": 11,
+    "2.1.3": 13,
+    "2.1.4": 8,
+    "3.1.1": 18,
+    "3.1.2": 8,
+    "3.1.3": 8,
+    "3.1.4": 10,
+    "3.1.5": 19,
+    "3.1.6": 21,
+    "3.1.7": 8,
+    "3.1.8": 8,
+    "4.1.1": 19,
+    "4.1.2": 10,
+    "4.1.3": 9,
+    "4.1.4": 10,
+    "4.1.5": 10,
+    "4.1.6": 15,
+    "4.1.7": 10,
+    "4.1.8": 8,
+    "5.1.1": 13,
+    "5.1.2": 8,
+    "5.1.3": 28,
+    "5.1.4": 11,
 }
 
 

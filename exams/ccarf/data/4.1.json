@@ -1,73 +1,97 @@
 [
  {
-  "id": "4.1.1-01",
+  "id": "1.1.1-20",
   "obj": "4.1.1",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "type": "single",
-  "stem": "Scenario: invoice extraction. A service extracts vendor, date, currency and total from supplier invoices. The prompt asks for 'valid JSON only', and about 2% of responses contain a sentence before the JSON or a trailing comment, which breaks the parser. Which change is most robust?",
+  "stem": "Scenario: marketing content pipeline. Generated product descriptions must meet a style guide with 12 explicit rules, covering length, tone and banned claims. First drafts pass about 60% of the time. Which pattern fits best?",
   "choices": [
-   "Define a tool whose input_schema describes the fields and force the model to call it, then read the arguments",
-   "Add a regular expression that strips everything outside the first pair of braces before the response is parsed",
-   "Lower the temperature to 0 and repeat the instruction to return JSON only at the end of the prompt",
-   "Ask for the JSON inside a Markdown code block, so that it is easier to find and extract in code"
+   "A parallel orchestrator that asks five subagents to write one section each, and then joins the sections into one description",
+   "A longer system prompt in which the 12 rules are repeated at the top and again at the bottom of the prompt",
+   "A generate-then-evaluate loop: a checker applies the 12 rules and returns specific failures, for a bounded number of revisions",
+   "Human review of a random sample of drafts each week, without any automated correction of the drafts that fail"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Evaluator-optimizer loops work when criteria are explicit and checkable; bound the number of iterations.",
+  "rationale": [
+   "Incorrect: The issue is rule compliance, not task size, so splitting the work does not help.",
+   "Incorrect: May help somewhat but gives no mechanism to detect or correct failures.",
+   "Correct: Clear, checkable criteria are what make an evaluator loop effective, and the bound keeps cost predictable.",
+   "Incorrect: Sampling does not improve the other drafts that fail the rules."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "1.1.1-30",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: customer-support resolution agent. You want an evaluation that does not break every time a prompt change alters the agent's sequence of tool calls. Which approach is best?",
+  "choices": [
+   "Grade outcomes and constraints (final state, policy checks, required calls) rather than the exact order of steps",
+   "Compare every run to a golden transcript and fail the test on any difference in the sequence of steps taken",
+   "Rely on human spot checks of a few conversations per month, and investigate only when customers complain loudly",
+   "Count the number of tool calls per conversation and aim for the lowest number as the quality measure of the agent"
   ],
   "answer": [
    0
   ],
-  "explanation": "Use a forced tool with a schema for structured output instead of asking for JSON in prose.",
+  "explanation": "Evaluate end state and constraints, and check trajectories only where the order matters.",
   "rationale": [
-   "Correct: The schema constrains the structure and the result arrives as structured tool input instead of text to be parsed.",
-   "Incorrect: Stripping text hides the symptom and still fails when the JSON itself is malformed or incomplete.",
-   "Incorrect: These reduce the failure rate but a prompt request is never a guarantee about format.",
-   "Incorrect: A code block still has to be located and extracted, and the model can still add text around it."
+   "Correct: Outcomes and policy checks reflect what matters and tolerate harmless variation in the path.",
+   "Incorrect: Many valid trajectories exist, so exact comparison produces false failures.",
+   "Incorrect: Too sparse to catch regressions or measure change.",
+   "Incorrect: Fewer calls is not the same as correct outcomes."
   ],
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-02",
+  "id": "3.1.1-13",
   "obj": "4.1.1",
-  "difficulty": "medium",
+  "difficulty": "easy",
   "type": "single",
-  "stem": "Scenario: invoice extraction. The schema marks purchase_order_number as a required string. About 15% of invoices have no purchase order, and the model fills the field with plausible-looking numbers. What is the best fix?",
+  "stem": "Scenario: Claude Code debugging. A test fails about one run in ten in CI. A developer asks Claude to 'fix the flaky test'. Claude changes the assertion timeout and reports success, but the test still fails sometimes. What should the workflow include?",
   "choices": [
-   "Keep the field required and add the sentence 'be accurate and never invent values' to the prompt",
-   "Make the field nullable or optional and tell the model to return null when the document does not state it",
-   "Remove the field from the schema and have staff add purchase order numbers manually after extraction",
-   "Add a second pass in which the model confirms the purchase order number that it extracted first"
+   "Ask Claude to delete the flaky test and add a new one with the same name that covers the same behaviour",
+   "Have Claude reproduce the failure with repeated runs, form a hypothesis, and verify the fix with repeated runs",
+   "Increase the number of automatic retries in CI, so that the intermittent failure no longer blocks any merges",
+   "Ask Claude to explain in general why tests become flaky, and apply the most common remedy that it names"
   ],
   "answer": [
    1
   ],
-  "explanation": "Allow null for information that may be missing, and tell the model not to guess.",
+  "explanation": "Reproduce, observe, hypothesise and verify; do not accept a fix without evidence that the failure is gone.",
   "rationale": [
-   "Incorrect: A required field leaves no valid way to say 'not stated', so the model invents a value.",
-   "Correct: Giving the model a legitimate way to say 'absent' removes the pressure to invent a value.",
-   "Incorrect: This loses automation for the 85% where the number exists.",
-   "Incorrect: The model tends to confirm its own earlier output, so the fabricated number survives."
+   "Incorrect: This removes coverage without understanding the cause.",
+   "Correct: Evidence from reproduction guides a targeted fix, and repeated runs show whether it worked.",
+   "Incorrect: Retries mask the problem and do not fix it.",
+   "Incorrect: General knowledge about flakiness does not identify the cause in this test."
   ],
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-03",
+  "id": "3.1.1-19",
   "obj": "4.1.1",
-  "difficulty": "hard",
+  "difficulty": "easy",
   "type": "single",
-  "stem": "Scenario: invoice extraction. The schema is satisfied, but a review finds invoices where the extracted line items do not add up to the extracted total. What does this show, and what is the right response?",
+  "stem": "Scenario: Claude Code workflows. A developer asks Claude to implement a pricing-rule module. Earlier attempts passed the code review but failed in production edge cases. Which workflow most improves reliability?",
   "choices": [
-   "Schema validation guarantees correct content, so the invoices themselves must contain the errors",
-   "Schemas ensure structure and not meaning, so add semantic checks in code, such as sums, and handle failures",
-   "The model needs a larger context window so that it can read the whole invoice in one go",
-   "Switch to free-text output, so that the model can explain any discrepancies in the figures"
+   "Ask Claude to write tests for the specified edge cases first, confirm that they fail, then implement until they pass",
+   "Ask Claude to write the module and then to explain in detail why the implementation is correct",
+   "Have Claude implement the module with as few lines of code as possible, which reduces the risk of bugs",
+   "Let Claude choose the edge cases after it has finished the implementation, since it knows the code best"
   ],
   "answer": [
-   1
+   0
   ],
-  "explanation": "Schemas guarantee structure, not meaning. Add semantic validation in code.",
+  "explanation": "Give Claude an objective check, such as tests defined in advance, to iterate against.",
   "rationale": [
-   "Incorrect: A schema checks types and required fields, not whether the numbers are consistent.",
-   "Correct: Semantic checks catch errors that a schema cannot, and retry or review handles the failures.",
-   "Incorrect: The invoice fits in the window; the issue is consistency of extracted values.",
-   "Incorrect: Free text removes structure and makes downstream processing harder."
+   "Correct: Tests written from the specification give an objective target, and the loop shows when the work is done.",
+   "Incorrect: An explanation is not verification and may repeat the same mistaken assumptions.",
+   "Incorrect: Brevity is unrelated to correctness for edge cases.",
+   "Incorrect: Edge cases chosen after the fact tend to match what the code already does."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -168,30 +192,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-08",
-  "obj": "4.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: code review at scale. Reviewing a pull request with 30 changed files in a single pass gives uneven results: deep comments on the first files, shallow ones on the rest, and no comments about interactions between files. Which design is best?",
-  "choices": [
-   "Review each file with a focused prompt, then run an integration pass over cross-file interactions",
-   "Ask the model to review more carefully and to give all of the files equal attention within a single pass",
-   "Lower the number of files per pull request by policy, and accept the loss of coverage that follows from that",
-   "Run the same single-pass prompt three times and merge the comments that come out of the three runs"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Decompose a large analysis into focused per-item passes plus an integration pass.",
-  "rationale": [
-   "Correct: Per-file passes give consistent depth and the integration pass handles the interactions that per-file reviews cannot see.",
-   "Incorrect: A request for equal attention does not change the structure that causes the uneven depth.",
-   "Incorrect: Limits on pull request size are a process decision and do not solve the review quality.",
-   "Incorrect: Repeating a flawed structure produces the same unevenness three times."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "4.1.1-09",
   "obj": "4.1.1",
   "difficulty": "hard",
@@ -236,54 +236,6 @@
    "Correct: Caching matches an identical prefix, so the variable parts must come after the stable ones.",
    "Incorrect: Splitting does not make the prefix identical across requests.",
    "Incorrect: This gives up the saving that caching offers for the repeated policy text."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "4.1.1-11",
-  "obj": "4.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: pull request quality gate. A team wants Claude to analyse every pull request. The pre-merge check blocks the developer until it finishes, while a separate weekly job summarises code quality trends over 10,000 files and is not time-sensitive. Which API choices fit best?",
-  "choices": [
-   "Use the Batch API for the pre-merge check and the standard API for the weekly trend job",
-   "Use the standard API for the pre-merge check and the Batch API for the weekly trend job",
-   "Use the Batch API for both jobs, since it is cheaper and the results are the same",
-   "Use the standard API for both jobs, since consistency matters more than the cost of the weekly run"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Use batch processing for work that can wait and the standard API where someone is waiting.",
-  "rationale": [
-   "Incorrect: The blocking check needs a prompt response, and batches can take much longer.",
-   "Correct: The interactive check needs low latency, while the weekly job tolerates delay and benefits from the lower batch cost.",
-   "Incorrect: Batch processing would stall developers waiting for the check.",
-   "Incorrect: Paying the interactive price for a job that can wait wastes money."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "4.1.1-12",
-  "obj": "4.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: customer assistant. Behavioural rules (tone, escalation policy, forbidden topics) apply to every conversation. Developers currently repeat them at the start of each user message. What is the better practice?",
-  "choices": [
-   "Keep repeating the rules in each user message, so that they are always fresh in the conversation",
-   "Place the stable rules in the system prompt and keep user messages for the user's own input",
-   "Move the rules into a tool result, so that the model sees them as data from a trusted source",
-   "Store the rules in a file that the model is expected to open on its own at the start"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Put standing instructions in the system prompt and keep user content separate.",
-  "rationale": [
-   "Incorrect: Repetition costs tokens and mixes instructions with user content.",
-   "Correct: The system prompt is the natural place for standing instructions, and it supports caching.",
-   "Incorrect: Tool results are data from a call and not a place for policies.",
-   "Incorrect: The model does not open files by itself unless it has a tool to do so, and the file is not guaranteed to be read."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -336,54 +288,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-15",
-  "obj": "4.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: policy assistant. An assistant answers HR questions from supplied policy documents. Reviewers found answers that sound right but are not in the documents. Which prompt design most reduces this?",
-  "choices": [
-   "Tell the model that it is an HR expert and should answer every question with confidence and without hedging",
-   "Instruct it to quote the supporting passage first, answer only from it, and say when the documents do not cover it",
-   "Ask the model to include a confidence percentage with each of its answers to the questions about HR policy",
-   "Increase the number of documents that are supplied, so that every possible case is covered in the context"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Ground answers in quoted evidence and define what to say when there is none.",
-  "rationale": [
-   "Incorrect: Confidence without grounding encourages unsupported answers.",
-   "Correct: Quoting first ties each claim to the source and gives a defined way to decline, which exposes unsupported answers.",
-   "Incorrect: An unexplained percentage is not a reliable signal and does not stop invention.",
-   "Incorrect: More documents add noise and do not remove the model's tendency to fill gaps."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "4.1.1-16",
-  "obj": "4.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: prompt maintenance. A team changed a classification prompt and believes it is better because three example tickets now look right. What should the team do before deploying?",
-  "choices": [
-   "Deploy the new prompt and watch the customer complaints for a week before deciding to keep it",
-   "Run old and new prompts on a labelled evaluation set and compare accuracy overall and per category",
-   "Ask the model which of the two prompts it prefers, and use the answer as the decision",
-   "Check five more tickets by hand, and decide whether the change is an improvement from those"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Evaluate prompt changes against a fixed labelled set before deployment.",
-  "rationale": [
-   "Incorrect: Customers become the test, and many errors are never reported.",
-   "Correct: A labelled set gives comparable numbers and reveals regressions in individual categories.",
-   "Incorrect: The model's preference is not a measure of accuracy.",
-   "Incorrect: A handful of tickets is too small to detect changes of a few percentage points."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "4.1.1-17",
   "obj": "4.1.1",
   "difficulty": "medium",
@@ -404,78 +308,6 @@
    "Correct: Isolating changes lets the team keep what helps and undo what hurts.",
    "Incorrect: A small set is a possible concern, but replacing it by a few live examples would make it worse.",
    "Incorrect: Model changes can alter behaviour as much as any other, so they need measuring as well."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "4.1.1-18",
-  "obj": "4.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: ticket routing. A schema defines category as an enum of eight values. About 4% of tickets do not fit any category, and the model forces them into the closest one. Which design handles this best?",
-  "choices": [
-   "Add 'other' to the enum together with a free-text detail field, so misfits are visible and categories can evolve",
-   "Remove the enum and accept any string, so that the model can describe the ticket as it sees fit",
-   "Reduce the enum to the four most common categories, which makes the classification easier for the model",
-   "Instruct the model never to answer when a ticket does not fit any of the eight categories"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Give enums an 'other' option with a detail field so that misfits are visible instead of forced.",
-  "rationale": [
-   "Correct: An escape value keeps the structure while making misfits visible, and the details show whether a new category is needed.",
-   "Incorrect: Free-form strings reintroduce inconsistent labels that the enum prevented.",
-   "Incorrect: Fewer categories force even more tickets into the wrong class.",
-   "Incorrect: No answer breaks the pipeline and loses the ticket."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "4.1.1-19",
-  "obj": "4.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: message triage. Some incoming messages are too vague to classify, for example 'It still doesn't work'. The classifier guesses, and the wrong guesses cause misrouted work. What is the best design?",
-  "choices": [
-   "Define an explicit 'needs_clarification' outcome with a suggested question, and route those messages for follow-up",
-   "Always pick the most common category when the model is unsure, since it is most likely to be right",
-   "Reject messages shorter than ten words, because they are the ones that are too vague to classify",
-   "Ask the model to pick randomly among the plausible categories, to spread the risk of misrouting"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Define an explicit outcome for uncertain inputs instead of forcing a guess.",
-  "rationale": [
-   "Correct: A defined outcome for uncertainty avoids guesses and makes the next step clear.",
-   "Incorrect: This produces confident but frequently wrong routing.",
-   "Incorrect: Length is a poor proxy for clarity, and rejection helps nobody.",
-   "Incorrect: Random choice guarantees many misroutes."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "4.1.1-20",
-  "obj": "4.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: batch extraction. A team runs extraction over 100,000 documents and wants the same document to produce the same fields on repeated runs as far as possible. Which setting is most appropriate?",
-  "choices": [
-   "A high temperature, so that the model can consider more options before it commits to a value",
-   "A low temperature, together with a clear schema and unambiguous instructions",
-   "A temperature that is changed at random for each document, to avoid systematic errors",
-   "No instructions at all, so that the model is not constrained in what it extracts"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "For extraction, use a low temperature together with clear structure.",
-  "rationale": [
-   "Incorrect: Higher temperature increases variation, which is the opposite of the goal.",
-   "Correct: Lower temperature reduces variation, and the schema and instructions reduce ambiguity.",
-   "Incorrect: Random changes add variation.",
-   "Incorrect: The absence of instructions increases variation."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -528,56 +360,352 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-23",
+  "id": "4.1.1-39",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "A record from a schema-valid reply breaks the date rules of the contract management system. The review screen allows 30 seconds, and one call for an 80-page contract takes about 11 seconds. How should the service handle the failure?",
+  "choices": [
+   "Retry the same request up to five times and show the first record that passes every rule of the contract management system",
+   "Retry the same request once without any changes, because a second sample from Claude usually corrects such an error",
+   "Retry once in the same conversation with the failed rules and values fed back, and flag the record if it still fails",
+   "Send the record to the contract management system anyway and show the reviewer the rejection message that it returns"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "With a 30 second limit and about 11 seconds per call on an 80-page contract, one retry (about 22 seconds) fits and five retries do not. Feeding back the specific failed rules with the values and pages lets Claude correct the exact field, whereas an unchanged retry repeats the same situation. Sending the record to the downstream system breaks the constraint that it must not receive a record it would reject.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts"
+ },
+ {
+  "id": "4.1.1-45",
   "obj": "4.1.1",
   "difficulty": "medium",
   "type": "single",
-  "stem": "Scenario: triage pipeline. A prompt asks the model to give a confidence score from 0 to 100 for each decision. The team routes decisions below 70 to humans, but errors are found at all score levels. Which approach is most reliable?",
+  "case": "C-support",
+  "stem": "Handoff summaries sent to escalate_to_human arrive in the customer's language about half the time. Customers write in Dutch, German, French or English, human agents read tickets in English, and they have about 6 minutes per ticket. Which change should you make?",
   "choices": [
-   "Trust the numbers, since the model knows better than anyone how sure it is about its decisions",
-   "Require evidence for each decision and calibrate thresholds against labelled data to see what the scores mean",
-   "Increase the threshold to 95, so that fewer decisions are automated, without checking anything else",
-   "Remove the scores and send every decision to humans, whatever the volume of tickets is"
+   "Reply to every customer in English, so that all text in the chat and in the ticket is in the language of the human agents",
+   "Let the helpdesk translate each ticket with a second model call after the handoff, and leave the prompt as it is for the chat",
+   "Say in the prompt and the tool description: reason and summary in English, replies to the customer in the customer's language",
+   "Ask the customer to choose a language at the start of each chat, and use that language for all text, including the ticket"
   ],
   "answer": [
-   1
+   2
   ],
-  "explanation": "Calibrate confidence signals against labelled outcomes instead of trusting raw self-reports.",
+  "explanation": "Customers write in four languages and agents read English, so the output format needs a rule for each audience, given where the model reads it: the prompt for the chat and the tool description for the ticket fields. Replying in English or asking customers to choose lowers the customer experience, and a later translation call adds cost and a new failure point to every handoff.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "4.1.1-x01",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer tunes the extraction prompt by fixing one reported failure at a time. Paralegals have logged 14 failures across termination dates, renewal terms and governing law, and each single fix tends to break a record that passed before. Which refinement step is most effective?",
+  "choices": [
+   "Keep fixing one failure per round in the same chat, and ask Claude to keep all of its earlier fixes in mind",
+   "Ask Claude to make the whole prompt stricter about dates and terms, without showing it any of the logged failures",
+   "Describe all 14 failures in one request, each with clause, extracted and expected value, then rerun all tests",
+   "Attach the 14 failed contracts to every nightly request so that Claude can compare each new contract with them"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Describing the failures together lets Claude see the patterns at once and produce one consolidated revision instead of fixes that conflict, and each clause with its expected value gives concrete input-output evidence. Rerunning the full test set catches regressions on records that passed before. Fixing one failure per round causes the oscillation described in the stem, and a request for more strictness gives Claude no evidence about what went wrong. Attaching failed contracts to production requests adds cost and context without changing the instructions.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "case": "C-extract"
+ },
+ {
+  "id": "4.1.1-x02",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "For contracts that renew until one party ends them, the prompt says only 'handle evergreen contracts properly'. In three refinement rounds Claude returned term_end_date as null, as 9999-12-31 and as the effective date plus one year. The contract management system expects null with auto_renew set to true. What should the developer add in the next round?",
+  "choices": [
+   "Two clause excerpts from evergreen contracts, each paired with the exact expected values of term_end_date and auto_renew",
+   "The same instruction written in capital letters, followed by a warning that a wrong date fails the whole nightly file",
+   "A request that Claude defines what properly means for evergreen contracts, with that definition then kept as the rule",
+   "A longer prose description of evergreen contracts that explains their legal background and typical renewal wording"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The variation comes from an ambiguous instruction, and concrete input-output pairs show exactly which values the downstream system expects for this kind of clause; Anthropic documents that examples of the desired output are more effective than abstract instructions. Emphasis or more legal background does not say which representation is wanted. Letting Claude define the rule fixes an arbitrary choice that may still differ from what the contract management system accepts.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency",
+  "case": "C-extract"
+ },
+ {
+  "id": "3.1.1-08",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: CI integration. A team wants Claude Code to review each pull request in CI and post a comment. The job runs without a human present. Which setup is most appropriate?",
+  "choices": [
+   "Run it non-interactively with a defined prompt, a narrow tool list, and structured output",
+   "Run it in interactive mode and wait for a person to answer the permission prompts as they appear in the log",
+   "Disable all permission checks on the CI runner, so that the job can never block on a prompt from the tool",
+   "Run it with the maximum set of tools available, in case the review turns out to need any of them later"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Unattended runs should be non-interactive, narrowly scoped, and produce output that code can parse.",
   "rationale": [
-   "Incorrect: Self-reported numbers are not automatically calibrated to real accuracy.",
-   "Correct: Evidence makes decisions checkable, and labelled data shows what the scores actually mean.",
-   "Incorrect: A higher threshold is a guess and may still miss errors, while sending much more work to humans.",
-   "Incorrect: This gives up automation entirely without learning where it is safe."
+   "Correct: Non-interactive runs with a narrow tool list and parseable output suit unattended jobs.",
+   "Incorrect: A CI job has nobody to answer prompts, so it would hang.",
+   "Incorrect: Removing checks gives an unattended process unrestricted access to the runner and its secrets.",
+   "Incorrect: Maximum tools increase the damage that a prompt injection in the pull request could cause."
   ],
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-24",
-  "obj": "4.1.1",
-  "difficulty": "hard",
+  "id": "3.1.1-23",
+  "obj": "4.1.2",
+  "difficulty": "medium",
   "type": "single",
-  "stem": "Scenario: automated code generation. After generating a feature, the same conversation is asked 'review your own code for bugs'. It rarely finds issues that a human reviewer later catches. What improves the review most?",
+  "stem": "Scenario: CI integration. A pipeline step uses Claude Code to classify failing builds. The next step must read the classification and decide whether to notify a team. Currently the step parses prose output with a regular expression and breaks whenever the wording changes. What is the best improvement?",
   "choices": [
-   "Repeat the self-review request three times in the same conversation, until no more problems are reported",
-   "Review in a fresh context, with the code and the requirements, using a reviewer prompt with explicit criteria",
-   "Ask the model to be stricter with itself and to assume that the code contains at least one bug",
-   "Reduce the size of the code under review, so that the review becomes easier for the model"
+   "Ask for more consistent wording in the prompt and keep the regular expression that reads the classification",
+   "Request structured (JSON) output from the non-interactive run, with a schema in the prompt, and parse it",
+   "Pass the prose output to the next step and let a person read it and decide about the notification",
+   "Run the classification three times and take the wording that appears most often as the result"
   ],
   "answer": [
    1
   ],
-  "explanation": "Review in an independent context with explicit criteria.",
+  "explanation": "Automation needs structured output with a defined contract, not parsing of prose.",
   "rationale": [
-   "Incorrect: Repeating the request in the same context repeats the same assumptions.",
-   "Correct: An independent context does not share the author's reasoning, and criteria direct the review.",
-   "Incorrect: Strictness without criteria does not change what the model looks for.",
-   "Incorrect: Smaller code may help a little but does not address why the self-review is blind."
+   "Incorrect: Wording will still vary and the parser stays fragile.",
+   "Correct: Structured output gives the next step a parseable contract instead of depending on phrasing.",
+   "Incorrect: This removes automation from the pipeline.",
+   "Incorrect: Repetition triples the cost and does not remove the parsing problem."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-03",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: invoice extraction. The schema is satisfied, but a review finds invoices where the extracted line items do not add up to the extracted total. What does this show, and what is the right response?",
+  "choices": [
+   "Schema validation guarantees correct content, so the invoices themselves must contain the errors",
+   "Schemas ensure structure and not meaning, so add semantic checks in code, such as sums, and handle failures",
+   "The model needs a larger context window so that it can read the whole invoice in one go",
+   "Switch to free-text output, so that the model can explain any discrepancies in the figures"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Schemas guarantee structure, not meaning. Add semantic validation in code.",
+  "rationale": [
+   "Incorrect: A schema checks types and required fields, not whether the numbers are consistent.",
+   "Correct: Semantic checks catch errors that a schema cannot, and retry or review handles the failures.",
+   "Incorrect: The invoice fits in the window; the issue is consistency of extracted values.",
+   "Incorrect: Free text removes structure and makes downstream processing harder."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-36",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "The contract management system rejects a record in which effective_date is later than term_end_date, and one rejected record fails the whole nightly file. Where should this rule be enforced so that the contract management system never receives a record that breaks it?",
+  "choices": [
+   "In the JSON schema, by adding the date format keyword to both date fields and marking both as required",
+   "In validation code in the service that checks every record after the schema-valid reply",
+   "In the prompt, with an instruction that term_end_date must come after effective_date",
+   "In the contract management system, which already rejects every record that breaks the rule and reports the reason"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A schema checks the shape and type of each field on its own; the date format keyword only confirms that each string is a date, and a comparison between two fields is not something the schema can express. A prompt instruction lowers the error rate but is not a guarantee, and the downstream system is too late because one rejected record fails the whole nightly file. Code in the service can test every record, and its failures feed the retry and the failure report.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.1-38",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "case": "C-extract",
+  "stem": "Strict mode is enabled for the record schema, which has enum fields such as contract_type, the date fields effective_date and term_end_date, and a governing_law string. Which two statements about what it guarantees are true? (Select 2)",
+  "choices": [
+   "The schema ensures that every non-null value is actually stated in the contract",
+   "A reply that stops at max_tokens can be incomplete and fail the schema, so the service must check stop_reason",
+   "Enum values such as contract_type are guaranteed to match the listed capitalization exactly, so no comparison is needed",
+   "A governing_law value that Claude invented still passes the schema when it is a string, because the schema cannot compare a value with the contract",
+   "The date format keyword on effective_date guarantees that it is earlier than term_end_date"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Strict mode guarantees valid JSON with the declared types and required fields, but the docs state that the output might not match the schema when it is cut off at max_tokens, and nothing in a schema tells whether a value is true. The other statements claim guarantees that do not exist: the docs say that the capitalization of enum values is not guaranteed, and a format keyword checks one string, not the order of two dates.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.1-46",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "Some replies write effective_date as 31/03/2025, and the contract management system rejects a record in which a date is not in YYYY-MM-DD format. Which change guarantees the YYYY-MM-DD format?",
+  "choices": [
+   "Convert every date that does not match the format in the service, with a parsing rule applied after the reply arrives",
+   "Add more examples of correctly formatted dates to the prompt until the test set shows no other format",
+   "Declare effective_date and term_end_date as strings with the date format in the strict schema",
+   "Tell Claude in the system prompt to check each date against the YYYY-MM-DD format before it answers"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The date format is one of the string formats that strict schemas support, so the format becomes part of the schema guarantee instead of a request in the prompt. Converting afterwards cannot tell whether 03/04/2025 means 3 April or 4 March, and examples or an instruction only lower the error rate. The format covers one date at a time; the order of two dates still needs code.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.1-47",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "case": "C-extract",
+  "stem": "Strict mode is on for record_contract, a tool with a 31-field schema, and the record carries a source quote and page for each clause. The service stores the contract text with page markers. Which two checks must the service implement in code because the schema cannot guarantee them? (Select 2)",
+  "choices": [
+   "The parties field is a list of items that each have a name and a role",
+   "Each source quote returned with a value occurs on the page that the record cites",
+   "payment_terms_days is an integer or null",
+   "All 31 fields are present in the record",
+   "The digits of liability_cap_amount appear in the quote that is returned for the liability cap"
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "A schema constrains shape: types, required fields and nested structure come from the grammar. Whether a quote really occurs on a page of the stored text, and whether a value matches the quote that supports it, depends on the contract itself, so only code that compares the record with the stored text can check it. These are the checks that catch a fabricated value, which is a content error and passes any schema.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.2-x01",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A service extracts order data and passes it to a job that stops on any JSON parse error or missing required field. Prompting for JSON with a template still yields an invalid object in about 1 of 300 responses. Which method gives the strictest schema compliance?",
+  "choices": [
+   "Add more few-shot examples of valid objects to the prompt template",
+   "Prefill the assistant turn with an opening brace so the reply starts as JSON",
+   "Ask Claude in the system prompt to check its JSON before it answers",
+   "Use structured outputs, with the JSON schema in output_config.format"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Structured outputs use constrained decoding, so the response parses and contains the required fields of the schema. Examples and self-check instructions improve consistency but give no guarantee. A prefill only fixes how the response starts; the API accepts it only on Claude 4.5 and earlier models, and even there it returns a 400 error when combined with output_config.format.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.2-x02",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "An internal tool drafts a weekly status note that people read in a chat channel. The note should have three headed sections, but a small deviation in layout causes no failure, and no program parses the note. Which output method fits best?",
+  "choices": [
+   "Format instructions with a short template in the system prompt",
+   "Strict tool use with a schema that holds one field per sentence",
+   "JSON outputs with a schema, converted back into text in code",
+   "A prefill with the first heading added to every request"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Prompt-based formatting is enough when people read the output and an occasional variation does no harm; Anthropic presents these techniques for general consistency or when flexibility beyond strict JSON schemas is needed. Strict tools and JSON outputs add schema and conversion work that pays off only when a program depends on exact compliance. A prefill returns a 400 error on models newer than Claude 4.5, and even where it works it fixes only how the reply starts.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"
+ },
+ {
+  "id": "4.1.2-x03",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "An application on Claude Sonnet 4.5 prefills the assistant turn with an opening brace so that replies start as JSON. About 1 in 200 replies still lacks a required field. The team will move to a model that is newer than Claude 4.5. Which statement is correct?",
+  "choices": [
+   "Adding output_config.format to the request that has the prefill gives the strongest guarantee",
+   "A prefill that lists every required key in order guarantees full compliance with the schema",
+   "The prefill fixes only how the reply starts and fails on the newer model; structured outputs replace it",
+   "The prefill can stay on the newer model, because the API then ignores it and applies the schema"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A prefill sets the first characters of the reply but does not constrain the remaining content, which is why a required field can still be missing. The API accepts a prefill only on Claude 4.5 and earlier models; other models return a 400 error, and Anthropic recommends structured outputs for JSON that must follow a schema. Combining a prefill with output_config.format also returns a 400 error, and keys listed in a prefill still leave the values and later fields unconstrained.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
+ },
+ {
+  "id": "2.1.1-36",
+  "obj": "4.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "A first test of strict mode on the full record schema of 31 fields, 19 of them nullable, returns a 400 error: Schema is too complex for compilation. You must fix the error and keep a schema guarantee. Which change should you make?",
+  "choices": [
+   "Remove strict mode and ask for the record in the prompt, with the full schema pasted into the instructions as plain text",
+   "Change the 19 nullable fields to required text fields and have Claude write N/A whenever a clause is absent from the contract",
+   "Split the extraction into two requests, each with its own strict schema for half of the fields, and merge the results in code",
+   "Shorten the field descriptions of all 31 fields so that the schema compiles within the limits of the grammar compiler"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The docs limit the number of parameters with union types (a nullable type counts as one) across all strict schemas in a request, and 19 nullable fields exceed it; splitting the schema across separate requests is a documented remedy and keeps a guarantee on both parts. Dropping strict mode loses the guarantee, N/A would break the date, integer and number types that the downstream system checks, and descriptions are not what the limit counts.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "2.1.1-47",
+  "obj": "4.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "A distributor agreement can list up to 60 parties, each with a name and a role. The record is returned through a strict tool schema for record_contract. How should parties be declared in that schema?",
+  "choices": [
+   "As an object whose keys are the party names and whose values are the roles",
+   "As 60 pairs of fields named party_1_name, party_1_role and so on up to party_60_role",
+   "As a list of objects that each have a name and a role, with additionalProperties set to false",
+   "As one string in which the parties are separated by semicolons and each is followed by its role in brackets"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A strict schema must list every key of an object, so an object keyed by party names cannot work because Claude can only return the keys that are listed; the docs advise an array of items with named fields instead. Sixty numbered pairs would add 120 fields and make the schema far more complex, and one string moves the parsing to the service and loses the structure that the downstream system expects.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.1-01",
+  "obj": "4.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: invoice extraction. A service extracts vendor, date, currency and total from supplier invoices. The prompt asks for 'valid JSON only', and about 2% of responses contain a sentence before the JSON or a trailing comment, which breaks the parser. Which change is most robust?",
+  "choices": [
+   "Define a tool whose input_schema describes the fields and force the model to call it, then read the arguments",
+   "Add a regular expression that strips everything outside the first pair of braces before the response is parsed",
+   "Lower the temperature to 0 and repeat the instruction to return JSON only at the end of the prompt",
+   "Ask for the JSON inside a Markdown code block, so that it is easier to find and extract in code"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Use a forced tool with a schema for structured output instead of asking for JSON in prose.",
+  "rationale": [
+   "Correct: The schema constrains the structure and the result arrives as structured tool input instead of text to be parsed.",
+   "Incorrect: Stripping text hides the symptom and still fails when the JSON itself is malformed or incomplete.",
+   "Incorrect: These reduce the failure rate but a prompt request is never a guarantee about format.",
+   "Incorrect: A code block still has to be located and extracted, and the model can still add text around it."
   ],
   "ref": "https://docs.anthropic.com/"
  },
  {
   "id": "4.1.1-25",
-  "obj": "4.1.1",
+  "obj": "4.1.3",
   "difficulty": "easy",
   "type": "multi",
   "stem": "Scenario: multi-type extraction. A service must extract data from invoices, contracts and receipts using separate tools. Which TWO design choices improve reliability? (Select 2)",
@@ -603,32 +731,212 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-26",
-  "obj": "4.1.1",
+  "id": "4.1.1-34",
+  "obj": "4.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "The prompt asks Claude for JSON only, and the service parses the text reply. About 3 percent of replies contain prose around the JSON or a syntax error. The record schema is also available as the input schema of a tool named record_contract. You must stop these replies before they reach the contract management system. Which change should you make?",
+  "choices": [
+   "Add three complete example records to the prompt and repeat the JSON-only instruction at the end",
+   "Extract the text between the first and the last curly brace of each reply with a regular expression and parse it",
+   "Enable strict tool use on record_contract so that its input must follow the record schema",
+   "Ask Claude to wrap the JSON in tags and retry the call whenever the parser raises an error"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Strict tool use (or structured outputs) constrains token sampling to the schema, so the tool input is valid JSON with the declared types and required fields, which removes the parse failures at the source. Examples, a regular expression and a retry on a parse error only treat a prompted format after the fact, and the retries add cost to the nightly batch. None of them would stop a wrong type, such as a string where an integer is required.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
+ },
+ {
+  "id": "4.1.1-48",
+  "obj": "4.1.3",
   "difficulty": "medium",
   "type": "single",
-  "stem": "Scenario: customer assistant. The system prompt says answers must be in formal English, while a user message says 'reply casually'. The product owner wants the formal style to always win. Which design is most reliable?",
+  "case": "C-extract",
+  "stem": "A developer adds minimum 1 and maximum 365 to renewal_notice_days (an integer) in the raw JSON schema of the strict tool record_contract, and every request now fails with a 400 error. What should you do?",
   "choices": [
-   "Rely on the user message, because the most recent instruction always wins over earlier ones",
-   "State in the system prompt that style rules take precedence over style requests in user messages, and test it",
-   "Remove the system prompt, so that the user can decide on the style of the replies",
-   "Add 'formal English' to the end of each user message in code, and hope that the model complies"
+   "Remove the keywords from the schema, state the range in the field description and check the range in code",
+   "Turn off strict mode for the tool so that the keywords are accepted and enforced during sampling",
+   "Change renewal_notice_days to a string so that numeric constraints no longer apply, and convert it in the service",
+   "Move renewal_notice_days to a second strict tool in the same request so that the limit applies separately"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Strict schemas do not support numerical constraints such as minimum and maximum, and the API answers with a 400 error. The range therefore becomes part of the description, which guides Claude, and a check in code, which also feeds the retry and the failure report. Without strict mode the keywords are not enforced, a string gives up the integer guarantee that the downstream system relies on, and a second tool does not change which keywords are supported.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.3-x01",
+  "obj": "4.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A service defines one tool, record_invoice, with an input_schema and leaves tool_choice at its default. For about 5 percent of invoices Claude replies in text that the invoice is unclear, and the parser fails because no tool_use block arrives. The model supports forced tool use. Which change guarantees a call to record_invoice?",
+  "choices": [
+   "Set disable_parallel_tool_use to true on the request",
+   "Add 'always use the tool' to the system prompt",
+   "Set tool_choice to type none to suppress text replies",
+   "Set tool_choice to type tool with name record_invoice"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "With tool_choice type tool, the API makes the response start with a call to the named tool, so a text-only reply cannot occur. An instruction under the default auto makes a call more likely but gives no guarantee, disable_parallel_tool_use only limits the number of calls, and none prevents tool use entirely. On models that reject forced tool use, such as Claude Opus 5.5 and Claude Sonnet 5.5, the documented alternative is auto with strict tool use, or structured outputs.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "4.1.3-x02",
+  "obj": "4.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A pipeline offers three tools: extract_invoice, extract_receipt and extract_contract. Claude must pick the tool that matches the document, a reply without a tool call breaks the next step, and tool inputs must match their schemas exactly. The model supports forced tool use. Which configuration meets all three needs?",
+  "choices": [
+   "tool_choice type any, with strict set to true on each tool",
+   "tool_choice type tool naming extract_invoice, with strict set to true",
+   "tool_choice type auto, with strict set to true on each tool",
+   "tool_choice type any, with detailed descriptions and no strict"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Type any requires a call to one of the provided tools while letting Claude choose which, and strict: true guarantees that the inputs follow the schema; Anthropic documents this combination for guaranteed tool calls on models that support forced tool use. Type tool forces one fixed tool, which is wrong for receipts and contracts. Auto with strict validates inputs only when Claude decides to call a tool, and any without strict guarantees the call but not schema-valid inputs.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "4.1.3-x03",
+  "obj": "4.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "A developer sets tool_choice to type tool for an extraction tool on a model that supports forced tool use. Which TWO statements about this configuration are correct? (Select 2)",
+  "choices": [
+   "Claude does not write a natural-language explanation before the tool_use block, even when asked to",
+   "The forced call also guarantees that the tool input matches the schema without strict mode",
+   "The request fails when manual extended thinking, with thinking type enabled, is also set",
+   "Claude first reasons in a thinking block and then calls the tool, as with tool_choice auto",
+   "The same setting is accepted by every current model, including Claude Opus 5.5"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "When tool_choice is any or tool, the API starts the response with the tool call, so no text precedes the tool_use block, and manual extended thinking does not support these values and returns an error. Forcing a tool also skips thinking, and schema-valid inputs need strict: true. Some models, including Claude Opus 5.5 and Claude Sonnet 5.5, reject any and tool with a 400 error; to get an explanation before the call, use auto with an instruction in the user message.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.1-35",
+  "obj": "4.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "The record field contract_type is an enum with the values master_supply, service and distribution, but about 2 percent of the incoming files are non-disclosure agreements and other documents. The contract management system accepts the value other and requires every field to be present. How should you design contract_type?",
+  "choices": [
+   "Keep the three values and tell Claude in the prompt to choose the closest one for any other document",
+   "Add other to the contract_type enum, explain in the description when to use it, and route those records to review",
+   "Change contract_type to free text so that Claude can describe any document it receives",
+   "Make contract_type optional so that Claude can leave it out for documents that are not one of the three types"
   ],
   "answer": [
    1
   ],
-  "explanation": "State precedence explicitly and verify the behaviour with tests.",
+  "explanation": "A strict enum forces one of the listed values, so without an escape value a non-disclosure agreement is silently classified as a supply or service agreement. The value other is in the list that the downstream system accepts, and the description keeps Claude from overusing it. Free text would be rejected by the downstream system, and omitting the field breaks the rule that every field must be present.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
+ },
+ {
+  "id": "2.1.1-49",
+  "obj": "4.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "Claude fills renewal_notice_days with the notice period for ending the contract for convenience when the renewal clause names no period. The field is a nullable integer, and the contract management system accepts null when no renewal period exists. Which description of renewal_notice_days should you use in the schema?",
+  "choices": [
+   "Days of notice before the end of the term to stop automatic renewal, taken from the renewal clause only; null if it names none.",
+   "Notice period in days. Use the period of the first clause that mentions notice, and write 0 when the contract names no period.",
+   "Integer between 1 and 365 for the notice period. Return the most common value in the archive, which is 30, when the clause does not state one.",
+   "The number of days in the notice period of the contract, which is always filled in because the downstream system needs a value in every field."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Descriptions are the main lever on how Claude uses a field: they should say what the field means, where it comes from, what it is not and what to return when it is absent. The correct text separates the renewal notice from other notice periods and uses null, which the downstream system accepts. The others invite the invented values behind the production problems: 0 and 30 are valid integers, and an instruction that a value is always needed adds pressure to guess.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "4.1.1-02",
+  "obj": "4.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: invoice extraction. The schema marks purchase_order_number as a required string. About 15% of invoices have no purchase order, and the model fills the field with plausible-looking numbers. What is the best fix?",
+  "choices": [
+   "Keep the field required and add the sentence 'be accurate and never invent values' to the prompt",
+   "Make the field nullable or optional and tell the model to return null when the document does not state it",
+   "Remove the field from the schema and have staff add purchase order numbers manually after extraction",
+   "Add a second pass in which the model confirms the purchase order number that it extracted first"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Allow null for information that may be missing, and tell the model not to guess.",
   "rationale": [
-   "Incorrect: The later instruction does not automatically override operator rules, and the result is unpredictable.",
-   "Correct: Stating the precedence explicitly and testing it makes the behaviour defined and verified.",
-   "Incorrect: This removes the product's control over its own behaviour.",
-   "Incorrect: Appending text to each message is clumsy and still does not state which rule wins."
+   "Incorrect: A required field leaves no valid way to say 'not stated', so the model invents a value.",
+   "Correct: Giving the model a legitimate way to say 'absent' removes the pressure to invent a value.",
+   "Incorrect: This loses automation for the 85% where the number exists.",
+   "Incorrect: The model tends to confirm its own earlier output, so the fabricated number survives."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-18",
+  "obj": "4.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: ticket routing. A schema defines category as an enum of eight values. About 4% of tickets do not fit any category, and the model forces them into the closest one. Which design handles this best?",
+  "choices": [
+   "Add 'other' to the enum together with a free-text detail field, so misfits are visible and categories can evolve",
+   "Remove the enum and accept any string, so that the model can describe the ticket as it sees fit",
+   "Reduce the enum to the four most common categories, which makes the classification easier for the model",
+   "Instruct the model never to answer when a ticket does not fit any of the eight categories"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Give enums an 'other' option with a detail field so that misfits are visible instead of forced.",
+  "rationale": [
+   "Correct: An escape value keeps the structure while making misfits visible, and the details show whether a new category is needed.",
+   "Incorrect: Free-form strings reintroduce inconsistent labels that the enum prevented.",
+   "Incorrect: Fewer categories force even more tickets into the wrong class.",
+   "Incorrect: No answer breaks the pipeline and loses the ticket."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-19",
+  "obj": "4.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: message triage. Some incoming messages are too vague to classify, for example 'It still doesn't work'. The classifier guesses, and the wrong guesses cause misrouted work. What is the best design?",
+  "choices": [
+   "Define an explicit 'needs_clarification' outcome with a suggested question, and route those messages for follow-up",
+   "Always pick the most common category when the model is unsure, since it is most likely to be right",
+   "Reject messages shorter than ten words, because they are the ones that are too vague to classify",
+   "Ask the model to pick randomly among the plausible categories, to spread the risk of misrouting"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Define an explicit outcome for uncertain inputs instead of forcing a guess.",
+  "rationale": [
+   "Correct: A defined outcome for uncertainty avoids guesses and makes the next step clear.",
+   "Incorrect: This produces confident but frequently wrong routing.",
+   "Incorrect: Length is a poor proxy for clarity, and rejection helps nobody.",
+   "Incorrect: Random choice guarantees many misroutes."
   ],
   "ref": "https://docs.anthropic.com/"
  },
  {
   "id": "4.1.1-27",
-  "obj": "4.1.1",
+  "obj": "4.1.4",
   "difficulty": "hard",
   "type": "single",
   "stem": "Scenario: extraction schemas. A schema for a customer record nests objects five levels deep, with many optional arrays. The model often omits fields or misplaces values. What is the best change?",
@@ -651,32 +959,8 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-28",
-  "obj": "4.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: structured output. A report-generation call sometimes returns JSON that ends abruptly, and the parser fails. The logs show stop_reason max_tokens for those calls. What is the right handling?",
-  "choices": [
-   "Retry the identical request until the response happens to be shorter and fits in the limit",
-   "Check stop_reason before parsing, and on max_tokens raise the limit or continue instead of parsing the partial output",
-   "Parse the partial JSON after adding the missing closing brackets automatically, and use what it contains",
-   "Lower the temperature to 0, so that the model writes shorter and more regular reports"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Always check stop_reason; a max_tokens stop means the output is incomplete.",
-  "rationale": [
-   "Incorrect: The output is long by nature, so the same request will keep being cut off.",
-   "Correct: A max_tokens stop means that the output is incomplete, so the system should handle that case explicitly.",
-   "Incorrect: Repairing partial JSON may produce a valid-looking but incomplete result.",
-   "Incorrect: Temperature does not influence the length limit."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "4.1.1-29",
-  "obj": "4.1.1",
+  "obj": "4.1.4",
   "difficulty": "medium",
   "type": "multi",
   "stem": "Scenario: extraction with evidence. A team wants to reduce invented values in extracted contract terms. Which TWO prompt or schema changes are most effective? (Select 2)",
@@ -702,8 +986,290 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
+  "id": "4.1.1-35",
+  "obj": "4.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "Claude fills in governing_law (text) and liability_cap_amount (number) for contracts that contain no such clause; Delaware is the most common invented governing_law. The contract management system requires every field to be present and accepts null for an absent value. You must stop the invented values. Which change should you make?",
+  "choices": [
+   "Keep the fields as required text and tell Claude to write NONE when the contract has no such clause",
+   "Make every field in the record optional so that Claude can leave out any value it is unsure about",
+   "Add an instruction that no field may stay empty, and add three completed example records to the prompt",
+   "Declare the fields as nullable and tell Claude to return null when the contract has no such clause"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A nullable field together with explicit permission to say that the information is absent gives Claude a legitimate answer, which matches the downstream system accepting null for an absent value. NONE would break the numeric liability_cap_amount type, and with every field optional effective_date could disappear, which the downstream system rejects. An instruction that no field may stay empty adds pressure to invent a value, which is the opposite of the guidance on reducing hallucinations.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "4.1.1-49",
+  "obj": "4.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "A contract states its liability cap as \"the sum of $2,000,000\" without saying which dollar. Claude returns 2000000 with the code USD, and paralegals find that many such records should be CAD or AUD. The contract management system rejects a record in which exactly one of liability_cap_amount and liability_cap_currency is null. Which design should you use?",
+  "choices": [
+   "Add an enum of ISO 4217 codes to liability_cap_currency so that the currency is always a correct code",
+   "Return null for both liability fields whenever the currency is not named, so that the contract management system accepts the record",
+   "Tell Claude to use EUR for every contract that does not name its currency, because the legal teams are in the Netherlands and Ireland",
+   "Allow null for the currency unless the contract names it, check the pair in code and send failures to a paralegal"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A schema can guarantee a valid code but not the right one, so the ambiguity needs a legitimate null for Claude plus a check in code. The downstream system rejects a record in which exactly one of the two fields is null, so the service must catch that pair and send it to a paralegal with the page of the cap. Nulling both fields would silently report no cap for a contract that has one, and a default currency only hides the guess.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "5.1.1-51",
+  "obj": "4.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "A scanned file with an empty text layer reached the service by mistake. Claude returned a schema-valid record with effective_date 1970-01-01, contract_type other and the other nullable fields null. The contract management system requires effective_date. Which change should you make?",
+  "choices": [
+   "Make effective_date nullable so that Claude can leave it empty when the text contains no date",
+   "Tell Claude in the prompt to return an error message instead of a record when the contract text is empty or unreadable",
+   "Raise max_tokens so that Claude can read the page markers and find the date in the text",
+   "Check the amount of text per page in code before the call and fail the file with a reason code for the alerting system"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The downstream system requires effective_date, so with no text Claude can only invent a value, and the schema accepts 1970-01-01 because it is a valid date. A check before the call is deterministic, costs no tokens and gives the alerting system the reason, so that the team that handles scans can act. A prompt instruction is a request and not a guarantee, a nullable effective_date would be rejected by the downstream system, and max_tokens has no effect on a missing text layer.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.1-15",
+  "obj": "4.1.5",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: policy assistant. An assistant answers HR questions from supplied policy documents. Reviewers found answers that sound right but are not in the documents. Which prompt design most reduces this?",
+  "choices": [
+   "Tell the model that it is an HR expert and should answer every question with confidence and without hedging",
+   "Instruct it to quote the supporting passage first, answer only from it, and say when the documents do not cover it",
+   "Ask the model to include a confidence percentage with each of its answers to the questions about HR policy",
+   "Increase the number of documents that are supplied, so that every possible case is covered in the context"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Ground answers in quoted evidence and define what to say when there is none.",
+  "rationale": [
+   "Incorrect: Confidence without grounding encourages unsupported answers.",
+   "Correct: Quoting first ties each claim to the source and gives a defined way to decline, which exposes unsupported answers.",
+   "Incorrect: An unexplained percentage is not a reliable signal and does not stop invention.",
+   "Incorrect: More documents add noise and do not remove the model's tendency to fill gaps."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-20",
+  "obj": "4.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: batch extraction. A team runs extraction over 100,000 documents and wants the same document to produce the same fields on repeated runs as far as possible. Which setting is most appropriate?",
+  "choices": [
+   "A high temperature, so that the model can consider more options before it commits to a value",
+   "A low temperature, together with a clear schema and unambiguous instructions",
+   "A temperature that is changed at random for each document, to avoid systematic errors",
+   "No instructions at all, so that the model is not constrained in what it extracts"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "For extraction, use a low temperature together with clear structure.",
+  "rationale": [
+   "Incorrect: Higher temperature increases variation, which is the opposite of the goal.",
+   "Correct: Lower temperature reduces variation, and the schema and instructions reduce ambiguity.",
+   "Incorrect: Random changes add variation.",
+   "Incorrect: The absence of instructions increases variation."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-37",
+  "obj": "4.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "After strict mode was enabled on the record schema, the contract management system no longer receives malformed JSON. But about 4 percent of the records carry the date from the signature page as effective_date. Which change should you make?",
+  "choices": [
+   "Describe effective_date as the date the obligations start, not the signing date, and add examples where they differ",
+   "Add a regular expression pattern for YYYY-MM-DD to effective_date so that only valid dates can ever be returned",
+   "Make effective_date nullable so that Claude can leave it out whenever it is unsure which date applies",
+   "Raise max_tokens so that Claude has more room to reason about which date in the contract is correct"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The signature date is a valid date, which is all the schema guarantees, so the failure is a content error caused by an ambiguous field. A precise description and few-shot examples of the ambiguous case show Claude the distinction and improve consistency. A pattern checks only the format, null would give the downstream system an empty field that it rejects for effective_date, and more tokens have no effect on which date Claude picks.",
+  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/multishot-prompting"
+ },
+ {
+  "id": "4.1.1-50",
+  "obj": "4.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "payment_terms_days is a valid integer in every record but wrong in about 1 of 6. The contracts use wordings such as Net 30, 30 days after the end of the month and within 60 days of receipt of the invoice, and some mention days only for curing a breach. The legal team has agreed how each wording maps to a number. Which change should you make?",
+  "choices": [
+   "Add a minimum and a maximum for payment_terms_days to the schema, so that only plausible numbers can be returned",
+   "Add 3 to 5 diverse examples in example tags: each wording, a clause without payment terms and days for another purpose",
+   "Add ten examples that all use the Net 30 wording, because that is the most common wording in the archive",
+   "Ask Claude for a confidence score for payment_terms_days and send every record below 0.8 to a paralegal for review"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The values are valid integers, so the problem is interpretation and not shape, and examples are the documented way to show Claude how to treat ambiguous input. The guidance asks for relevant and diverse examples, 3 to 5 of them, wrapped in tags. Ten examples of one wording teach a single pattern and cover none of the edge cases, a range check passes 30 when 60 is correct, and a self-reported score does not correct anything.",
+  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/multishot-prompting"
+ },
+ {
+  "id": "4.1.1-51",
+  "obj": "4.1.5",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "The nightly request contains the 80-page original and a 6-page amendment that raises the liability cap and moves term_end_date, followed by the instructions. In the records, the cap and term_end_date still show the original values, and in a few records effective_date shows the date of the amendment. Which change should you make?",
+  "choices": [
+   "Tell Claude to take every field from the document with the latest date, so that the newest document wins for the whole record",
+   "Place the amendment text before the original text so that its clauses are read first and therefore take precedence in the final record",
+   "Label each document with type, date and the contract it amends, and say that amendments replace clauses but effective_date stays original",
+   "Send the amendment in a second request and let the service overwrite fields of the first record with the non-null values of the second request"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The record must show the value in force, so a clause in an amendment replaces the same clause while effective_date remains the start of the original contract. Documents that are labelled with metadata and a rule about which fields follow an amendment give Claude what it needs in one request. The newest document for every field would move effective_date to the amendment, the order of the text does not create precedence, and overwriting in code cannot represent a clause that an amendment deletes or a change that only refers to a clause number of the original.",
+  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/long-context-tips"
+ },
+ {
+  "id": "4.1.5-x01",
+  "obj": "4.1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A service extracts invoice_date from invoices of 30 suppliers, written as 03/04/2025, 4 March 2025 or 2025.03.04. Day and month order differs by supplier country, and wrong dates pass validation because they look correct. The target format is YYYY-MM-DD. Which change most improves accuracy?",
+  "choices": [
+   "A regex pattern for YYYY-MM-DD on invoice_date in the strict schema, so that each date has the right shape",
+   "A rule for the target format and for day and month order by country, with examples from several layouts",
+   "Making invoice_date optional in the schema, so that Claude can skip dates written in an unusual layout",
+   "One worked example from the most common supplier layout, showing the source date and its normalized value"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The errors come from interpreting varied source formats, so a normalization instruction that states the output format and how to read ambiguous dates, backed by examples that cover the different layouts, addresses the cause. A schema pattern only guarantees the shape of the string, which the wrong dates already have. One example from a single layout does not cover the other formats, and an optional field loses dates that are present.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "4.1.5-x02",
+  "obj": "4.1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "An extraction prompt has four few-shot examples, all typed invoices with a line-item table. Accuracy is high on typed invoices but low on scanned receipts and on invoices written in an e-mail body, where Claude misplaces totals and invents missing tax numbers. Which change to the examples is most effective?",
+  "choices": [
+   "Add six more typed invoices with line-item tables, so that the examples weigh more heavily",
+   "Remove all examples and describe the document layouts in prose instructions instead",
+   "Use examples from each layout, including one in which the tax number is absent and set to null",
+   "Move the examples to the end of the prompt, after the document text, so that Claude reads them last"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Anthropic recommends examples that are relevant and diverse, covering edge cases and varying enough that Claude does not pick up unintended patterns, and an example with an absent value shows that null is expected instead of a guess. More examples of the same layout reinforce the narrow pattern, and prose alone is less effective than examples. Moving the examples does not fix the missing coverage of the other formats.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "4.1.5-x03",
+  "obj": "4.1.5",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A receipt extraction prompt contains one example receipt with its output, pasted directly above the receipt to process without any separation. When a receipt has no vendor address, the record often contains the address from the example. Which change best stops this?",
+  "choices": [
+   "Tag the example and the receipt separately, and add an example in which the address is absent and null",
+   "Replace the example address with a fictional one, so that any copied value is easy to detect later",
+   "Make vendor_address a required field, so that Claude has to read the address from the receipt itself",
+   "Remove the example output and keep only the example receipt, so that no values can be copied from it"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Without clear separation Claude can treat the example as part of the input, and with a single example it has never seen how a missing address should look. Anthropic recommends wrapping examples in example tags and using diverse examples that cover edge cases, and a null example shows the expected output for an absent field. A fictional address only makes the error visible, a required field pushes Claude toward inventing a value, and an example without its output no longer shows the target format.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "4.1.5-x04",
+  "obj": "4.1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Invoices arrive in English, German and French, and the payment method is written in many ways, such as 'Ueberweisung', 'virement bancaire', 'per bank' or 'paid by card'. The schema has payment_method as an enum of card, transfer and cash. Records for German and French invoices often have the wrong value or none. Which change is most effective?",
+  "choices": [
+   "Add the German and French source terms to the enum as extra allowed values",
+   "Use separate schemas and prompts per language, each with its own enum values",
+   "Store the source wording as text, and map it to the enum later in code",
+   "Instruct mapping of source wording to the enum, with an example per language"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A normalization instruction that maps source wording to the canonical enum values, shown with an example in each language, keeps one schema and gives consistent output across document formats. Extra enum values push the variation downstream, and separate schemas per language multiply maintenance. Mapping in code works only for a fixed list of wordings, which the varied terms in the stem do not provide.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "5.1.1-29",
+  "obj": "4.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: document analysis. Each of 500 contracts is 80,000 tokens, and the task is to extract the same 15 fields from each. A developer plans to put 20 contracts into one prompt to save calls. Quality drops and fields are mixed up between contracts. What is the better design?",
+  "choices": [
+   "Process each contract in its own request with a clear schema, and combine the results in code",
+   "Put 100 contracts in one prompt, so that the model can compare them and extract the fields at once",
+   "Ask the model to remember each contract's fields in the same response, and list them at the end",
+   "Summarise each contract to one line before extraction, which keeps the prompts small and cheap"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Process independent documents separately and aggregate in code.",
+  "rationale": [
+   "Correct: Isolating each document avoids cross-contamination, and code handles the aggregation.",
+   "Incorrect: More contracts increase the mixing problem.",
+   "Incorrect: This relies on the model to keep many documents apart in a single output, which is the cause of the errors.",
+   "Incorrect: A one-line summary discards the details that extraction needs."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-16",
+  "obj": "4.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: prompt maintenance. A team changed a classification prompt and believes it is better because three example tickets now look right. What should the team do before deploying?",
+  "choices": [
+   "Deploy the new prompt and watch the customer complaints for a week before deciding to keep it",
+   "Run old and new prompts on a labelled evaluation set and compare accuracy overall and per category",
+   "Ask the model which of the two prompts it prefers, and use the answer as the decision",
+   "Check five more tickets by hand, and decide whether the change is an improvement from those"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Evaluate prompt changes against a fixed labelled set before deployment.",
+  "rationale": [
+   "Incorrect: Customers become the test, and many errors are never reported.",
+   "Correct: A labelled set gives comparable numbers and reveals regressions in individual categories.",
+   "Incorrect: The model's preference is not a measure of accuracy.",
+   "Incorrect: A handful of tickets is too small to detect changes of a few percentage points."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
   "id": "4.1.1-30",
-  "obj": "4.1.1",
+  "obj": "4.1.6",
   "difficulty": "hard",
   "type": "single",
   "stem": "Scenario: prompt operations. A prompt is edited by several developers directly in production configuration, and nobody can tell which version produced last week's complaints. Which practice most improves control?",
@@ -726,181 +1292,362 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-31",
-  "obj": "4.1.1",
+  "id": "4.1.6-x01",
+  "obj": "4.1.6",
   "difficulty": "easy",
   "type": "single",
-  "case": "C-support",
-  "stem": "You are rewriting the system prompt of the agent, which is now one dense paragraph with rules in capitals. The agent needs the refund limit and the escalation criteria on every turn, and a 40-page returns policy handbook exists. Which change should you make?",
+  "stem": "Reviewers correct extracted records and leave free-text comments such as 'wrong' or 'fix date'. After three months the team cannot tell which prompt, schema or example change would remove the most errors. What should each correction record capture?",
   "choices": [
-   "Put every rule in capitals and repeat the refund limit at the start, in the middle and at the end of the prompt",
-   "Add the full text of the 40-page returns policy handbook so that every rule of the company appears in the prompt",
-   "Split role, workflow, refund limits, escalation criteria and tone into labeled sections and give the reason for each rule",
-   "Shorten the prompt to two sentences that tell the model to be helpful and to follow the company policy at all times"
+   "A reviewer satisfaction score from 1 to 5 for each record, together with the name of the reviewer",
+   "The full raw request and response for each corrected record, stored without labels for later reading",
+   "The field, an error category from a fixed list, the document type, the source excerpt and the corrected value",
+   "A daily count of corrected records per reviewer, shown as a trend line on the team dashboard"
   ],
   "answer": [
    2
   ],
-  "explanation": "A structured prompt with labeled sections and the reason behind each rule gives Claude clear context and is easier to maintain, while aggressive capitals are no more reliable and can cause over-triggering. The 40-page handbook would bury the rules the agent needs on every turn, and two vague sentences drop the refund limit and escalation criteria the policy depends on.",
+  "explanation": "Structured fields such as field name, error category and document type can be counted and grouped, which shows where errors cluster and which part of the setup to change, and the excerpt with the corrected value can become a test case or an example. Satisfaction scores and daily counts show that problems exist but not their cause. Raw transcripts help when inspecting single cases, but without labels they do not reveal patterns at scale.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "4.1.6-x02",
+  "obj": "4.1.6",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Structured error records from one month show three patterns: (1) invented values for a field that many documents lack, which the schema marks as a required string; (2) correct values written in mixed date formats; (3) one document layout that is often misread and that no prompt example covers. Which set of changes matches the patterns?",
+  "choices": [
+   "(1) warning against guessing in the prompt, (2) extra schema field for the raw date, (3) stricter schema",
+   "(1) nullable field in the schema, (2) normalization instruction, (3) new example of that layout",
+   "(1) new example of a complete document, (2) stricter enum, (3) instruction to read more carefully",
+   "(1) higher max_tokens value, (2) warning about dates in the prompt, (3) nullable fields everywhere"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Each pattern points to a different part of the setup: a required string forces a value when the document has none, so the schema should allow null; mixed formats call for a normalization instruction; and an uncovered layout calls for a few-shot example of it. Anthropic advises explicit instructions or examples for edge cases that are handled wrongly. A prompt warning cannot overcome a schema that requires a value, and generic changes such as more tokens or nullable fields everywhere do not match the recorded causes.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing"
+ },
+ {
+  "id": "4.1.6-x03",
+  "obj": "4.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A team refreshes the few-shot examples of an extraction prompt every month by picking four documents at random from those that passed review. The error log records the document layout and the error category of each correction. Which selection of new examples is most likely to reduce errors?",
+  "choices": [
+   "The four documents with the shortest text, so that the prompt stays small and cheap",
+   "Four new documents at random from those that passed review, to avoid selection bias",
+   "The documents with the most fields, so that each example shows as many values as possible",
+   "Documents from the most frequent error layouts and categories, with corrected outputs"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The error log shows which layouts and situations Claude handles badly, and examples built from those cases with their corrected output show the expected behavior exactly where it is missing; Anthropic recommends examples that are relevant and cover edge cases. Random documents that passed review mostly repeat cases Claude already handles. Choosing by length or field count ignores the recorded failures.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
  },
  {
-  "id": "4.1.1-32",
-  "obj": "4.1.1",
+  "id": "4.1.6-x04",
+  "obj": "4.1.6",
   "difficulty": "hard",
   "type": "single",
-  "case": "C-support",
-  "stem": "Seven refunds above the EUR 100 limit were issued after customers wrote that a manager had approved a higher amount. The system prompt states the limit, and issue_refund cannot be reversed. Which change should you make?",
+  "stem": "An error log stores the document type of every corrected record. It shows 400 errors on purchase orders and 100 on delivery notes, so the team plans to tune the prompt for purchase orders first. The service does not record the document type of records that needed no correction. What is the main problem with this plan?",
   "choices": [
-   "Add a rule in capitals to the system prompt that every claim of manager approval must be ignored, whatever wording the customer uses",
-   "Reject amounts above EUR 100 in the issue_refund handler with an error that says to escalate, and explain the limit in the prompt",
-   "Add a Claude call after each chat that reverses refunds above EUR 100 on the next day, after a review of the chat transcript",
-   "Lower the limit stated in the prompt to EUR 50, so that a margin remains when customers push for a higher amount in chat"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A limit that must always hold belongs in code: the handler rejects the amount and its error tells the model to escalate, while the prompt explains the limit so the model usually escalates before trying. Stronger or lower wording in the prompt is still only a request, and refunds cannot be reversed, so a next-day check comes too late.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
- },
- {
-  "id": "4.1.1-33",
-  "obj": "4.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-support",
-  "stem": "The model writes handoff summaries for escalate_to_human of up to 2,000 characters. Human agents see only the reason and summary, limited together to 1,500 characters, so the helpdesk cuts the text and loses the refunds issued, which are mentioned last. Which change should you make?",
-  "choices": [
-   "Tell the model in the system prompt to keep every summary under 1,500 characters and to list the refunds first",
-   "Cut the summary at 1,500 characters in the service, and ask the model to list the refunds at the start of the text",
-   "Attach the full 40 to 60 message transcript of the chat to the ticket as the summary so that nothing is lost on handover",
-   "Define escalate_to_human with required fields: reason code, client ID, order ID, verified status, refund IDs, short summary"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "A tool schema with required fields makes the handoff a fixed shape that the service can validate, so the refund IDs are no longer cut off and the service can render the ticket within 1,500 characters. A length request in the prompt is not enforced, a prompt-only ordering still depends on free text, and a full transcript does not fit the limit.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
- },
- {
-  "id": "4.1.1-34",
-  "obj": "4.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "The prompt asks Claude for JSON only, and the service parses the text reply. About 3 percent of replies contain prose around the JSON or a syntax error. The record schema is also available as the input schema of a tool named record_contract. You must stop these replies before they reach the contract management system. Which change should you make?",
-  "choices": [
-   "Add three complete example records to the prompt and repeat the JSON-only instruction at the end",
-   "Extract the text between the first and the last curly brace of each reply with a regular expression and parse it",
-   "Enable strict tool use on record_contract so that its input must follow the record schema",
-   "Ask Claude to wrap the JSON in tags and retry the call whenever the parser raises an error"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Strict tool use (or structured outputs) constrains token sampling to the schema, so the tool input is valid JSON with the declared types and required fields, which removes the parse failures at the source. Examples, a regular expression and a retry on a parse error only treat a prompted format after the fact, and the retries add cost to the nightly batch. None of them would stop a wrong type, such as a string where an integer is required.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
- },
- {
-  "id": "4.1.1-35",
-  "obj": "4.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "Claude fills in governing_law (text) and liability_cap_amount (number) for contracts that contain no such clause; Delaware is the most common invented governing_law. The contract management system requires every field to be present and accepts null for an absent value. You must stop the invented values. Which change should you make?",
-  "choices": [
-   "Keep the fields as required text and tell Claude to write NONE when the contract has no such clause",
-   "Make every field in the record optional so that Claude can leave out any value it is unsure about",
-   "Add an instruction that no field may stay empty, and add three completed example records to the prompt",
-   "Declare the fields as nullable and tell Claude to return null when the contract has no such clause"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "A nullable field together with explicit permission to say that the information is absent gives Claude a legitimate answer, which matches the downstream system accepting null for an absent value. NONE would break the numeric liability_cap_amount type, and with every field optional effective_date could disappear, which the downstream system rejects. An instruction that no field may stay empty adds pressure to invent a value, which is the opposite of the guidance on reducing hallucinations.",
-  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
- },
- {
-  "id": "4.1.1-36",
-  "obj": "4.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "The contract management system rejects a record in which effective_date is later than term_end_date, and one rejected record fails the whole nightly file. Where should this rule be enforced so that the contract management system never receives a record that breaks it?",
-  "choices": [
-   "In the JSON schema, by adding the date format keyword to both date fields and marking both as required",
-   "In validation code in the service that checks every record after the schema-valid reply",
-   "In the prompt, with an instruction that term_end_date must come after effective_date",
-   "In the contract management system, which already rejects every record that breaks the rule and reports the reason"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A schema checks the shape and type of each field on its own; the date format keyword only confirms that each string is a date, and a comparison between two fields is not something the schema can express. A prompt instruction lowers the error rate but is not a guarantee, and the downstream system is too late because one rejected record fails the whole nightly file. Code in the service can test every record, and its failures feed the retry and the failure report.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
- },
- {
-  "id": "4.1.1-37",
-  "obj": "4.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "After strict mode was enabled on the record schema, the contract management system no longer receives malformed JSON. But about 4 percent of the records carry the date from the signature page as effective_date. Which change should you make?",
-  "choices": [
-   "Describe effective_date as the date the obligations start, not the signing date, and add examples where they differ",
-   "Add a regular expression pattern for YYYY-MM-DD to effective_date so that only valid dates can ever be returned",
-   "Make effective_date nullable so that Claude can leave it out whenever it is unsure which date applies",
-   "Raise max_tokens so that Claude has more room to reason about which date in the contract is correct"
+   "Error counts per type without volumes per type cannot show which type has the higher error rate",
+   "Purchase orders should be ignored, because a high count only shows that reviewers check them more",
+   "Document type is not a useful attribute, because errors depend only on the fields in the schema",
+   "The log is too small to show any pattern, so the team should wait for another year of corrections"
   ],
   "answer": [
    0
   ],
-  "explanation": "The signature date is a valid date, which is all the schema guarantees, so the failure is a content error caused by an ambiguous field. A precise description and few-shot examples of the ambiguous case show Claude the distinction and improve consistency. A pattern checks only the format, null would give the downstream system an empty field that it rejects for effective_date, and more tokens have no effect on which date Claude picks.",
-  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/multishot-prompting"
+  "explanation": "Patterns in a feedback loop are rates, so the metadata must be captured for every processed record and not only for errors; if purchase orders are 90 percent of the volume, their error rate may be lower than that of delivery notes. Measurable success criteria need a denominator. Document type remains a useful attribute, and 500 categorized errors are enough to act on once the volumes are known.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
  },
  {
-  "id": "4.1.1-38",
-  "obj": "4.1.1",
-  "difficulty": "hard",
-  "type": "multi",
-  "case": "C-extract",
-  "stem": "Strict mode is enabled for the record schema, which has enum fields such as contract_type, the date fields effective_date and term_end_date, and a governing_law string. Which two statements about what it guarantees are true? (Select 2)",
+  "id": "4.1.6-x05",
+  "obj": "4.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Paralegals correct records on the review screen, and the contract management system returns a reason code for each rejected record. The team wants to use both sources to decide where to improve the prompt, the schema or the examples. Which data should be stored for each error?",
   "choices": [
-   "The schema ensures that every non-null value is actually stated in the contract",
-   "A reply that stops at max_tokens can be incomplete and fail the schema, so the service must check stop_reason",
-   "Enum values such as contract_type are guaranteed to match the listed capitalization exactly, so no comparison is needed",
-   "A governing_law value that Claude invented still passes the schema when it is a string, because the schema cannot compare a value with the contract",
-   "The date format keyword on effective_date guarantees that it is earlier than term_end_date"
+   "Only the reason codes that the contract management system returns, because they are already structured",
+   "Field, error type or reason code, contract type, amendment flag, extracted and corrected value, prompt version",
+   "A free-text note from the paralegal that explains in their own words what went wrong with the record",
+   "The total number of rejected records per night, posted as one daily message to the alerting system"
   ],
   "answer": [
-   1,
-   3
+   1
   ],
-  "explanation": "Strict mode guarantees valid JSON with the declared types and required fields, but the docs state that the output might not match the schema when it is cut off at max_tokens, and nothing in a schema tells whether a value is true. The other statements claim guarantees that do not exist: the docs say that the capitalization of enum values is not guaranteed, and a format keyword checks one string, not the order of two dates.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+  "explanation": "The field, the error type, contract characteristics such as type and amendment, and the before and after values let the team group errors and trace them to a prompt instruction, a schema rule or a missing example, while the prompt version ties each pattern to a change. Reason codes alone miss values that pass the system rules but are wrong, which only paralegals catch. Free-text notes and nightly totals cannot be grouped by cause.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "case": "C-extract"
  },
  {
-  "id": "4.1.1-39",
-  "obj": "4.1.1",
-  "difficulty": "hard",
+  "id": "4.1.6-x06",
+  "obj": "4.1.6",
+  "difficulty": "easy",
   "type": "single",
-  "case": "C-extract",
-  "stem": "A record from a schema-valid reply breaks the date rules of the contract management system. The review screen allows 30 seconds, and one call for an 80-page contract takes about 11 seconds. How should the service handle the failure?",
+  "stem": "Error records for one quarter show that 70 percent of wrong renewal_notice_days values come from contracts with an amendment, where Claude used the notice period of the original clause that the amendment replaced. The other fields show no such pattern. Which improvement best uses this finding?",
   "choices": [
-   "Retry the same request up to five times and show the first record that passes every rule of the contract management system",
-   "Retry the same request once without any changes, because a second sample from Claude usually corrects such an error",
-   "Retry once in the same conversation with the failed rules and values fed back, and flag the record if it still fails",
-   "Send the record to the contract management system anyway and show the reviewer the rejection message that it returns"
+   "Make renewal_notice_days nullable, so that Claude returns null for every contract with an amendment",
+   "Add an instruction that an amendment replaces the original clause, and an example with an amended period",
+   "Raise the review rate for all contracts to 100 percent until the error rate of the field is acceptable",
+   "Split the record into one for the original and one per amendment, and merge them in downstream code"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The metadata pins the error to one situation, a replaced clause, so a targeted instruction plus an example that shows the amended value addresses the cause, and the recorded cases can verify the change. Returning null for every amended contract throws away values that are present, and full review treats the symptom at high cost. Splitting the record moves the precedence rule into downstream code without fixing what Claude extracts.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing",
+  "case": "C-extract"
+ },
+ {
+  "id": "4.1.6-x07",
+  "obj": "4.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer proposes that records rejected by the contract management system are sent back to Claude with the rejection message until they pass, and that only the final accepted record is logged. Most rejected records pass on the first retry. What is the main weakness of this design?",
+  "choices": [
+   "Retries with the rejection message are never useful, because Claude repeats the same output",
+   "Retries break the nightly file, because the system accepts each contract record only once",
+   "Logging only accepted records hides the first errors, so their patterns never reach the prompt or schema",
+   "Retries should be replaced by dropping rejected contracts, because a clean nightly file matters most"
   ],
   "answer": [
    2
   ],
-  "explanation": "With a 30 second limit and about 11 seconds per call on an 80-page contract, one retry (about 22 seconds) fits and five retries do not. Feeding back the specific failed rules with the values and pages lets Claude correct the exact field, whereas an unchanged retry repeats the same situation. Sending the record to the downstream system breaks the constraint that it must not receive a record it would reject.",
+  "explanation": "A retry with the error message can repair a single record, but if the first rejection and its reason are not recorded, the team loses the structured data that shows which fields and contract types fail and why. The feedback loop needs the reason code, the field and the contract characteristics even when a retry succeeds. Dropping contracts conflicts with the rule that a failed contract is never dropped silently, and the stem contradicts the claim that retries repeat the same output.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "case": "C-extract"
+ },
+ {
+  "id": "5.1.1-13",
+  "obj": "4.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: quality evaluation. A team uses a model to grade answers from another model on a 1 to 5 scale. The grader prefers long answers and consistently scores them higher than short correct ones. What is the best next step?",
+  "choices": [
+   "Accept the grades, since a model is an objective judge that applies the rubric in the same way every time",
+   "Compare scores with human-labelled examples, adjust the rubric to penalise padding, and recalibrate",
+   "Remove the grader and use answer length as the quality measure, which is simpler and cheaper",
+   "Keep the grader but double the scores of short answers to compensate for its preference for long ones"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Calibrate model-based graders against human labels and refine the rubric.",
+  "rationale": [
+   "Incorrect: Model graders have biases, such as preferring length.",
+   "Correct: Calibration against human judgement shows the bias, and a better rubric reduces it.",
+   "Incorrect: Length is the very bias to be avoided.",
+   "Incorrect: Arbitrary scaling does not address the cause."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-16",
+  "obj": "4.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: customer-support agent. A compliance review finds personal data (e-mail addresses and phone numbers) in debugging logs of agent conversations. Which approach is best?",
+  "choices": [
+   "Keep the logs as they are but ask staff not to look at the personal data in them",
+   "Redact or tokenise personal data before it is written to logs, restrict access, and define a retention period",
+   "Turn off logging entirely, including error logs, so that no personal data can be stored anywhere",
+   "Move the logs to a public bucket, where they are easier to search and to share with support staff"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Redact sensitive data before logging and limit access and retention.",
+  "rationale": [
+   "Incorrect: Instructions do not remove the exposure.",
+   "Correct: Protecting the data at the source and limiting its lifetime reduces the risk while keeping useful logs.",
+   "Incorrect: Without logs, failures cannot be diagnosed.",
+   "Incorrect: A public bucket maximises exposure."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-18",
+  "obj": "4.1.6",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: production assistant. A new prompt version improves evaluation scores. The product owner wants to deploy it to all users immediately. What is the most prudent approach?",
+  "choices": [
+   "Deploy to all users at once and monitor the complaints that come in during the first days after the release",
+   "Roll out to a small share of traffic, compare key metrics with the old version, and keep a rollback ready",
+   "Deploy only at night, when fewer users are present and any problems affect fewer people at the same time",
+   "Skip further testing, since the evaluation scores already show that the new version is better than the old"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Roll out changes gradually with monitoring and a rollback path.",
+  "rationale": [
+   "Incorrect: Problems reach every user before they are noticed.",
+   "Correct: A gradual rollout limits the impact and allows comparison on real traffic.",
+   "Incorrect: Timing does not reduce the number of affected users when a problem exists.",
+   "Incorrect: Evaluation sets do not cover everything that real users do."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-23",
+  "obj": "4.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: operations. A team wants early warning when an agent in production degrades. Which monitoring set is most useful?",
+  "choices": [
+   "Only the number of users per day, which shows how much the assistant is being used by customers",
+   "Tool error rates, stop_reason mix, escalation and retry rates, latency, cost per task, and sampled quality checks",
+   "Only the average length of responses, which changes when the model starts to behave in a different way",
+   "Only customer survey results once a quarter, because they measure what customers actually experience"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Monitor behavioural signals such as errors, stop reasons and escalations, together with sampled quality checks.",
+  "rationale": [
+   "Incorrect: Usage volume says nothing about quality.",
+   "Correct: These signals show behaviour changes quickly, and sampled evaluation tests quality directly.",
+   "Incorrect: Length alone does not indicate correctness.",
+   "Incorrect: Too infrequent to catch regressions in time."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-30",
+  "obj": "4.1.6",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: agent evaluation. A new release of the agent reduces average cost by 30%, and the team celebrates. A deeper analysis shows that the share of conversations ending in correct resolution fell from 91% to 84%. How should the team interpret this?",
+  "choices": [
+   "Cost is the primary measure, so the release is a success and should be rolled out to everyone",
+   "Weigh the saving against quality: a seven-point drop in resolution is a regression that needs investigation",
+   "The evaluation is probably wrong, since the cost went down, and should be repeated with a new sample",
+   "Resolution rates do not matter if the cost falls, because the saving can fund more human agents"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Evaluate cost together with quality; a cheaper but less effective agent is not an improvement.",
+  "rationale": [
+   "Incorrect: A cheaper agent that resolves fewer cases may increase total cost through escalations and repeat contacts.",
+   "Correct: The trade-off needs explicit assessment against targets, and the cause should be found.",
+   "Incorrect: A measured drop on a labelled set is evidence to take seriously.",
+   "Incorrect: Resolution is the purpose of the agent."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-49",
+  "obj": "4.1.6",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The agent has a target of 95 percent escalation accuracy. You must show whether it meets the target before and after each change to the prompt or the service. A past audit of 2,000 chats produced labelled examples of correct and wrong escalations. Which approach should you use?",
+  "choices": [
+   "Compare the share of chats resolved without a human each week, because a higher resolution rate shows that escalations are accurate",
+   "Ask a Claude model to rate the friendliness of each live reply on a scale of 1 to 5 and average the scores over each week of chats",
+   "Replay labelled chats, such as those of a past audit, with mocked tools, and compare each outcome with the policy label",
+   "Read 20 random chats from the log each month and estimate the accuracy of the escalation decisions from the few that you read"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "An eval needs a fixed set of cases with a known correct outcome, so that each change is compared on the same chats, and mocked tools keep the replay from issuing real refunds. Counting missed and unneeded escalations separately shows which kind of error a change causes. The resolution rate can rise because the agent should have escalated, friendliness is not accuracy, and 20 chats a month are too few to see a change.",
+  "ref": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "1.1.1-35",
+  "obj": "4.1.7",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "About 600 new or amended contracts are processed each night, and a team of paralegals is available for manual review. The contract management system rejects invalid records. Where should a second pass and a human review step belong in the nightly flow so that the contract management system receives only verified records?",
+  "choices": [
+   "Run a second extraction over every contract and let a paralegal review only the records on which the two passes give different values for any field",
+   "Validate in code, re-submit only the failures with the errors fed back, and send records that still fail to a paralegal queue with reasons",
+   "Send every record to a paralegal for review before the record is released to the contract management system and to the nightly finance feed",
+   "Send valid and invalid records to the contract management system and let a paralegal correct the records that it rejects, one by one"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The second pass belongs where code has found a specific failure, so that it gets the errors as input and the extra cost applies to a few records only. Human review belongs after that for the records that still fail, with the reasons attached. A full second pass doubles the cost and two passes can share the same misreading, review of all 600 contracts does not scale, and sending invalid records to the downstream system fails the nightly file.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts"
  },
  {
+  "id": "2.1.1-48",
+  "obj": "4.1.7",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "Some clauses are truly ambiguous, for example a liability cap defined as the fees of the previous year, with no figure. Reviewers want to see which values Claude could not settle. The service removes extra fields before it sends a record to the contract management system. How should you extend the input_schema of record_contract?",
+  "choices": [
+   "Add a confidence number from 0 to 1 for each of the 31 fields and route records with a value below 0.8 to review",
+   "Add an optional notes string in which Claude may describe any doubt, and let paralegals read it on the review screen",
+   "Change every field to a string and tell Claude to start a value with UNSURE when it cannot settle it",
+   "Add a required list review_flags with a field, a reason and a page per item, and route records with items to review"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A structured, required list gives code something to act on: it names the field, the reason and the page, and an empty list means no doubt. It is neither an optional nor a union parameter, so it stays well inside the strict-schema limits. Confidence numbers are self-reported and their 0 to 1 range cannot be declared with minimum and maximum, free text cannot drive routing, and strings for every field would break the types that the downstream system checks.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.1-23",
+  "obj": "4.1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: triage pipeline. A prompt asks the model to give a confidence score from 0 to 100 for each decision. The team routes decisions below 70 to humans, but errors are found at all score levels. Which approach is most reliable?",
+  "choices": [
+   "Trust the numbers, since the model knows better than anyone how sure it is about its decisions",
+   "Require evidence for each decision and calibrate thresholds against labelled data to see what the scores mean",
+   "Increase the threshold to 95, so that fewer decisions are automated, without checking anything else",
+   "Remove the scores and send every decision to humans, whatever the volume of tickets is"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Calibrate confidence signals against labelled outcomes instead of trusting raw self-reports.",
+  "rationale": [
+   "Incorrect: Self-reported numbers are not automatically calibrated to real accuracy.",
+   "Correct: Evidence makes decisions checkable, and labelled data shows what the scores actually mean.",
+   "Incorrect: A higher threshold is a guess and may still miss errors, while sending much more work to humans.",
+   "Incorrect: This gives up automation entirely without learning where it is safe."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-24",
+  "obj": "4.1.7",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: automated code generation. After generating a feature, the same conversation is asked 'review your own code for bugs'. It rarely finds issues that a human reviewer later catches. What improves the review most?",
+  "choices": [
+   "Repeat the self-review request three times in the same conversation, until no more problems are reported",
+   "Review in a fresh context, with the code and the requirements, using a reviewer prompt with explicit criteria",
+   "Ask the model to be stricter with itself and to assume that the code contains at least one bug",
+   "Reduce the size of the code under review, so that the review becomes easier for the model"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Review in an independent context with explicit criteria.",
+  "rationale": [
+   "Incorrect: Repeating the request in the same context repeats the same assumptions.",
+   "Correct: An independent context does not share the author's reasoning, and criteria direct the review.",
+   "Incorrect: Strictness without criteria does not change what the model looks for.",
+   "Incorrect: Smaller code may help a little but does not address why the self-review is blind."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
   "id": "4.1.1-40",
-  "obj": "4.1.1",
+  "obj": "4.1.7",
   "difficulty": "hard",
   "type": "single",
   "case": "C-extract",
@@ -919,7 +1666,7 @@
  },
  {
   "id": "4.1.1-41",
-  "obj": "4.1.1",
+  "obj": "4.1.7",
   "difficulty": "easy",
   "type": "single",
   "case": "C-extract",
@@ -937,235 +1684,250 @@
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
-  "id": "4.1.1-42",
-  "obj": "4.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-context",
-  "stem": "The project CLAUDE.md contains the vague line \"Test your changes\". The full test suite takes 25 minutes and prints thousands of lines, while one module is tested with make test-unit MODULE=<name>. Which wording should the team use to replace the line?",
-  "choices": [
-   "Run make test-unit MODULE=<name> for each changed module before you commit",
-   "IMPORTANT: always test every change very carefully before you do anything else",
-   "Be thorough and make sure that all tests pass for the code that was changed",
-   "Tests matter a lot to the team, so verify each change in a careful manner"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Instructions are followed more reliably when they are concrete enough to verify, such as an exact command for one module. Because the full suite takes 25 minutes and prints thousands of lines, naming the single-module command also avoids that cost. Emphasis and general wording such as thorough or careful leave Claude Code guessing what to run.",
-  "ref": "https://code.claude.com/docs/en/memory"
- },
- {
-  "id": "4.1.1-43",
-  "obj": "4.1.1",
+  "id": "4.1.7-x01",
+  "obj": "4.1.7",
   "difficulty": "medium",
   "type": "single",
-  "case": "C-support",
-  "stem": "A customer returned a delivered, undamaged lamp (EUR 60) because of a change of mind, and the agent refunded it. The system prompt says: \"Refunds are allowed up to EUR 100 and everything else goes to a human.\" Policy allows an agent refund only for delivered and damaged, or lost-in-transit orders. Which change to the prompt should you make?",
+  "stem": "A team reviews a random 5 percent of extracted records. Error analysis shows that most errors occur in scanned documents with handwriting and in fields where the document states two conflicting values; typed documents with clear fields are rarely wrong. Which routing strategy finds the most errors with the same review effort?",
   "choices": [
-   "State the conditions for an agent refund (delivered and damaged, or lost in transit), and send other cases to a human",
-   "Repeat the EUR 100 limit in capitals at the start and at the end of the prompt, and add that the model must follow it at all times",
-   "Lower the limit in the prompt from EUR 100 to EUR 50, so that fewer cases of this kind are decided by the agent on its own",
-   "Add five examples of refunds below EUR 100 to the prompt, so that the model learns which amounts it may refund in a chat today"
+   "Raise the random sample from 5 to 15 percent, and spread it evenly over all document types",
+   "Review only the records that the downstream system rejects, because the others passed its rules",
+   "Route the longest documents to reviewers, because long documents contain the most fields",
+   "Route records by scan quality, handwriting and conflicting field values to the reviewers"
   ],
   "answer": [
-   0
-  ],
-  "explanation": "The prompt states only an amount, so the model reads any amount below EUR 100 as permission, while the policy depends on the delivery state and the damage or loss. Naming the conditions with the reason gives the model the real rule to apply. More capitals, a lower limit and amount-only examples all leave the conditions out.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
- },
- {
-  "id": "4.1.1-44",
-  "obj": "4.1.1",
-  "difficulty": "medium",
-  "type": "multi",
-  "case": "C-support",
-  "stem": "A colleague reviews the agent's system prompt and says which rules belong in the prompt and which in the service. The prompt already shows the refund limit in capitals, and some chats still break rules. The loop has an iteration limit of 12 per customer message. Which two statements are correct? Select 2.",
-  "choices": [
-   "A rule that must hold in every chat, such as no reply after escalation, is enforced in the service, and the prompt explains it",
-   "Because the prompt shows the refund limit in capitals, a check of the amount in the issue_refund handler of the service is redundant",
-   "A request for a person can be detected reliably in code by matching the words human and agent, so the prompt needs no escalation criteria",
-   "Style rules such as the first name and a friendly tone suit the prompt, with the reason for each rule and an example",
-   "Five example chats in the prompt make the iteration limit of 12 per customer message unnecessary in every chat that the service runs"
-  ],
-  "answer": [
-   0,
    3
   ],
-  "explanation": "Rules that must always hold are code, with the prompt explaining them so that the model does not work against them, while tone and wording are what a prompt does well. The prompt already uses capitals and still fails in some chats, so code checks are not redundant. Customers phrase a request for a person in many ways, and examples do not replace a loop limit.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+  "explanation": "Errors cluster in known document characteristics and in field-level conflicts, so routing on those signals spends reviewer time where errors are likely, while random sampling spends most reviews on records that are rarely wrong. A larger random sample triples the effort without targeting. Rejections by the downstream system catch only rule violations, not values that are valid but wrong, and length is not the signal the analysis found.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
  },
  {
-  "id": "4.1.1-45",
-  "obj": "4.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-support",
-  "stem": "Handoff summaries sent to escalate_to_human arrive in the customer's language about half the time. Customers write in Dutch, German, French or English, human agents read tickets in English, and they have about 6 minutes per ticket. Which change should you make?",
-  "choices": [
-   "Reply to every customer in English, so that all text in the chat and in the ticket is in the language of the human agents",
-   "Let the helpdesk translate each ticket with a second model call after the handoff, and leave the prompt as it is for the chat",
-   "Say in the prompt and the tool description: reason and summary in English, replies to the customer in the customer's language",
-   "Ask the customer to choose a language at the start of each chat, and use that language for all text, including the ticket"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Customers write in four languages and agents read English, so the output format needs a rule for each audience, given where the model reads it: the prompt for the chat and the tool description for the ticket fields. Replying in English or asking customers to choose lowers the customer experience, and a later translation call adds cost and a new failure point to every handoff.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
- },
- {
-  "id": "4.1.1-46",
-  "obj": "4.1.1",
+  "id": "4.1.7-x02",
+  "obj": "4.1.7",
   "difficulty": "easy",
   "type": "single",
-  "case": "C-extract",
-  "stem": "Some replies write effective_date as 31/03/2025, and the contract management system rejects a record in which a date is not in YYYY-MM-DD format. Which change guarantees the YYYY-MM-DD format?",
+  "stem": "Each contract is extracted twice with the same prompt. For most fields the two runs agree, but for a few fields they differ, and reviewers find most errors in those fields. Reviewers have about two minutes per contract. How should review be routed?",
   "choices": [
-   "Convert every date that does not match the format in the service, with a parsing rule applied after the reply arrives",
-   "Add more examples of correctly formatted dates to the prompt until the test set shows no other format",
-   "Declare effective_date and term_end_date as strings with the date format in the strict schema",
-   "Tell Claude in the system prompt to check each date against the YYYY-MM-DD format before it answers"
+   "Send the whole contract to review when any field differs, and show reviewers every field for re-entry",
+   "Send only the fields where the runs differ or Claude flagged ambiguity, each with its source quote",
+   "Keep one run, discard the second, and review a random set of contracts each night as before",
+   "Average the two runs per field and route contracts whose averaged confidence is below 0.8"
   ],
   "answer": [
-   2
+   1
   ],
-  "explanation": "The date format is one of the string formats that strict schemas support, so the format becomes part of the schema guarantee instead of a request in the prompt. Converting afterwards cannot tell whether 03/04/2025 means 3 April or 4 March, and examples or an instruction only lower the error rate. The format covers one date at a time; the order of two dates still needs code.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+  "explanation": "Anthropic describes comparing the outputs of repeated runs as a verification technique, because inconsistencies can indicate hallucinations, so disagreement is a field-level signal for review. Showing only the uncertain fields with their source quotes fits a two-minute review and lets the reviewer check each value against the text. Re-entering every field wastes the review time, random review ignores the signal, and averaging text values into a confidence score is not meaningful.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
  },
  {
-  "id": "4.1.1-47",
-  "obj": "4.1.1",
-  "difficulty": "hard",
-  "type": "multi",
-  "case": "C-extract",
-  "stem": "Strict mode is on for record_contract, a tool with a 31-field schema, and the record carries a source quote and page for each clause. The service stores the contract text with page markers. Which two checks must the service implement in code because the schema cannot guarantee them? (Select 2)",
+  "id": "5.1.1-24",
+  "obj": "4.1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: automated approvals. An agent approves or escalates insurance claims. The team wants to decide which claims can be approved automatically. Which method sets a defensible threshold?",
   "choices": [
-   "The parties field is a list of items that each have a name and a role",
-   "Each source quote returned with a value occurs on the page that the record cites",
-   "payment_terms_days is an integer or null",
-   "All 31 fields are present in the record",
-   "The digits of liability_cap_amount appear in the quote that is returned for the liability cap"
+   "Pick 90% because it sounds like a safe level, and have staff review the decisions that fall below that line",
+   "Measure precision at several confidence levels on a labelled set and choose the threshold that meets the target error rate",
+   "Let the agent choose its own threshold, since it knows best how certain it is about each individual claim",
+   "Approve everything below a certain amount without further checks, since small claims carry little financial risk"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Set automation thresholds from measured error rates on labelled data.",
+  "rationale": [
+   "Incorrect: A number chosen without data has no known error rate.",
+   "Correct: Data shows the trade-off between automation and errors, and monitoring keeps it valid.",
+   "Incorrect: The agent has no reliable knowledge of its own error rate.",
+   "Incorrect: Amount alone ignores the likelihood of error."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-28",
+  "obj": "4.1.7",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: quality monitoring. A support agent handles 20 ticket categories, of which one rare category (fraud reports) accounts for 0.5% of tickets but has high impact. Random sampling of 100 conversations per week almost never includes it. What is the better sampling strategy?",
+  "choices": [
+   "Keep random sampling and increase the weekly sample from 100 to 120 conversations",
+   "Stratify the sample by category, so that rare high-impact categories get enough reviewed cases",
+   "Review only the conversations in which the agent rated its own answer as confident",
+   "Review only the shortest conversations, because they are quickest to read and check"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Stratify review samples so that rare, high-impact categories are covered.",
+  "rationale": [
+   "Incorrect: A slightly larger random sample still misses rare categories.",
+   "Correct: Stratification guarantees coverage of the cases that matter most.",
+   "Incorrect: Confident cases are not where hidden problems are most likely to be found.",
+   "Incorrect: Length is not related to risk."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-11",
+  "obj": "4.1.8",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: pull request quality gate. A team wants Claude to analyse every pull request. The pre-merge check blocks the developer until it finishes, while a separate weekly job summarises code quality trends over 10,000 files and is not time-sensitive. Which API choices fit best?",
+  "choices": [
+   "Use the Batch API for the pre-merge check and the standard API for the weekly trend job",
+   "Use the standard API for the pre-merge check and the Batch API for the weekly trend job",
+   "Use the Batch API for both jobs, since it is cheaper and the results are the same",
+   "Use the standard API for both jobs, since consistency matters more than the cost of the weekly run"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Use batch processing for work that can wait and the standard API where someone is waiting.",
+  "rationale": [
+   "Incorrect: The blocking check needs a prompt response, and batches can take much longer.",
+   "Correct: The interactive check needs low latency, while the weekly job tolerates delay and benefits from the lower batch cost.",
+   "Incorrect: Batch processing would stall developers waiting for the check.",
+   "Incorrect: Paying the interactive price for a job that can wait wastes money."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.8-x01",
+  "obj": "4.1.8",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Each of 10,000 documents needs up to four model calls in sequence, and each call uses the result of the previous one. All documents must be processed within 8 hours. Which processing mode fits best?",
+  "choices": [
+   "One Message Batch that holds all four calls of every document as separate requests",
+   "The synchronous Messages API, running many documents in parallel within the rate limits",
+   "A new Message Batch for each of the four steps, relying on batches finishing within an hour",
+   "Message Batches with stream set to true, so that each step can start while results arrive"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Batch requests are processed independently, so a later step cannot use an earlier result in the same batch, and a batch can take up to 24 hours, so four sequential batch rounds cannot guarantee an 8-hour window even though most batches finish within an hour. stream: true is not supported in batch requests. The synchronous API returns each result at once for the next step; batches would fit if the steps were independent or the window were several days.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "4.1.8-x02",
+  "obj": "4.1.8",
+  "difficulty": "easy",
+  "type": "multi",
+  "stem": "An architect compares the synchronous Messages API with the Message Batches API for a nightly job and a live screen. Which TWO statements about the Message Batches API are correct? (Select 2)",
+  "choices": [
+   "Results come back in the order in which the requests were submitted",
+   "Results are available when all requests finish or after 24 hours, whichever is first",
+   "All usage is charged at 50 percent of the standard API prices",
+   "Every request is guaranteed to finish within one hour of submission",
+   "Requests can set stream to true to show partial results on a screen"
   ],
   "answer": [
    1,
-   4
+   2
   ],
-  "explanation": "A schema constrains shape: types, required fields and nested structure come from the grammar. Whether a quote really occurs on a page of the stored text, and whether a value matches the quote that supports it, depends on the contract itself, so only code that compares the record with the stored text can check it. These are the checks that catch a fabricated value, which is a content error and passes any schema.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+  "explanation": "Batch results are available when all requests have completed or after 24 hours, whichever comes first, and requests not processed by then expire; most batches finish within an hour, but that is not a guarantee. All batch usage is billed at 50 percent of standard prices. Results can come back in any order and must be matched by custom_id, and stream: true is not supported, which is one reason a live screen needs the synchronous API.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
  },
  {
-  "id": "4.1.1-48",
-  "obj": "4.1.1",
+  "id": "4.1.8-x03",
+  "obj": "4.1.8",
   "difficulty": "easy",
   "type": "single",
-  "case": "C-extract",
-  "stem": "A developer adds minimum 1 and maximum 365 to renewal_notice_days (an integer) in the raw JSON schema of the strict tool record_contract, and every request now fails with a 400 error. What should you do?",
+  "stem": "A service has three workloads: an upload screen where a user waits for the extracted fields, a weekly re-extraction of 30,000 stored documents after a prompt change, and a compliance report due 48 hours after each request. Cost matters for the two background workloads. Which assignment is most appropriate?",
   "choices": [
-   "Remove the keywords from the schema, state the range in the field description and check the range in code",
-   "Turn off strict mode for the tool so that the keywords are accepted and enforced during sampling",
-   "Change renewal_notice_days to a string so that numeric constraints no longer apply, and convert it in the service",
-   "Move renewal_notice_days to a second strict tool in the same request so that the limit applies separately"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Strict schemas do not support numerical constraints such as minimum and maximum, and the API answers with a 400 error. The range therefore becomes part of the description, which guides Claude, and a check in code, which also feeds the retry and the failure report. Without strict mode the keywords are not enforced, a string gives up the integer guarantee that the downstream system relies on, and a second tool does not change which keywords are supported.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
- },
- {
-  "id": "4.1.1-49",
-  "obj": "4.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "A contract states its liability cap as \"the sum of $2,000,000\" without saying which dollar. Claude returns 2000000 with the code USD, and paralegals find that many such records should be CAD or AUD. The contract management system rejects a record in which exactly one of liability_cap_amount and liability_cap_currency is null. Which design should you use?",
-  "choices": [
-   "Add an enum of ISO 4217 codes to liability_cap_currency so that the currency is always a correct code",
-   "Return null for both liability fields whenever the currency is not named, so that the contract management system accepts the record",
-   "Tell Claude to use EUR for every contract that does not name its currency, because the legal teams are in the Netherlands and Ireland",
-   "Allow null for the currency unless the contract names it, check the pair in code and send failures to a paralegal"
+   "Message Batches API for all three, to get the lowest cost on every workload",
+   "Synchronous Messages API for all three, to keep one code path and fast results",
+   "Message Batches API for the upload screen, synchronous API for the other two",
+   "Synchronous API for the upload screen, Message Batches API for the other two"
   ],
   "answer": [
    3
   ],
-  "explanation": "A schema can guarantee a valid code but not the right one, so the ambiguity needs a legitimate null for Claude plus a check in code. The downstream system rejects a record in which exactly one of the two fields is null, so the service must catch that pair and send it to a paralegal with the page of the cap. Nulling both fields would silently report no cap for a contract that has one, and a default currency only hides the guess.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+  "explanation": "A user who waits on a screen needs the immediate response of the synchronous API, while a batch can take up to 24 hours. The weekly re-extraction and the report have processing windows of at least 24 hours and block no one, so they can use batches at 50 percent of the standard price. The synchronous API for those workloads gives up the discount, and batches for the upload screen would leave the user waiting.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
  },
  {
-  "id": "4.1.1-50",
-  "obj": "4.1.1",
+  "id": "5.1.1-08",
+  "obj": "4.1.8",
   "difficulty": "medium",
   "type": "single",
-  "case": "C-extract",
-  "stem": "payment_terms_days is a valid integer in every record but wrong in about 1 of 6. The contracts use wordings such as Net 30, 30 days after the end of the month and within 60 days of receipt of the invoice, and some mention days only for curing a breach. The legal team has agreed how each wording maps to a number. Which change should you make?",
+  "stem": "Scenario: document processing. A company must classify 200,000 archived documents over a weekend. There is no real-time requirement, and cost matters. Which approach fits best?",
   "choices": [
-   "Add a minimum and a maximum for payment_terms_days to the schema, so that only plausible numbers can be returned",
-   "Add 3 to 5 diverse examples in example tags: each wording, a clause without payment terms and days for another purpose",
-   "Add ten examples that all use the Net 30 wording, because that is the most common wording in the archive",
-   "Ask Claude for a confidence score for payment_terms_days and send every record below 0.8 to a paralegal for review"
+   "Process the documents one by one with the standard interactive API, in a simple loop over the archive",
+   "Use the batch processing API, submit the jobs, collect results when ready, and handle failures of single items",
+   "Process the documents in parallel at the highest possible concurrency, with no error handling to keep it simple",
+   "Use the largest model for each document without checking cost, to be sure that quality is the highest"
   ],
   "answer": [
    1
   ],
-  "explanation": "The values are valid integers, so the problem is interpretation and not shape, and examples are the documented way to show Claude how to treat ambiguous input. The guidance asks for relevant and diverse examples, 3 to 5 of them, wrapped in tags. Ten examples of one wording teach a single pattern and cover none of the edge cases, a range check passes 30 when 60 is correct, and a self-reported score does not correct anything.",
-  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/multishot-prompting"
+  "explanation": "Use batch processing for large, non-urgent workloads.",
+  "rationale": [
+   "Incorrect: Slower and more expensive than necessary for work that can wait.",
+   "Correct: Batch processing is designed for large asynchronous jobs at lower cost, and individual failures can be retried.",
+   "Incorrect: Uncontrolled concurrency causes rate-limit failures and lost work.",
+   "Incorrect: Ignores cost, which was a stated constraint."
+  ],
+  "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "4.1.1-51",
-  "obj": "4.1.1",
+  "id": "5.1.1-37",
+  "obj": "4.1.8",
+  "difficulty": "medium",
+  "type": "multi",
+  "case": "C-extract",
+  "stem": "About 600 contracts are processed each night and the file must reach the ERP by 06:00; cost matters. About 150 contracts a day are processed on a review screen that must show the record within 30 seconds. Which two design decisions should you make? (Select 2)",
+  "choices": [
+   "Send the 150 daily review-screen requests through the Message Batches API as well to get the same discount",
+   "Read the batch results in the order in which the requests were submitted",
+   "Submit the nightly requests through the Message Batches API and set custom_id to the contract identifier",
+   "Use the synchronous API for the nightly run because batches do not support structured outputs",
+   "Re-submit the contracts whose batch result is errored or expired instead of failing the whole file"
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explanation": "The nightly path is not urgent and cost matters, so the Message Batches API (50 percent cheaper, most batches finish within an hour) fits, and because results can come back in any order they must be matched by custom_id. Each request has its own result type, so errored or expired ones can be re-submitted without failing the file. The review screen needs an answer within 30 seconds while a batch can take up to 24 hours, and batches do support structured outputs.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "5.1.1-50",
+  "obj": "4.1.8",
   "difficulty": "hard",
   "type": "single",
   "case": "C-extract",
-  "stem": "The nightly request contains the 80-page original and a 6-page amendment that raises the liability cap and moves term_end_date, followed by the instructions. In the records, the cap and term_end_date still show the original values, and in a few records effective_date shows the date of the amendment. Which change should you make?",
+  "stem": "The nightly batch of 600 requests was submitted at 22:00. At 05:00 the results of 480 requests are in, the ERP file is due at 06:00, and a contract must never be dropped silently. Which action should the service take?",
   "choices": [
-   "Tell Claude to take every field from the document with the latest date, so that the newest document wins for the whole record",
-   "Place the amendment text before the original text so that its clauses are read first and therefore take precedence in the final record",
-   "Label each document with type, date and the contract it amends, and say that amendments replace clauses but effective_date stays original",
-   "Send the amendment in a second request and let the service overwrite fields of the first record with the non-null values of the second request"
+   "Wait until all 600 results are in and send the file late, because a complete file is better than a partial one for the treasury forecast",
+   "At a cut-off before 06:00, cancel the batch, build the file from the valid results, report missing contracts to the alerting system and resubmit them",
+   "Submit all 600 contracts again through the synchronous API now and build the file from whichever answers arrive first, to keep the deadline",
+   "Build the file from the 480 results and leave the other 120 contracts out without a message, because they remain in the batch"
   ],
   "answer": [
-   2
+   1
   ],
-  "explanation": "The record must show the value in force, so a clause in an amendment replaces the same clause while effective_date remains the start of the original contract. Documents that are labelled with metadata and a rule about which fields follow an amendment give Claude what it needs in one request. The newest document for every field would move effective_date to the amendment, the order of the text does not create precedence, and overwriting in code cannot represent a clause that an amendment deletes or a change that only refers to a clause number of the original.",
-  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/long-context-tips"
+  "explanation": "A batch can take up to 24 hours and may be slowed by demand, so the service needs its own cut-off; a canceled batch ends with the results that were already processed, and requests that were never sent are not billed. A contract without a result must never be dropped silently, so each one is reported with a reason and submitted again. Waiting breaks the 06:00 deadline, and resubmitting everything synchronously pays twice for work that is largely done.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
  },
  {
-  "id": "4.1.1-52",
-  "obj": "4.1.1",
+  "id": "5.1.1-52",
+  "obj": "4.1.8",
   "difficulty": "medium",
   "type": "single",
   "case": "C-extract",
-  "stem": "The service must not send the contract management system a record that it would reject, and about 600 contracts are processed each night. Which sequence of steps should it apply to each reply from record_contract?",
+  "stem": "The 600 nightly requests are sent through the Message Batches API. Each request starts with the same instructions and examples, about 6,000 tokens, followed by the text of one contract. Cost matters. Which change should you make to the requests?",
   "choices": [
-   "Check stop_reason, validate the record in code, retry once with the violations fed back, send the record to the paralegal queue if it still fails",
-   "Validate the record in code, check stop_reason, retry once with the violations fed back, send the record to the paralegal queue if it still fails",
-   "Check stop_reason, retry once without feedback, validate the record in code, release the record to the contract management system and log the violations that remain",
-   "Validate the record in code, send it to the paralegal queue on the first violation, and retry only the records that a paralegal approves for another attempt"
+   "Mark the end of the shared instructions and examples with cache_control and use the 1-hour cache duration",
+   "Mark the end of the contract text with cache_control so that each contract is cached",
+   "Place the instructions and examples after the contract text so that the longest part of the prompt can be cached",
+   "Skip caching, because the Message Batches API runs requests concurrently and cannot use a prompt cache"
   ],
   "answer": [
    0
   ],
-  "explanation": "A reply with stop_reason max_tokens can be incomplete and fail the schema, and a refusal may not follow the schema either, so stop_reason comes first; only then do the validators mean anything. One retry with the concrete violations fits the time budget, and a record that still fails goes to a human and not to the downstream system. Releasing a record with remaining violations breaks the constraint, and a paralegal gate before every retry does not scale to 600 contracts a night.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
- },
- {
-  "id": "4.1.1-53",
-  "obj": "4.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-context",
-  "stem": "Three developers typed the same correction in separate sessions: new code must call TaxService, although TaxHelper is still used in about 400 existing call sites in billing/ and warehouse/. Which wording should the team add to the project CLAUDE.md?",
-  "choices": [
-   "Prefer the modern tax class where possible and keep clear of the old helper in new code",
-   "Call TaxService, not TaxHelper, in new code in billing/ and warehouse/; leave existing calls as they are",
-   "IMPORTANT: stop using TaxHelper at once and replace each call that you meet in the repository",
-   "TaxHelper is the old tax class, and the team is moving to TaxService over the next 8 working days"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A persistent instruction works when it is concrete enough to verify and says what to do and where, including the limit that existing calls stay untouched. The vague wording leaves Claude Code guessing which class is meant, and the emphatic line would trigger edits across 400 call sites that nobody asked for. The last line states background and gives Claude Code no rule to follow.",
-  "ref": "https://code.claude.com/docs/en/memory"
+  "explanation": "Caching works with batches, but a hit needs an identical prefix, so the shared block comes first and the contract text, which differs for every request, comes after it. Batches can run longer than 5 minutes and in any order, so the docs suggest the 1-hour duration and describe hits as best effort. Caching the contract text caches nothing that is reused, and moving the shared block behind it makes the prefixes differ.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
  }
 ]

@@ -1,25 +1,49 @@
 [
  {
-  "id": "2.1.1-01",
+  "id": "1.1.1-22",
   "obj": "2.1.1",
   "difficulty": "easy",
   "type": "single",
-  "stem": "Scenario: customer-support agent. Two tools are defined: get_customer ('Retrieves customer information') and lookup_order ('Retrieves order details'). When users ask about the status of an order and give their e-mail address, the agent often calls get_customer and then answers from the profile instead of the order. What is the most effective fix?",
+  "stem": "Scenario: multi-agent research system. Of five source-specific subagents, one (the patents database) times out and returns nothing, while the other four succeed. The synthesis agent writes a report that does not mention patents. Which behaviour is correct?",
   "choices": [
-   "Add a keyword pre-processor in code that selects the tool whenever the user's message contains the word 'order'",
-   "Merge both tools into one tool called get_info with a free-text query parameter that accepts any identifier",
-   "Rewrite both descriptions to state what each returns, which identifiers it accepts, and when to use it instead of the other",
-   "Add 'use lookup_order for order questions' as the final line of the system prompt, and leave the descriptions as they are"
+   "Deliver the report as normal, since readers rarely check whether every single source was covered by the research",
+   "Rerun all five subagents until each returns results, however long that takes, so that the coverage is complete",
+   "State in the report that patents could not be reached, so conclusions exclude patents, and offer a retry",
+   "Complete the patents section from the model's general knowledge and cite it as research like the other sections"
   ],
   "answer": [
    2
   ],
-  "explanation": "Tool descriptions drive tool selection: state what the tool returns, which inputs it accepts and when to use it instead of similar tools.",
+  "explanation": "Surface coverage gaps explicitly instead of hiding failures or inventing content.",
   "rationale": [
-   "Incorrect: Brittle and bypasses the model's understanding; it also misroutes messages that mention orders for other reasons.",
-   "Incorrect: A merged tool with free-text input makes selection and argument errors more likely, not less.",
-   "Correct: Descriptions are the main signal the model uses to choose a tool; stating inputs, outputs and boundaries removes the overlap that caused the confusion.",
-   "Incorrect: A prompt line can help, but the tool descriptions still overlap, and the ambiguity remains in every other context where they are used."
+   "Incorrect: Silent omission misrepresents coverage.",
+   "Incorrect: Unbounded retries waste time and may never succeed.",
+   "Correct: A disclosed gap lets the reader judge the conclusions, and the failure is not hidden.",
+   "Incorrect: Unsourced content presented as sourced research is a worse failure than an honest gap."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "1.1.1-29",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: multi-agent research system. A subagent's database tool fails with a permissions error. The subagent returns the string 'Search failed.' The coordinator retries the same search twice and then reports that no results were found. What should the subagent have returned?",
+  "choices": [
+   "An empty result set, so that the coordinator treats the search as a normal outcome and moves on to the next task",
+   "A confident summary based on general knowledge, to keep the research flowing without interruption for the user",
+   "The full stack trace with all internal details of the failure, so that the coordinator has everything it needs",
+   "A structured error with failure type (permission), what was attempted, any partial results and available alternatives"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Return structured errors with type, attempt, partial results and options so that the caller can respond sensibly.",
+  "rationale": [
+   "Incorrect: An empty success hides the failure, so 'no results found' becomes a false claim.",
+   "Incorrect: Invented content presented as research is a worse failure.",
+   "Incorrect: Raw internals add noise and may expose sensitive detail without helping the decision.",
+   "Correct: This lets the coordinator choose between retrying, using alternatives and disclosing the gap, instead of guessing."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -72,129 +96,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "2.1.1-04",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "multi",
-  "stem": "Scenario: engineering platform team. You are designing an MCP server. It should (a) make the company's API style-guide documents available for clients to load as context, (b) let the model trigger a deployment, and (c) offer a reusable 'review this pull request' template that users can pick from a menu. Which TWO mappings are correct? (Select 2)",
-  "choices": [
-   "The style-guide documents are best exposed as resources identified by URI",
-   "Triggering a deployment is best exposed as a resource, because the action has a stable URI",
-   "The review template is best exposed as a prompt that the user selects",
-   "The style-guide documents should be tools, because only tools can return text",
-   "Triggering a deployment is best exposed as a prompt"
-  ],
-  "answer": [
-   0,
-   2
-  ],
-  "explanation": "Tools perform actions (model-controlled), resources expose readable data (application-controlled), and prompts are user-selected templates.",
-  "rationale": [
-   "Correct: Resources expose readable data by URI for the client or application to load into context.",
-   "Incorrect: A deployment is an action with side effects; it belongs to a tool, not to a read-only resource.",
-   "Correct: Prompts are reusable templates that are typically chosen by the user, for example from a menu or slash command.",
-   "Incorrect: Resources can also carry text; reading documents does not require a tool.",
-   "Incorrect: A prompt is a template of messages and does not itself perform an action."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-05",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: document-extraction service. You define three tools, extract_invoice, extract_contract and extract_receipt, each with its own schema. The document type is not known in advance. The service must always return structured data, but occasionally the model replies in plain text asking which type the document is. Which tool_choice setting is the best fit?",
-  "choices": [
-   "tool_choice of type auto, so that the model decides on each request whether a tool call is needed at all",
-   "tool_choice of type tool naming extract_invoice, so that every document is processed in the same way",
-   "tool_choice of type none, combined with a prompt that asks for JSON that follows the schema of the document",
-   "tool_choice of type any, so the model must call one of the tools and picks the one that matches"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Use 'any' to require a tool call while leaving the choice of tool to the model; use a named tool to force one specific tool.",
-  "rationale": [
-   "Incorrect: Auto allows a text reply, which is the behaviour you want to eliminate.",
-   "Incorrect: Forcing one specific tool would produce invoice-shaped output for contracts and receipts.",
-   "Incorrect: None disables tools altogether and gives up schema-based output.",
-   "Correct: Any guarantees a tool call while still letting the model choose the schema that fits the document."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-06",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: developer assistant. An assistant has 45 tools from six MCP servers. Evaluation shows frequent wrong-tool choices, especially between similar tools from different servers, and the tool definitions use a large part of every prompt. Which approach is most effective?",
-  "choices": [
-   "Add more detail to every description so that all 45 tools are fully documented in each request",
-   "Raise the model's max_tokens so that it has room to consider all of the tools before it chooses",
-   "Rename all tools with numeric prefixes so that each one has a unique identifier across the servers",
-   "Expose only the tools relevant to each task or subagent, grouping related tools and loading others on demand"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Keep each task's toolset small and focused; large overlapping toolsets degrade tool selection.",
-  "rationale": [
-   "Incorrect: Longer descriptions across 45 tools increase prompt size and still leave overlapping tools.",
-   "Incorrect: Max_tokens limits output length and has no effect on how well the model chooses among tools.",
-   "Incorrect: Numeric names carry no meaning and make selection harder.",
-   "Correct: Fewer, focused tools reduce confusion and context use, and each task sees only what it needs."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-07",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: IT helpdesk agent. A create_ticket tool has the fields priority (string) and category (string). Logs show values such as 'urgent!!', 'P1-ish' and 'networking/other', which break the downstream ticket system. Which fix is most appropriate?",
-  "choices": [
-   "Define priority and category as enums in the input schema, with a description of when each value applies",
-   "Accept free text and use fuzzy matching in the handler to map whatever the model sends onto valid values",
-   "Lower the temperature to 0 so that the model stops inventing values that the downstream system rejects",
-   "Reject invalid tickets in the handler with a bare error and no explanation, so that the model learns from failure"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Use schemas with enums and descriptions to make invalid input unrepresentable instead of cleaning it up afterwards.",
-  "rationale": [
-   "Correct: Constrained values make invalid input impossible to express, and descriptions tell the model which value fits.",
-   "Incorrect: Fuzzy mapping hides ambiguity and can silently assign the wrong priority.",
-   "Incorrect: Temperature reduces variation but does not stop the model from inventing values that the schema allows.",
-   "Incorrect: An error with no explanation gives the model nothing to correct, and fixing the schema is cheaper than repeated failures."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-08",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: internal tooling. A remote MCP server gives an assistant access to a company's issue tracker. Each employee must only see projects they may access. Which authentication design is most appropriate?",
-  "choices": [
-   "Put one shared API key in the tool description, so that every user can reach the tracker through the assistant",
-   "Use a standard authorisation flow such as OAuth, with each user's token held outside the model's context",
-   "Ask each user to paste their personal token into the chat whenever the assistant needs access to the tracker",
-   "Store a service account token in the system prompt and let the model decide which projects each user may see"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Keep credentials out of the model's context and authorise requests as the individual user.",
-  "rationale": [
-   "Incorrect: A shared key in a description is exposed to the model and to every user, and it ignores per-user permissions.",
-   "Correct: Tokens stay outside the model's context and requests run with the user's own permissions.",
-   "Incorrect: Tokens pasted into a chat end up in context, logs and transcripts.",
-   "Incorrect: A service account sees everything, and the model is not a reliable access-control mechanism."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "2.1.1-09",
   "obj": "2.1.1",
   "difficulty": "hard",
@@ -215,102 +116,6 @@
    "Incorrect: Silent truncation can lead to wrong conclusions because the model does not know that data is missing.",
    "Incorrect: Encoded text is harder for the model to read and does not reduce meaning-bearing tokens in a useful way.",
    "Incorrect: A larger window does not remove the cost and the dilution of relevant information."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-10",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: CRM assistant. One tool manage_record(operation, record_id, fields) supports operations read, update and delete. Security wants broad read access but human confirmation on changes. What is the best tool design?",
-  "choices": [
-   "Keep the single tool and add a sentence to the description asking the model to confirm updates and deletes first",
-   "Keep the single tool and rely on the model to pick the operation carefully, since it can see the full schema",
-   "Split it into separate read, update and delete tools, so that permissions and confirmation can be set per tool",
-   "Keep one tool, remove the delete operation, and let updates run without confirmation to keep the workflow fast"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Separate read and write capabilities into distinct tools so that permissions and confirmations can be applied by tool.",
-  "rationale": [
-   "Incorrect: A sentence in a description cannot enforce confirmation.",
-   "Incorrect: A combined tool prevents differentiated permission rules, and carefulness is not a control.",
-   "Correct: Separate tools let the harness allow reads automatically and require confirmation for writes and deletes.",
-   "Incorrect: Removing delete does not address the need to confirm updates, and unconfirmed updates remain risky."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-11",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: platform team. A tool that queries an internal analytics database must be available to 60 developers' assistants and to the CI pipeline. Today each developer runs a local MCP server over stdio with the database password in a shared .env file. Which change best improves security and maintenance?",
-  "choices": [
-   "Keep local stdio servers but rotate the shared database password every month and announce the new one in the team channel",
-   "Host one remote MCP server over HTTP behind authentication, with the credentials held centrally and per-user authorisation",
-   "Put the database password in the tool description, so that clients can reconnect whenever the connection drops",
-   "Let each assistant connect directly to the database without an MCP server, using the credentials in the .env file"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Centralise shared, credentialled capabilities behind an authenticated remote server instead of distributing secrets to every machine.",
-  "rationale": [
-   "Incorrect: A shared password on 60 machines is still widely distributed, and rotating it adds toil without removing the exposure.",
-   "Correct: A central server keeps secrets in one place, gives consistent behaviour and logging, and can enforce who may query what.",
-   "Incorrect: Descriptions are visible to the model, which makes this the worst place for a credential.",
-   "Incorrect: This gives up the controlled tool interface and spreads database credentials even further."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-12",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: developer productivity. A developer wants to add a popular community MCP server that reads and sends e-mail, found on a public list. What is the most responsible way to proceed?",
-  "choices": [
-   "Install the latest version and approve all permissions that it asks for, since many other developers use it",
-   "Review what the server does and which scopes it requests, pin a version, and start with a least-privilege account",
-   "Install it with the developer's main administrator account, so that it never runs into permission problems",
-   "Skip the review, because MCP servers run inside the model's sandbox and cannot reach anything important"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Treat third-party servers as code you run: review, pin versions and grant least privilege.",
-  "rationale": [
-   "Incorrect: Popularity is not a security review, and 'latest' can change underneath you.",
-   "Correct: This limits what a misbehaving or compromised server can do and keeps changes under your control.",
-   "Incorrect: An administrator account maximises the harm if something goes wrong.",
-   "Incorrect: MCP servers run with the permissions you give them; they are not automatically sandboxed."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-13",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: e-commerce operations. A bulk_update_prices tool applies a percentage change to every product that matches a filter. A vague request once changed 14,000 prices. Which design best reduces this risk?",
-  "choices": [
-   "Add a warning to the tool description that bulk changes should be used carefully and only after checking the filter",
-   "Ask the model to double-check the filter in its reasoning before it calls the tool with the bulk change",
-   "Support a dry run that returns the affected count and a sample, and require approval above a row threshold",
-   "Limit the tool so that it can only be called between 02:00 and 04:00, when few customers are active"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "For high-impact tools, offer a preview and enforce thresholds and approvals in the handler.",
-  "rationale": [
-   "Incorrect: A warning guides but does not stop an over-broad call.",
-   "Incorrect: The model can still be wrong, and its reasoning is not an enforcement point.",
-   "Correct: A dry run shows the blast radius before anything changes, and the threshold is enforced by code.",
-   "Incorrect: A time window says nothing about how many products are changed."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -411,153 +216,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "2.1.1-18",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: customer-support agent. get_customer returns the full national ID number and bank account of the customer. The agent only needs the name, the plan, and the last four digits of the account to answer questions. What is the best design?",
-  "choices": [
-   "Return everything and instruct the model never to repeat sensitive fields to the user in any of its replies",
-   "Return everything, but encrypt the sensitive fields in the response so that the model cannot read their values",
-   "Return only the fields the agent needs, with the account number masked, and keep the full values on the server",
-   "Log all returned fields, so that any leakage of the sensitive values can be traced back after the fact"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Minimise what tools return; data the model never sees cannot leak through it.",
-  "rationale": [
-   "Incorrect: A model can still leak values through errors, summaries or injection, and the data sits in logs and context.",
-   "Incorrect: Encrypted values in the response still enter context and add noise without a purpose.",
-   "Correct: The model cannot reveal what it never receives, which is the strongest and simplest protection.",
-   "Incorrect: Logging more copies of sensitive data increases exposure."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-19",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: platform team. After a new 'create_calendar_event' tool was added, the team's assistant started calling it in situations where it should have searched the calendar. How should the team detect and prevent such regressions?",
-  "choices": [
-   "Review a few conversations by hand every quarter, and add a rule to the prompt when a wrong call is found",
-   "Keep an evaluation set of prompts with expected tools and arguments, and run it before and after every change",
-   "Count the number of tools and keep the total below 20, since fewer tools always give better selection",
-   "Ask the model after each release whether it believes that it selects the right tools for the tasks"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Evaluate tool selection and arguments against labelled examples whenever tools change.",
-  "rationale": [
-   "Incorrect: Too infrequent and too small to catch a regression quickly.",
-   "Correct: A labelled set shows selection accuracy and exposes the effect of each change before release.",
-   "Incorrect: Tool count is not a measure of selection quality.",
-   "Incorrect: The model's self-assessment is not evidence of actual behaviour."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-20",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: platform team. A tool's parameter 'cust' will be renamed to 'customer_id' for clarity. Other teams' agents and scripts already call the tool. What is the safest approach?",
-  "choices": [
-   "Rename the parameter immediately and announce the change in the team channel, so that callers can update quickly",
-   "Accept both parameters for a transition period, mark the old one deprecated, and remove it later",
-   "Keep the old name forever and do not document the new one, so that nothing ever breaks for any caller",
-   "Create a second server with the new name and shut the old server down at the end of the following week"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Evolve tool schemas additively and deprecate old forms with a transition period.",
-  "rationale": [
-   "Incorrect: Every caller breaks at once, including those that did not see the announcement.",
-   "Correct: Backward compatibility with a clear deprecation path lets callers migrate on their own schedule.",
-   "Incorrect: The confusing name stays, and the improvement is never delivered.",
-   "Incorrect: A hard cut-over after one week has the same breakage risk, with extra infrastructure."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-21",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: Claude Code team setup. A team wants everyone in a repository to use the same GitHub MCP server configuration, but the access token must not be committed. Which setup is correct?",
-  "choices": [
-   "Commit a project-level .mcp.json that references the token through an environment variable that each developer sets locally",
-   "Commit .mcp.json with the token in plain text, since the repository is private and only the team can read it",
-   "Put the token in CLAUDE.md, so that the assistant can pass it to the server whenever the server asks for it",
-   "Ask each developer to add the server by hand, and keep no shared configuration for it in the repository"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Share server definitions in a committed project file and keep secrets in environment variables.",
-  "rationale": [
-   "Correct: The shared file carries the setup and the secret stays on each machine.",
-   "Incorrect: Secrets in version control leak through forks, clones and history, even in private repositories.",
-   "Incorrect: CLAUDE.md is loaded into the model's context, which exposes the secret.",
-   "Incorrect: Manual setup leads to drift and inconsistent configurations across the team."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-22",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: platform team. Users of your client application should be able to pick a predefined workflow, such as 'summarise this incident', from a menu, and the chosen workflow supplies a ready-made set of instructions. Which MCP primitive fits this best?",
-  "choices": [
-   "Tools",
-   "Resources",
-   "Prompts",
-   "Sampling"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Prompts are user-selected templates, tools are model-invoked actions, and resources are readable context.",
-  "rationale": [
-   "Incorrect: Tools are invoked by the model to act; they are not menu items that supply instruction templates.",
-   "Incorrect: Resources expose data for context; they do not define reusable instruction templates.",
-   "Correct: Prompts are templates that a server exposes for users to select, which matches the menu scenario.",
-   "Incorrect: Sampling lets a server ask the client's model for a completion and is not a user-facing menu."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-23",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "multi",
-  "stem": "Scenario: customer-support agent. The tool search_orders is sometimes used for product questions, and order ids are passed in different formats. Which TWO additions to the tool definition would improve this most? (Select 2)",
-  "choices": [
-   "State that it finds a customer's order history and is not for product catalogue questions, which should use search_products",
-   "Describe the order_id parameter with its exact format and an example such as ORD-10482",
-   "Add 'This is the best tool, always prefer it' to the description",
-   "Include the company's founding history so that the model understands the business",
-   "Add the API key to the description so that the model can authenticate if needed"
-  ],
-  "answer": [
-   0,
-   1
-  ],
-  "explanation": "Good definitions state what the tool is for, what it is not for, and the exact format of its inputs.",
-  "rationale": [
-   "Correct: Clear boundaries and pointers to the alternative reduce misuse.",
-   "Correct: A precise format with an example reduces malformed arguments.",
-   "Incorrect: Blanket claims of superiority increase misuse and do not help the model decide.",
-   "Incorrect: Irrelevant text dilutes the useful part of the description.",
-   "Incorrect: Credentials must never appear in descriptions, which the model and logs can expose."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "2.1.1-24",
   "obj": "2.1.1",
   "difficulty": "hard",
@@ -606,148 +264,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "2.1.1-26",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: internal tooling. An MCP server queries a ticket system with one shared service account. Users have noticed that the assistant sometimes shows tickets from projects they should not see. Which fix is correct?",
-  "choices": [
-   "Tell the model in the system prompt not to show tickets from projects that the user is not a member of",
-   "Ask the model to filter the results by the user's project list after every query that it runs against the tracker",
-   "Run requests as the end user, or pass the identity along, and enforce authorisation on the server side",
-   "Increase the model's temperature so that it is less likely to repeat data that it should not show to the user"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Enforce authorisation on the server using the end user's identity; never rely on the model to withhold data.",
-  "rationale": [
-   "Incorrect: A prompt is not an access control, and the data has already reached the model.",
-   "Incorrect: Post-filtering by the model is unreliable and the unauthorised data was already in context.",
-   "Correct: The server decides what a user may see, so unauthorised data is never returned.",
-   "Incorrect: Temperature has no relationship with access rights."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-27",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "multi",
-  "stem": "Scenario: regulated industry. Compliance needs an audit trail of what the assistant did with the company's tools. Which TWO design choices best serve this? (Select 2)",
-  "choices": [
-   "Log each call at the tool or server layer with timestamp, user, tool, redacted arguments and outcome",
-   "Keep the audit records separate from the model's context and protect them from modification",
-   "Ask the model to write a summary of its tool use at the end of each conversation, and store the summary as the record",
-   "Log full argument values including secrets, so that nothing is lost",
-   "Store the audit trail in the conversation history so the assistant can read it later"
-  ],
-  "answer": [
-   0,
-   1
-  ],
-  "explanation": "Record actual calls in the tool layer, with redaction, and keep the record out of the model's control.",
-  "rationale": [
-   "Correct: The tool layer sees what actually ran and does not depend on what the model reports.",
-   "Correct: Separation and protection preserve the integrity of the record and keep it out of the model's reach.",
-   "Incorrect: A model-written summary can be incomplete or wrong, and it is not evidence of what actually executed.",
-   "Incorrect: Storing secrets in logs creates a new exposure.",
-   "Incorrect: Putting records into context makes them modifiable by prompts and consumes tokens."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-28",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: retail assistant. Placing an order for a returning customer needs five sequential calls: get_customer, get_default_address, get_cart, calculate_shipping and create_order. This is the most common task, and each round trip adds latency and chances for error. What is the best design?",
-  "choices": [
-   "Merge every capability into one tool, do_everything(action, params), and rely on the model to choose the action",
-   "Keep the granular tools for unusual cases and add a prepare_checkout tool that returns customer, address, cart and shipping",
-   "Tell the model to issue all five calls in parallel in the same turn, to save the time of the round trips",
-   "Remove calculate_shipping and let the model estimate the shipping cost from the cart contents instead"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Offer a higher-level tool for the common path while keeping focused primitives for the rest.",
-  "rationale": [
-   "Incorrect: A catch-all tool with free-form parameters makes tool selection and validation worse.",
-   "Correct: The common path is shortened without losing precision for rarer cases, and the final consequential call stays separate.",
-   "Incorrect: The later calls depend on earlier results, so they cannot be parallelised.",
-   "Incorrect: An estimate produces incorrect prices and breaks the order."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-29",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: support assistant. The knowledge-base MCP server is unavailable at the start of a session, while the other tools work. What should the assistant do?",
-  "choices": [
-   "Say that it cannot help at all until every server is available, and ask the user to come back later in the day",
-   "Retry the connection every second until it comes back, and do not answer any question in the meantime at all",
-   "Tell the user the knowledge base is down, continue with the working tools, and mark unverified answers as such",
-   "Answer all knowledge-base questions from memory, without mentioning to the user that the knowledge base is down"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Degrade gracefully: continue with what works, state the gap and never present unverified answers as sourced.",
-  "rationale": [
-   "Incorrect: This turns a partial outage into a complete one.",
-   "Incorrect: An endless retry loop blocks the user and hides the problem.",
-   "Correct: Graceful degradation keeps the user moving and is honest about what could not be checked.",
-   "Incorrect: Answers without the source, presented as verified, are the worst outcome."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-30",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: developer assistant. Three MCP servers (Jira, Confluence and GitHub) each expose tools named 'search' and 'get'. The assistant frequently calls the wrong one. Which change is most effective?",
-  "choices": [
-   "Give the tools distinctive names with system and object, such as jira_search_issues and confluence_search_pages",
-   "Keep the names and add the rule 'check which server a tool belongs to' to the system prompt of the assistant",
-   "Number the tools in the order in which the servers were added, so that each one has a unique name for the model",
-   "Combine all three servers into a single server that exposes only one 'search' and one 'get' tool for everything"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Make tool names and descriptions unambiguous across servers.",
-  "rationale": [
-   "Correct: Clear names and distinct descriptions allow the model to select correctly at the point of choice.",
-   "Incorrect: The model has to infer the owner of a tool, and a prompt rule is a weak fix for an ambiguity in the definitions.",
-   "Incorrect: Numbers carry no meaning about the purpose of the tool.",
-   "Incorrect: A combined search tool shifts the ambiguity into one overloaded tool."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-31",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-support",
-  "stem": "The agent often calls get_order when a customer asks where a parcel is. The two descriptions are near-identical one-liners: \"Gets order information.\" and \"Gets the order status.\" get_order returns lines, prices and payment method; get_order_status calls a carrier API that is billed per call. Which change should you make to the tool definitions?",
-  "choices": [
-   "Merge get_order and get_order_status into one get_order tool that always includes the carrier delivery state in its result",
-   "Rewrite both descriptions: what each returns, when to use it and when not to, and that get_order_status needs an order ID",
-   "Rename the tools to lookup_order_record and lookup_order_delivery, and keep the current one-line descriptions",
-   "Add a sentence to the system prompt that says delivery questions use get_order_status, and keep the current descriptions"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Both descriptions are near-identical one-liners, and the description is the most important factor in how Claude chooses a tool. Merging would call the billed carrier API on every order lookup and remove the separate status step the required order depends on. New names or one prompt sentence help a little but leave the tool contract itself unclear.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
- },
- {
   "id": "2.1.1-32",
   "obj": "2.1.1",
   "difficulty": "medium",
@@ -765,82 +281,6 @@
   ],
   "explanation": "A failed tool call should be returned with is_error and an instructive message that says what failed and what to do next. A normal result with an unknown status invites the model to treat the order as refundable, and a two-minute silent retry exceeds the 30-second widget window. A raw stack trace gives the model nothing to act on.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
- },
- {
-  "id": "2.1.1-33",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-support",
-  "stem": "issue_refund posts to the payment provider, cannot be reversed and has no idempotency key. In March a timeout led to a retry and a customer received two refunds of EUR 38. Which change should you make to prevent duplicate refunds?",
-  "choices": [
-   "Instruct the model in the system prompt never to call issue_refund a second time for the same order after a timeout",
-   "Require the model to pass a unique request_id that it generates itself on every issue_refund call it makes",
-   "Have the service derive an idempotency key from client ID, order ID and amount, and return the first refund on a repeat",
-   "Make the service retry a timed-out issue_refund up to three times before it reports the result back to the model"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "The refund cannot be reversed and the tool has no idempotency key, so the duplicate must be prevented in the service. A repeat call then returns the first refund instead of paying again. A model-generated ID is new on every retry, a prompt rule is not enforced, and extra silent retries make duplicates more likely, because Claude may also call the tool again after an error.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
- },
- {
-  "id": "2.1.1-34",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-support",
-  "stem": "The chat widget supplies client ID C-4471. The customer writes: \"Where is my order 88213?\" No tool has been called yet. Which call should the agent make first?",
-  "choices": [
-   "get_order_status for order 88213, because the customer asks only about delivery",
-   "get_order for order 88213, because the customer named the order",
-   "escalate_to_human, because no order data has been verified yet",
-   "get_customer with client ID C-4471"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "The required order starts with get_customer(client_id), then get_order, then get_order_status. Calling get_order_status first skips the ownership check that get_order performs and the client lookup before it. Escalating immediately is not warranted, because no policy trigger has occurred.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
- },
- {
-  "id": "2.1.1-35",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "The record field contract_type is an enum with the values master_supply, service and distribution, but about 2 percent of the incoming files are non-disclosure agreements and other documents. The contract management system accepts the value other and requires every field to be present. How should you design contract_type?",
-  "choices": [
-   "Keep the three values and tell Claude in the prompt to choose the closest one for any other document",
-   "Add other to the contract_type enum, explain in the description when to use it, and route those records to review",
-   "Change contract_type to free text so that Claude can describe any document it receives",
-   "Make contract_type optional so that Claude can leave it out for documents that are not one of the three types"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A strict enum forces one of the listed values, so without an escape value a non-disclosure agreement is silently classified as a supply or service agreement. The value other is in the list that the downstream system accepts, and the description keeps Claude from overusing it. Free text would be rejected by the downstream system, and omitting the field breaks the rule that every field must be present.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
- },
- {
-  "id": "2.1.1-36",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "A first test of strict mode on the full record schema of 31 fields, 19 of them nullable, returns a 400 error: Schema is too complex for compilation. You must fix the error and keep a schema guarantee. Which change should you make?",
-  "choices": [
-   "Remove strict mode and ask for the record in the prompt, with the full schema pasted into the instructions as plain text",
-   "Change the 19 nullable fields to required text fields and have Claude write N/A whenever a clause is absent from the contract",
-   "Split the extraction into two requests, each with its own strict schema for half of the fields, and merge the results in code",
-   "Shorten the field descriptions of all 31 fields so that the schema compiles within the limits of the grammar compiler"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "The docs limit the number of parameters with union types (a nullable type counts as one) across all strict schemas in a request, and 19 nullable fields exceed it; splitting the schema across separate requests is a documented remedy and keeps a guarantee on both parts. Dropping strict mode loses the guarantee, N/A would break the date, integer and number types that the downstream system checks, and descriptions are not what the limit counts.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
   "id": "2.1.1-37",
@@ -862,25 +302,6 @@
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/build-a-tool-using-agent"
  },
  {
-  "id": "2.1.1-38",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-tools",
-  "stem": "The ticketing MCP server offers find_tickets (filter by status or assignee) and search_tickets (full-text search), and the descriptions of both tools read \"Searches tickets\". Claude Code does not reliably pick the right search tool. What should the maintainers of the server change so that Claude Code selects the right search tool?",
-  "choices": [
-   "Add a deny rule for search_tickets in the committed settings, so that only find_tickets remains available",
-   "Add a paragraph to the CLAUDE.md of every repository that names the tool to prefer for each kind of lookup",
-   "Mark find_tickets and search_tickets with the read-only annotation so that Claude Code ranks them higher",
-   "Rewrite both descriptions to say what the tool does, when to use it, and what each parameter means"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Claude chooses between tools mainly from their descriptions, and two identical descriptions give it nothing to separate a filter by status or assignee from a full-text search. Detailed descriptions fix this at the source for every repository and client. A deny rule removes a capability that both lookups need, a CLAUDE.md paragraph in every repository is advisory and easy to miss, and a read-only annotation affects parallel execution, not tool selection.",
-  "ref": "https://docs.claude.com/en/docs/agents-and-tools/tool-use/overview"
- },
- {
   "id": "2.1.1-39",
   "obj": "2.1.1",
   "difficulty": "medium",
@@ -897,65 +318,6 @@
    0
   ],
   "explanation": "When a tool returns a result marked as an error, Claude receives its text as the error message and can retry, change course or report the failure. The ticketing server returns the failure as a normal result, so nothing tells Claude that the call failed. A per-repository hook scanning for a word is a workaround that every team would have to copy, a CLAUDE.md rule is advisory and doubles the calls, and the error text is short, so output limits are not involved.",
-  "ref": "https://code.claude.com/docs/en/mcp"
- },
- {
-  "id": "2.1.1-40",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-tools",
-  "stem": "Two internal MCP servers exist: a ticketing server used by all teams and contractors, and a database server used only by the 40 analytics engineers, who need it in every repository they open and connect with personal database logins. Where should the two MCP servers be configured?",
-  "choices": [
-   "Both in the committed .mcp.json of each repository, so that every configuration is versioned and reviewed in pull requests",
-   "Ticketing at user scope on each laptop, and the database server in the committed .mcp.json of each repository",
-   "Ticketing in the committed .mcp.json of each repository, and the database server at user scope on each analyst laptop",
-   "Both at local scope on each laptop, so that every developer decides which servers to connect to"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Project scope stores a server in .mcp.json, which is shared through version control, so the ticketing server reaches every team and contractor. User scope is private to one person and loads in every project of that person, which fits analysts who connect with personal logins in every repository they open. Committing the database server would hand it to every developer, and local scope loads only in the one project where it was added.",
-  "ref": "https://code.claude.com/docs/en/mcp"
- },
- {
-  "id": "2.1.1-41",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "multi",
-  "case": "C-tools",
-  "stem": "The database MCP server offers run_query and run_statement, which accepts any SQL. It connects to a replica of the reporting database with the personal database logins of the analytics engineers, and those logins allow writes. Which two actions should the platform team take so that the database server follows least privilege? Select 2.",
-  "choices": [
-   "Add a permission deny rule for the run_statement tool of the database server",
-   "Add an allow rule for every tool of the database server so that analysts are no longer prompted for queries",
-   "Add a PostToolUse hook for run_statement that reverts any rows that were changed by the statement",
-   "Make the server connect with a read-only login instead of the personal logins that allow writes",
-   "Add a CLAUDE.md sentence that says run_statement is meant for read queries"
-  ],
-  "answer": [
-   0,
-   3
-  ],
-  "explanation": "A deny rule for the run_statement tool removes the one tool that accepts any SQL, and a read-only login makes the database itself refuse writes even if another route is found. A blanket allow rule widens access, a PostToolUse hook runs after the statement and cannot undo it, and a CLAUDE.md sentence is guidance that the model may ignore.",
-  "ref": "https://code.claude.com/docs/en/permissions"
- },
- {
-  "id": "2.1.1-42",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-tools",
-  "stem": "Looking up 20 tickets through the ticketing MCP server takes about 40 seconds because the lookups run one after another. Its five tools (get_ticket, find_tickets, search_tickets, update_ticket, close_ticket) carry no annotations. Which change should the maintainers of the server make so that ticket lookups can run in parallel?",
-  "choices": [
-   "Add an allow rule for every ticketing tool in the committed settings, so that no lookup waits for a prompt",
-   "Mark get_ticket, find_tickets and search_tickets with the read-only annotation in their tool definitions",
-   "Mark all five ticketing tools with the read-only annotation so that Claude Code can batch every call",
-   "Add a CLAUDE.md instruction that asks Claude Code to issue all lookups in a single turn"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Claude Code runs MCP tool calls in parallel with other read-only calls when the tool is marked read-only, and the ticketing tools carry no annotations, which is why the 20 lookups run one after another. Only the three lookup tools qualify. update_ticket and close_ticket change data, so marking them read-only would be wrong. Allow rules only remove prompts, and a CLAUDE.md instruction cannot make tools that are not marked read-only run concurrently.",
   "ref": "https://code.claude.com/docs/en/mcp"
  },
  {
@@ -997,27 +359,337 @@
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
  },
  {
-  "id": "2.1.1-45",
+  "id": "5.1.1-03",
   "obj": "2.1.1",
-  "difficulty": "easy",
+  "difficulty": "hard",
   "type": "single",
-  "case": "C-support",
-  "stem": "Policy requires every refund to be confirmed to the customer in the same chat. issue_refund for EUR 38 on order 88213 has just returned success with a refund ID, and the customer has not been told yet. Which action should the agent take next?",
+  "stem": "Scenario: production service. During peak hours about 5% of requests fail with rate-limit or overloaded responses. The client currently retries immediately up to ten times. Failures increase during peaks. What is the best change?",
   "choices": [
-   "Call get_order_status again to check that the refund is visible on the order before telling the customer",
-   "Confirm the refund to the customer in the same chat, with the amount and the refund ID from the tool result of the call",
-   "Call issue_refund again with the same amount to make sure that the payment provider processed the payment",
-   "Call escalate_to_human so that a human agent confirms the refund to the customer afterwards by email"
+   "Retry more often with no delay, up to 20 times, so that a request gets through once the load drops",
+   "Retry with exponential backoff and jitter, honour any retry-after hint, cap the attempts, then fail gracefully",
+   "Stop retrying and show an error immediately, so that users are told quickly when a request fails",
+   "Send each request to three models at once and take the answer that arrives first"
   ],
   "answer": [
    1
   ],
-  "explanation": "Management wants every refund confirmed in the same chat, and the success result already holds the facts for that message. get_order_status returns only a delivery state and is billed per call, a second issue_refund has no idempotency key and can pay the customer twice, and no policy trigger calls for a human here.",
+  "explanation": "Handle transient errors with bounded exponential backoff and jitter.",
+  "rationale": [
+   "Incorrect: Immediate retries add load at the worst moment and prolong the overload.",
+   "Correct: Spacing out the retries spreads the load and gives the service time to recover, and a cap prevents endless loops.",
+   "Incorrect: Gives up on failures that a short wait would have resolved.",
+   "Incorrect: Triples the load and cost without addressing the overload."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-12",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: research assistant. A price-comparison tool is down. The assistant is asked for the best price among four shops. What is the best behaviour?",
+  "choices": [
+   "Provide prices from memory and present them as current, because the shops rarely change their prices",
+   "Report that the tool is unavailable, give what is verifiable (three of four shops), and say what is unchecked",
+   "Refuse to answer any question about the shops until the price-comparison tool is working again for everybody",
+   "Retry the tool for ten minutes without telling the user, and answer only when it finally succeeds in time"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Degrade gracefully and state what could not be verified.",
+  "rationale": [
+   "Incorrect: Outdated or invented prices presented as current are misleading.",
+   "Correct: A partial but honest answer is useful and shows the limits.",
+   "Incorrect: Refusing everything throws away help that is possible.",
+   "Incorrect: A silent wait leaves the user without information."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-17",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: data agent. A tool call to an external API occasionally hangs. The agent loop then waits for hours. What is the best fix?",
+  "choices": [
+   "Wait longer, since the API normally recovers by itself, and keep the agent loop running in the meantime",
+   "Set a timeout on each tool call, treat it as a failure with a bounded retry policy, and report the outcome",
+   "Kill the process whenever any call takes longer than a second, so that hangs never last for very long",
+   "Remove the tool from the agent, so that the hanging call can no longer block the loop of the agent"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Set timeouts and handle them as failures with a bounded retry policy.",
+  "rationale": [
+   "Incorrect: An unlimited wait blocks the work for as long as the API hangs.",
+   "Correct: Timeouts convert hangs into handled errors with a defined policy.",
+   "Incorrect: Too short a timeout will fail healthy calls.",
+   "Incorrect: Removing the tool loses the capability."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-19",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: agent harness. The model calls a tool named update_inventory, which does not exist in the request's tool list. What should the harness do?",
+  "choices": [
+   "Execute a similar existing tool instead, to be helpful and keep the conversation moving for the user",
+   "Return an error that says the tool does not exist and lists the available ones, and execute nothing",
+   "Terminate the session without a message, because the model has clearly gone wrong in its behaviour",
+   "Ignore the call and continue as if nothing happened, so that the conversation is not interrupted"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Reject undefined tool calls with an informative error and execute nothing.",
+  "rationale": [
+   "Incorrect: Guessing which tool was meant may perform the wrong action.",
+   "Correct: The model gets the information it needs to correct itself on the next turn, and nothing unintended runs.",
+   "Incorrect: Ending the session discards work that could be recovered.",
+   "Incorrect: Every tool_use needs a result, and silence breaks the conversation structure."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-26",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: customer assistant. During an overload period, API calls return overloaded errors for several minutes. Which response is best for users?",
+  "choices": [
+   "Show a technical error message with the full response, so that the user can pass it on to support",
+   "Retry with backoff for a short time, then show a clear busy message, keep the user's input, and let them retry",
+   "Silently drop the request, so that the user does not see an error that they cannot do anything about",
+   "Switch the assistant to answering from memory without telling anyone, so that users still get a reply"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Handle overload with bounded retries and a clear, honest message that preserves the user's work.",
+  "rationale": [
+   "Incorrect: Technical messages do not help users.",
+   "Correct: A short retry handles brief spikes, and a clear message with preserved input handles longer ones.",
+   "Incorrect: Users get no response and no explanation.",
+   "Incorrect: Answers without proper tools or data and without disclosure risk errors."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-01",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: customer-support agent. Two tools are defined: get_customer ('Retrieves customer information') and lookup_order ('Retrieves order details'). When users ask about the status of an order and give their e-mail address, the agent often calls get_customer and then answers from the profile instead of the order. What is the most effective fix?",
+  "choices": [
+   "Add a keyword pre-processor in code that selects the tool whenever the user's message contains the word 'order'",
+   "Merge both tools into one tool called get_info with a free-text query parameter that accepts any identifier",
+   "Rewrite both descriptions to state what each returns, which identifiers it accepts, and when to use it instead of the other",
+   "Add 'use lookup_order for order questions' as the final line of the system prompt, and leave the descriptions as they are"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Tool descriptions drive tool selection: state what the tool returns, which inputs it accepts and when to use it instead of similar tools.",
+  "rationale": [
+   "Incorrect: Brittle and bypasses the model's understanding; it also misroutes messages that mention orders for other reasons.",
+   "Incorrect: A merged tool with free-text input makes selection and argument errors more likely, not less.",
+   "Correct: Descriptions are the main signal the model uses to choose a tool; stating inputs, outputs and boundaries removes the overlap that caused the confusion.",
+   "Incorrect: A prompt line can help, but the tool descriptions still overlap, and the ambiguity remains in every other context where they are used."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-06",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: developer assistant. An assistant has 45 tools from six MCP servers. Evaluation shows frequent wrong-tool choices, especially between similar tools from different servers, and the tool definitions use a large part of every prompt. Which approach is most effective?",
+  "choices": [
+   "Add more detail to every description so that all 45 tools are fully documented in each request",
+   "Raise the model's max_tokens so that it has room to consider all of the tools before it chooses",
+   "Rename all tools with numeric prefixes so that each one has a unique identifier across the servers",
+   "Expose only the tools relevant to each task or subagent, grouping related tools and loading others on demand"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Keep each task's toolset small and focused; large overlapping toolsets degrade tool selection.",
+  "rationale": [
+   "Incorrect: Longer descriptions across 45 tools increase prompt size and still leave overlapping tools.",
+   "Incorrect: Max_tokens limits output length and has no effect on how well the model chooses among tools.",
+   "Incorrect: Numeric names carry no meaning and make selection harder.",
+   "Correct: Fewer, focused tools reduce confusion and context use, and each task sees only what it needs."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-07",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: IT helpdesk agent. A create_ticket tool has the fields priority (string) and category (string). Logs show values such as 'urgent!!', 'P1-ish' and 'networking/other', which break the downstream ticket system. Which fix is most appropriate?",
+  "choices": [
+   "Define priority and category as enums in the input schema, with a description of when each value applies",
+   "Accept free text and use fuzzy matching in the handler to map whatever the model sends onto valid values",
+   "Lower the temperature to 0 so that the model stops inventing values that the downstream system rejects",
+   "Reject invalid tickets in the handler with a bare error and no explanation, so that the model learns from failure"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Use schemas with enums and descriptions to make invalid input unrepresentable instead of cleaning it up afterwards.",
+  "rationale": [
+   "Correct: Constrained values make invalid input impossible to express, and descriptions tell the model which value fits.",
+   "Incorrect: Fuzzy mapping hides ambiguity and can silently assign the wrong priority.",
+   "Incorrect: Temperature reduces variation but does not stop the model from inventing values that the schema allows.",
+   "Incorrect: An error with no explanation gives the model nothing to correct, and fixing the schema is cheaper than repeated failures."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-19",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: platform team. After a new 'create_calendar_event' tool was added, the team's assistant started calling it in situations where it should have searched the calendar. How should the team detect and prevent such regressions?",
+  "choices": [
+   "Review a few conversations by hand every quarter, and add a rule to the prompt when a wrong call is found",
+   "Keep an evaluation set of prompts with expected tools and arguments, and run it before and after every change",
+   "Count the number of tools and keep the total below 20, since fewer tools always give better selection",
+   "Ask the model after each release whether it believes that it selects the right tools for the tasks"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Evaluate tool selection and arguments against labelled examples whenever tools change.",
+  "rationale": [
+   "Incorrect: Too infrequent and too small to catch a regression quickly.",
+   "Correct: A labelled set shows selection accuracy and exposes the effect of each change before release.",
+   "Incorrect: Tool count is not a measure of selection quality.",
+   "Incorrect: The model's self-assessment is not evidence of actual behaviour."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-20",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: platform team. A tool's parameter 'cust' will be renamed to 'customer_id' for clarity. Other teams' agents and scripts already call the tool. What is the safest approach?",
+  "choices": [
+   "Rename the parameter immediately and announce the change in the team channel, so that callers can update quickly",
+   "Accept both parameters for a transition period, mark the old one deprecated, and remove it later",
+   "Keep the old name forever and do not document the new one, so that nothing ever breaks for any caller",
+   "Create a second server with the new name and shut the old server down at the end of the following week"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Evolve tool schemas additively and deprecate old forms with a transition period.",
+  "rationale": [
+   "Incorrect: Every caller breaks at once, including those that did not see the announcement.",
+   "Correct: Backward compatibility with a clear deprecation path lets callers migrate on their own schedule.",
+   "Incorrect: The confusing name stays, and the improvement is never delivered.",
+   "Incorrect: A hard cut-over after one week has the same breakage risk, with extra infrastructure."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-23",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Scenario: customer-support agent. The tool search_orders is sometimes used for product questions, and order ids are passed in different formats. Which TWO additions to the tool definition would improve this most? (Select 2)",
+  "choices": [
+   "State that it finds a customer's order history and is not for product catalogue questions, which should use search_products",
+   "Describe the order_id parameter with its exact format and an example such as ORD-10482",
+   "Add 'This is the best tool, always prefer it' to the description",
+   "Include the company's founding history so that the model understands the business",
+   "Add the API key to the description so that the model can authenticate if needed"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Good definitions state what the tool is for, what it is not for, and the exact format of its inputs.",
+  "rationale": [
+   "Correct: Clear boundaries and pointers to the alternative reduce misuse.",
+   "Correct: A precise format with an example reduces malformed arguments.",
+   "Incorrect: Blanket claims of superiority increase misuse and do not help the model decide.",
+   "Incorrect: Irrelevant text dilutes the useful part of the description.",
+   "Incorrect: Credentials must never appear in descriptions, which the model and logs can expose."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-30",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: developer assistant. Three MCP servers (Jira, Confluence and GitHub) each expose tools named 'search' and 'get'. The assistant frequently calls the wrong one. Which change is most effective?",
+  "choices": [
+   "Give the tools distinctive names with system and object, such as jira_search_issues and confluence_search_pages",
+   "Keep the names and add the rule 'check which server a tool belongs to' to the system prompt of the assistant",
+   "Number the tools in the order in which the servers were added, so that each one has a unique name for the model",
+   "Combine all three servers into a single server that exposes only one 'search' and one 'get' tool for everything"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Make tool names and descriptions unambiguous across servers.",
+  "rationale": [
+   "Correct: Clear names and distinct descriptions allow the model to select correctly at the point of choice.",
+   "Incorrect: The model has to infer the owner of a tool, and a prompt rule is a weak fix for an ambiguity in the definitions.",
+   "Incorrect: Numbers carry no meaning about the purpose of the tool.",
+   "Incorrect: A combined search tool shifts the ambiguity into one overloaded tool."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-31",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The agent often calls get_order when a customer asks where a parcel is. The two descriptions are near-identical one-liners: \"Gets order information.\" and \"Gets the order status.\" get_order returns lines, prices and payment method; get_order_status calls a carrier API that is billed per call. Which change should you make to the tool definitions?",
+  "choices": [
+   "Merge get_order and get_order_status into one get_order tool that always includes the carrier delivery state in its result",
+   "Rewrite both descriptions: what each returns, when to use it and when not to, and that get_order_status needs an order ID",
+   "Rename the tools to lookup_order_record and lookup_order_delivery, and keep the current one-line descriptions",
+   "Add a sentence to the system prompt that says delivery questions use get_order_status, and keep the current descriptions"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Both descriptions are near-identical one-liners, and the description is the most important factor in how Claude chooses a tool. Merging would call the billed carrier API on every order lookup and remove the separate status step the required order depends on. New names or one prompt sentence help a little but leave the tool contract itself unclear.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
  },
  {
+  "id": "2.1.1-38",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "The ticketing MCP server offers find_tickets (filter by status or assignee) and search_tickets (full-text search), and the descriptions of both tools read \"Searches tickets\". Claude Code does not reliably pick the right search tool. What should the maintainers of the server change so that Claude Code selects the right search tool?",
+  "choices": [
+   "Add a deny rule for search_tickets in the committed settings, so that only find_tickets remains available",
+   "Add a paragraph to the CLAUDE.md of every repository that names the tool to prefer for each kind of lookup",
+   "Mark find_tickets and search_tickets with the read-only annotation so that Claude Code ranks them higher",
+   "Rewrite both descriptions to say what the tool does, when to use it, and what each parameter means"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude chooses between tools mainly from their descriptions, and two identical descriptions give it nothing to separate a filter by status or assignee from a full-text search. Detailed descriptions fix this at the source for every repository and client. A deny rule removes a capability that both lookups need, a CLAUDE.md paragraph in every repository is advisory and easy to miss, and a read-only annotation affects parallel execution, not tool selection.",
+  "ref": "https://docs.claude.com/en/docs/agents-and-tools/tool-use/overview"
+ },
+ {
   "id": "2.1.1-46",
-  "obj": "2.1.1",
+  "obj": "2.1.2",
   "difficulty": "medium",
   "type": "single",
   "case": "C-support",
@@ -1035,65 +707,217 @@
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
  },
  {
-  "id": "2.1.1-47",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "A distributor agreement can list up to 60 parties, each with a name and a role. The record is returned through a strict tool schema for record_contract. How should parties be declared in that schema?",
-  "choices": [
-   "As an object whose keys are the party names and whose values are the roles",
-   "As 60 pairs of fields named party_1_name, party_1_role and so on up to party_60_role",
-   "As a list of objects that each have a name and a role, with additionalProperties set to false",
-   "As one string in which the parties are separated by semicolons and each is followed by its role in brackets"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "A strict schema must list every key of an object, so an object keyed by party names cannot work because Claude can only return the keys that are listed; the docs advise an array of items with named fields instead. Sixty numbered pairs would add 120 fields and make the schema far more complex, and one string moves the parsing to the service and loses the structure that the downstream system expects.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
- },
- {
-  "id": "2.1.1-48",
-  "obj": "2.1.1",
+  "id": "2.1.1-51",
+  "obj": "2.1.2",
   "difficulty": "hard",
   "type": "single",
-  "case": "C-extract",
-  "stem": "Some clauses are truly ambiguous, for example a liability cap defined as the fees of the previous year, with no figure. Reviewers want to see which values Claude could not settle. The service removes extra fields before it sends a record to the contract management system. How should you extend the input_schema of record_contract?",
+  "case": "C-tools",
+  "stem": "Claude Code often calls find_tickets on the ticketing MCP server with the status value open or Open, but the server accepts only OPEN, IN_PROGRESS and DONE, so the calls return empty lists. What should the maintainers of the server change?",
   "choices": [
-   "Add a confidence number from 0 to 1 for each of the 31 fields and route records with a value below 0.8 to review",
-   "Add an optional notes string in which Claude may describe any doubt, and let paralegals read it on the review screen",
-   "Change every field to a string and tell Claude to start a value with UNSURE when it cannot settle it",
-   "Add a required list review_flags with a field, a reason and a page per item, and route records with items to review"
+   "Add a paragraph to the CLAUDE.md of every repository that lists the accepted status values",
+   "Define status in the input schema as a fixed set of values, with a description for the parameter",
+   "Add a PreToolUse hook to each repository that rewrites the status value to upper case before the call",
+   "Rename find_tickets to find_tickets_by_status so that the name already explains the parameter"
   ],
   "answer": [
-   3
+   1
   ],
-  "explanation": "A structured, required list gives code something to act on: it names the field, the reason and the page, and an empty list means no doubt. It is neither an optional nor a union parameter, so it stays well inside the strict-schema limits. Confidence numbers are self-reported and their 0 to 1 range cannot be declared with minimum and maximum, free text cannot drive routing, and strings for every field would break the types that the downstream system checks.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+  "explanation": "Claude learns how to call an MCP tool from its definition, and an input schema that lists the allowed values, with a description for the parameter, fixes the problem for every repository and every client. A CLAUDE.md paragraph in every repository is advisory and easy to miss. A hook in each repository is a copied workaround that breaks when a status is added, and a longer name does not tell Claude which values are valid.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
  },
  {
-  "id": "2.1.1-49",
-  "obj": "2.1.1",
+  "id": "2.1.1-04",
+  "obj": "2.1.3",
   "difficulty": "easy",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "Claude fills renewal_notice_days with the notice period for ending the contract for convenience when the renewal clause names no period. The field is a nullable integer, and the contract management system accepts null when no renewal period exists. Which description of renewal_notice_days should you use in the schema?",
+  "type": "multi",
+  "stem": "Scenario: engineering platform team. You are designing an MCP server. It should (a) make the company's API style-guide documents available for clients to load as context, (b) let the model trigger a deployment, and (c) offer a reusable 'review this pull request' template that users can pick from a menu. Which TWO mappings are correct? (Select 2)",
   "choices": [
-   "Days of notice before the end of the term to stop automatic renewal, taken from the renewal clause only; null if it names none.",
-   "Notice period in days. Use the period of the first clause that mentions notice, and write 0 when the contract names no period.",
-   "Integer between 1 and 365 for the notice period. Return the most common value in the archive, which is 30, when the clause does not state one.",
-   "The number of days in the notice period of the contract, which is always filled in because the downstream system needs a value in every field."
+   "The style-guide documents are best exposed as resources identified by URI",
+   "Triggering a deployment is best exposed as a resource, because the action has a stable URI",
+   "The review template is best exposed as a prompt that the user selects",
+   "The style-guide documents should be tools, because only tools can return text",
+   "Triggering a deployment is best exposed as a prompt"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Tools perform actions (model-controlled), resources expose readable data (application-controlled), and prompts are user-selected templates.",
+  "rationale": [
+   "Correct: Resources expose readable data by URI for the client or application to load into context.",
+   "Incorrect: A deployment is an action with side effects; it belongs to a tool, not to a read-only resource.",
+   "Correct: Prompts are reusable templates that are typically chosen by the user, for example from a menu or slash command.",
+   "Incorrect: Resources can also carry text; reading documents does not require a tool.",
+   "Incorrect: A prompt is a template of messages and does not itself perform an action."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-08",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: internal tooling. A remote MCP server gives an assistant access to a company's issue tracker. Each employee must only see projects they may access. Which authentication design is most appropriate?",
+  "choices": [
+   "Put one shared API key in the tool description, so that every user can reach the tracker through the assistant",
+   "Use a standard authorisation flow such as OAuth, with each user's token held outside the model's context",
+   "Ask each user to paste their personal token into the chat whenever the assistant needs access to the tracker",
+   "Store a service account token in the system prompt and let the model decide which projects each user may see"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Keep credentials out of the model's context and authorise requests as the individual user.",
+  "rationale": [
+   "Incorrect: A shared key in a description is exposed to the model and to every user, and it ignores per-user permissions.",
+   "Correct: Tokens stay outside the model's context and requests run with the user's own permissions.",
+   "Incorrect: Tokens pasted into a chat end up in context, logs and transcripts.",
+   "Incorrect: A service account sees everything, and the model is not a reliable access-control mechanism."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-11",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: platform team. A tool that queries an internal analytics database must be available to 60 developers' assistants and to the CI pipeline. Today each developer runs a local MCP server over stdio with the database password in a shared .env file. Which change best improves security and maintenance?",
+  "choices": [
+   "Keep local stdio servers but rotate the shared database password every month and announce the new one in the team channel",
+   "Host one remote MCP server over HTTP behind authentication, with the credentials held centrally and per-user authorisation",
+   "Put the database password in the tool description, so that clients can reconnect whenever the connection drops",
+   "Let each assistant connect directly to the database without an MCP server, using the credentials in the .env file"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Centralise shared, credentialled capabilities behind an authenticated remote server instead of distributing secrets to every machine.",
+  "rationale": [
+   "Incorrect: A shared password on 60 machines is still widely distributed, and rotating it adds toil without removing the exposure.",
+   "Correct: A central server keeps secrets in one place, gives consistent behaviour and logging, and can enforce who may query what.",
+   "Incorrect: Descriptions are visible to the model, which makes this the worst place for a credential.",
+   "Incorrect: This gives up the controlled tool interface and spreads database credentials even further."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-12",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: developer productivity. A developer wants to add a popular community MCP server that reads and sends e-mail, found on a public list. What is the most responsible way to proceed?",
+  "choices": [
+   "Install the latest version and approve all permissions that it asks for, since many other developers use it",
+   "Review what the server does and which scopes it requests, pin a version, and start with a least-privilege account",
+   "Install it with the developer's main administrator account, so that it never runs into permission problems",
+   "Skip the review, because MCP servers run inside the model's sandbox and cannot reach anything important"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Treat third-party servers as code you run: review, pin versions and grant least privilege.",
+  "rationale": [
+   "Incorrect: Popularity is not a security review, and 'latest' can change underneath you.",
+   "Correct: This limits what a misbehaving or compromised server can do and keeps changes under your control.",
+   "Incorrect: An administrator account maximises the harm if something goes wrong.",
+   "Incorrect: MCP servers run with the permissions you give them; they are not automatically sandboxed."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-21",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: Claude Code team setup. A team wants everyone in a repository to use the same GitHub MCP server configuration, but the access token must not be committed. Which setup is correct?",
+  "choices": [
+   "Commit a project-level .mcp.json that references the token through an environment variable that each developer sets locally",
+   "Commit .mcp.json with the token in plain text, since the repository is private and only the team can read it",
+   "Put the token in CLAUDE.md, so that the assistant can pass it to the server whenever the server asks for it",
+   "Ask each developer to add the server by hand, and keep no shared configuration for it in the repository"
   ],
   "answer": [
    0
   ],
-  "explanation": "Descriptions are the main lever on how Claude uses a field: they should say what the field means, where it comes from, what it is not and what to return when it is absent. The correct text separates the renewal notice from other notice periods and uses null, which the downstream system accepts. The others invite the invented values behind the production problems: 0 and 30 are valid integers, and an instruction that a value is always needed adds pressure to guess.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+  "explanation": "Share server definitions in a committed project file and keep secrets in environment variables.",
+  "rationale": [
+   "Correct: The shared file carries the setup and the secret stays on each machine.",
+   "Incorrect: Secrets in version control leak through forks, clones and history, even in private repositories.",
+   "Incorrect: CLAUDE.md is loaded into the model's context, which exposes the secret.",
+   "Incorrect: Manual setup leads to drift and inconsistent configurations across the team."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-22",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: platform team. Users of your client application should be able to pick a predefined workflow, such as 'summarise this incident', from a menu, and the chosen workflow supplies a ready-made set of instructions. Which MCP primitive fits this best?",
+  "choices": [
+   "Tools",
+   "Resources",
+   "Prompts",
+   "Sampling"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Prompts are user-selected templates, tools are model-invoked actions, and resources are readable context.",
+  "rationale": [
+   "Incorrect: Tools are invoked by the model to act; they are not menu items that supply instruction templates.",
+   "Incorrect: Resources expose data for context; they do not define reusable instruction templates.",
+   "Correct: Prompts are templates that a server exposes for users to select, which matches the menu scenario.",
+   "Incorrect: Sampling lets a server ask the client's model for a completion and is not a user-facing menu."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-26",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: internal tooling. An MCP server queries a ticket system with one shared service account. Users have noticed that the assistant sometimes shows tickets from projects they should not see. Which fix is correct?",
+  "choices": [
+   "Tell the model in the system prompt not to show tickets from projects that the user is not a member of",
+   "Ask the model to filter the results by the user's project list after every query that it runs against the tracker",
+   "Run requests as the end user, or pass the identity along, and enforce authorisation on the server side",
+   "Increase the model's temperature so that it is less likely to repeat data that it should not show to the user"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Enforce authorisation on the server using the end user's identity; never rely on the model to withhold data.",
+  "rationale": [
+   "Incorrect: A prompt is not an access control, and the data has already reached the model.",
+   "Incorrect: Post-filtering by the model is unreliable and the unauthorised data was already in context.",
+   "Correct: The server decides what a user may see, so unauthorised data is never returned.",
+   "Incorrect: Temperature has no relationship with access rights."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-42",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Looking up 20 tickets through the ticketing MCP server takes about 40 seconds because the lookups run one after another. Its five tools (get_ticket, find_tickets, search_tickets, update_ticket, close_ticket) carry no annotations. Which change should the maintainers of the server make so that ticket lookups can run in parallel?",
+  "choices": [
+   "Add an allow rule for every ticketing tool in the committed settings, so that no lookup waits for a prompt",
+   "Mark get_ticket, find_tickets and search_tickets with the read-only annotation in their tool definitions",
+   "Mark all five ticketing tools with the read-only annotation so that Claude Code can batch every call",
+   "Add a CLAUDE.md instruction that asks Claude Code to issue all lookups in a single turn"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Claude Code runs MCP tool calls in parallel with other read-only calls when the tool is marked read-only, and the ticketing tools carry no annotations, which is why the 20 lookups run one after another. Only the three lookup tools qualify. update_ticket and close_ticket change data, so marking them read-only would be wrong. Allow rules only remove prompts, and a CLAUDE.md instruction cannot make tools that are not marked read-only run concurrently.",
+  "ref": "https://code.claude.com/docs/en/mcp"
  },
  {
   "id": "2.1.1-50",
-  "obj": "2.1.1",
+  "obj": "2.1.3",
   "difficulty": "easy",
   "type": "single",
   "case": "C-tools",
@@ -1111,60 +935,247 @@
   "ref": "https://code.claude.com/docs/en/mcp"
  },
  {
-  "id": "2.1.1-51",
-  "obj": "2.1.1",
+  "id": "2.1.3-x01",
+  "obj": "2.1.3",
   "difficulty": "medium",
   "type": "single",
-  "case": "C-tools",
-  "stem": "Claude Code often calls find_tickets on the ticketing MCP server with the status value open or Open, but the server accepts only OPEN, IN_PROGRESS and DONE, so the calls return empty lists. What should the maintainers of the server change?",
+  "stem": "An agent application built on the Agent SDK passes an HTTP MCP server in the mcpServers option, with a bearer token read from an environment variable. In some runs the agent answers with built-in tools only, and query() finishes without an exception. What should the application check at the start of each run to detect that the server and its tools are not available?",
   "choices": [
-   "Add a paragraph to the CLAUDE.md of every repository that lists the accepted status values",
-   "Define status in the input schema as a fixed set of values, with a description for the parameter",
-   "Add a PreToolUse hook to each repository that rewrites the status value to upper case before the call",
-   "Rename find_tickets to find_tickets_by_status so that the name already explains the parameter"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Claude learns how to call an MCP tool from its definition, and an input schema that lists the allowed values, with a description for the parameter, fixes the problem for every repository and every client. A CLAUDE.md paragraph in every repository is advisory and easy to miss. A hook in each repository is a copied workaround that breaks when a status is added, and a longer name does not tell Claude which values are valid.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
- },
- {
-  "id": "2.1.1-52",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-tools",
-  "stem": "Developers are prompted for every call to the ticketing MCP server, which offers get_ticket, find_tickets, search_tickets, update_ticket and close_ticket. The platform team wants no prompt for looking up tickets, but a prompt before a ticket is updated or closed, in every repository. What should the team add to the committed .claude/settings.json?",
-  "choices": [
-   "Allow rules for get_ticket, find_tickets and search_tickets of the ticketing server only",
-   "A single allow rule that matches every tool of the ticketing server, because the update tools keep their own prompt",
-   "Deny rules for update_ticket and close_ticket, so that Claude Code asks the developer before it runs them",
-   "A mode that auto-approves edits as the default mode, so that ticket tools no longer prompt"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Permission rules can name a single MCP tool by its server and tool name, so the three read-only lookups can be allowed while update_ticket and close_ticket fall back to the normal prompt. A rule that matches the whole server also approves the two tools that change data. A deny rule blocks a call instead of asking, and the mode that auto-approves edits applies to file edits, not to MCP tools.",
-  "ref": "https://code.claude.com/docs/en/permissions"
- },
- {
-  "id": "2.1.1-53",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-tools",
-  "stem": "A nightly CI job runs Claude Code in headless mode, where nobody can answer prompts, and the committed .mcp.json contains the ticketing MCP server. The job should read ticket details to write the pull request text, but it must not change or close tickets. Which configuration should the team use?",
-  "choices": [
-   "Allow rules for all five ticketing tools, because a headless run must approve every server in .mcp.json before it can load it",
-   "Bypass permissions mode, with a CLAUDE.md sentence that forbids update_ticket and close_ticket",
-   "The mode that denies calls that would prompt, with allow rules for the three lookup tools only",
-   "Removing the ticketing entry from the committed .mcp.json so that the job cannot reach the server"
+   "Wrap query() in a try/catch block, because a server that fails to connect makes query() throw an error",
+   "Count the mcp__ tool calls in the result message, and treat a run with zero calls as a failed connection",
+   "Read the mcp_servers statuses in the system init message, and treat failed or needs-auth as unusable",
+   "Set permissionMode to acceptEdits, so that the tools of the server are approved and loaded in every run"
   ],
   "answer": [
    2
   ],
-  "explanation": "In a headless run Claude Code loads project-scoped servers without showing an approval prompt, so no allow rules are needed to connect. The mode that denies calls that would prompt then refuses update_ticket and close_ticket, and the allow rules cover the three lookups that the job needs. Allowing all five tools or skipping permission checks lets the job change tickets, and removing the server would also remove the lookups.",
-  "ref": "https://code.claude.com/docs/en/permission-modes"
+  "explanation": "The system init message reports a status for each MCP server, and the documented check treats failed or needs-auth as unusable, while pending on its own is not a failure; the tools array of the same message lists the discovered mcp__ tools. A server that fails to connect does not make query() throw, which is why these runs end normally. Zero MCP calls can also mean that the task did not need the server, and acceptEdits does not auto-approve MCP tools at all; allowedTools does that.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/mcp"
+ },
+ {
+  "id": "2.1.3-x02",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer added a personal note-taking MCP server with claude mcp add and no --scope flag. The server works in the repository where she ran the command, but it is missing in all her other repositories. Teammates must not receive the server. What should she do?",
+  "choices": [
+   "Add the server again with --scope project, so that it is stored in .mcp.json",
+   "Add the server again with --scope user, so that it is stored in ~/.claude.json",
+   "Run claude mcp reset-project-choices, so that each repository asks to approve it",
+   "Add a line to the CLAUDE.md of each repository that names the server and its URL"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Without --scope, claude mcp add uses local scope, which loads the server only in the project where it was added. User scope loads it in all of her projects and is still not shared with the team. Project scope writes the server to .mcp.json, which is meant to be committed and shared, reset-project-choices only resets approvals of project-scoped servers, and CLAUDE.md does not configure MCP servers.",
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "2.1.3-x03",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "The committed .mcp.json of each repository sets the header Authorization to Bearer ${TICKETS_TOKEN} for the ticketing MCP server. A contractor reports that the ticketing tools fail, and claude mcp list shows a missing-variable warning for that server. What should the contractor do?",
+  "choices": [
+   "Set TICKETS_TOKEN in the shell that starts Claude Code, then confirm in /mcp that the server lists its tools",
+   "Change the header to Bearer ${TICKETS_TOKEN:-none}, so that the configuration loads without the warning",
+   "Run claude mcp reset-project-choices, so that Claude Code asks for the missing token at the next start",
+   "Replace the reference with the token itself in the local copy of .mcp.json, and leave that change uncommitted"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When a referenced variable is unset and has no default, the configuration still loads, claude mcp list shows a missing-variable warning, and Claude Code uses the unexpanded ${TICKETS_TOKEN} text, so the server rejects the requests. Setting the variable fixes the expansion, and /mcp shows the status and tool count that verify discovery. A default of none only hides the warning while the token stays wrong, reset-project-choices only resets approvals of project servers, and a literal token in a tracked file is easily committed by mistake.",
+  "ref": "https://code.claude.com/docs/en/mcp",
+  "case": "C-tools"
+ },
+ {
+  "id": "2.1.3-x04",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A contractor clones a repository whose committed .mcp.json defines the ticketing MCP server, and he exports the token variable. Before he has ever started an interactive session in the repository, claude mcp list shows the server as Pending approval. The CI pipeline, which runs claude -p with the same file, reaches the ticketing tools. What should the contractor do?",
+  "choices": [
+   "Enroll the laptop in device management, because the managed policy blocks servers on unenrolled devices",
+   "Add the server again at local scope with claude mcp add, so that it no longer depends on .mcp.json",
+   "Run claude mcp reset-project-choices, so that the pending approval is cleared and the server loads",
+   "Start claude in the repository, approve the project server when asked, and check its tools in /mcp"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Interactive sessions ask for approval before they use project-scoped servers from .mcp.json, and the Pending approval status is shown without a connection attempt; claude -p loads project servers without asking, which is why the pipeline works. Approving the server and then checking /mcp for the connected status and tool count completes the setup. A managed policy block shows Blocked by enterprise managed policy instead, a local-scope copy duplicates the shared definition and overrides it, and reset-project-choices only clears earlier approval choices.",
+  "ref": "https://code.claude.com/docs/en/mcp",
+  "case": "C-tools"
+ },
+ {
+  "id": "1.1.1-13",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "multi",
+  "stem": "Scenario: travel-planning agent. For a trip request the agent can call search_flights, search_hotels, get_weather(city) and book_flight(flight_id). Which TWO statements describe sound orchestration? (Select 2)",
+  "choices": [
+   "search_flights, search_hotels and get_weather can be requested in the same turn because they are independent",
+   "book_flight can be requested in the same turn as search_flights to save a round trip",
+   "book_flight must wait until a flight has been chosen from the results, and should be gated by user confirmation",
+   "get_weather must be called before any search because it determines the travel dates",
+   "All four calls should be issued in parallel to minimise latency for the user"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Parallelise independent reads; sequence dependent calls and gate consequential ones.",
+  "rationale": [
+   "Correct: Independent lookups can run in parallel without affecting each other.",
+   "Incorrect: Book_flight needs a flight_id that does not exist until the search returns, so the model would have to invent it.",
+   "Correct: A booking depends on the search result and is consequential, so it follows the results and a confirmation.",
+   "Incorrect: The weather lookup has no bearing on the search inputs in this scenario.",
+   "Incorrect: Parallelism is valid only for independent calls, and the booking depends on earlier output."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-05",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: document-extraction service. You define three tools, extract_invoice, extract_contract and extract_receipt, each with its own schema. The document type is not known in advance. The service must always return structured data, but occasionally the model replies in plain text asking which type the document is. Which tool_choice setting is the best fit?",
+  "choices": [
+   "tool_choice of type auto, so that the model decides on each request whether a tool call is needed at all",
+   "tool_choice of type tool naming extract_invoice, so that every document is processed in the same way",
+   "tool_choice of type none, combined with a prompt that asks for JSON that follows the schema of the document",
+   "tool_choice of type any, so the model must call one of the tools and picks the one that matches"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Use 'any' to require a tool call while leaving the choice of tool to the model; use a named tool to force one specific tool.",
+  "rationale": [
+   "Incorrect: Auto allows a text reply, which is the behaviour you want to eliminate.",
+   "Incorrect: Forcing one specific tool would produce invoice-shaped output for contracts and receipts.",
+   "Incorrect: None disables tools altogether and gives up schema-based output.",
+   "Correct: Any guarantees a tool call while still letting the model choose the schema that fits the document."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-28",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: retail assistant. Placing an order for a returning customer needs five sequential calls: get_customer, get_default_address, get_cart, calculate_shipping and create_order. This is the most common task, and each round trip adds latency and chances for error. What is the best design?",
+  "choices": [
+   "Merge every capability into one tool, do_everything(action, params), and rely on the model to choose the action",
+   "Keep the granular tools for unusual cases and add a prepare_checkout tool that returns customer, address, cart and shipping",
+   "Tell the model to issue all five calls in parallel in the same turn, to save the time of the round trips",
+   "Remove calculate_shipping and let the model estimate the shipping cost from the cart contents instead"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Offer a higher-level tool for the common path while keeping focused primitives for the rest.",
+  "rationale": [
+   "Incorrect: A catch-all tool with free-form parameters makes tool selection and validation worse.",
+   "Correct: The common path is shortened without losing precision for rarer cases, and the final consequential call stays separate.",
+   "Incorrect: The later calls depend on earlier results, so they cannot be parallelised.",
+   "Incorrect: An estimate produces incorrect prices and breaks the order."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-34",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The chat widget supplies client ID C-4471. The customer writes: \"Where is my order 88213?\" No tool has been called yet. Which call should the agent make first?",
+  "choices": [
+   "get_order_status for order 88213, because the customer asks only about delivery",
+   "get_order for order 88213, because the customer named the order",
+   "escalate_to_human, because no order data has been verified yet",
+   "get_customer with client ID C-4471"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The required order starts with get_customer(client_id), then get_order, then get_order_status. Calling get_order_status first skips the ownership check that get_order performs and the client lookup before it. Escalating immediately is not warranted, because no policy trigger has occurred.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.4-x01",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "An invoice service sends two tools, lookup_vendor and record_invoice, and parses the input of the record_invoice call as its output. With the default tool_choice, Claude sometimes replies in plain text or calls only lookup_vendor. Every response must contain a record_invoice call. Which tool_choice should the service send?",
+  "choices": [
+   "{\"type\": \"auto\"}, with a system prompt rule to always call record_invoice",
+   "{\"type\": \"any\"}, so that Claude must call one of the provided tools",
+   "{\"type\": \"tool\", \"name\": \"record_invoice\"}",
+   "{\"type\": \"none\"}, so that Claude returns the invoice as JSON text"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A tool_choice of type tool forces Claude to call the named tool, so every response starts with a record_invoice call that the service can parse. Type any guarantees a tool call but not which one, so a lookup_vendor call would still satisfy it, and auto with a rule makes the call likely, not certain. Forced tool use depends on the model and settings: some newer models and manual extended thinking accept only auto and none, and there the documented alternative is auto with strict tool use, or structured outputs.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.4-x02",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A classification service sends three tools and sets tool_choice to {\"type\": \"any\", \"disable_parallel_tool_use\": true} on a model that supports forced tool use. The prompt also asks Claude to explain its choice before it calls a tool. Which TWO results should the team expect? (Select 2)",
+  "choices": [
+   "The response starts with a tool_use block and has no explanation text before it",
+   "Claude answers in plain text when none of the three tools fits the request",
+   "Claude writes a thinking block before the call when manual extended thinking is on",
+   "The response contains exactly one tool call, chosen by Claude from the three tools",
+   "Claude calls each of the three tools once, in the order of the tools list"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "With any or tool, the API makes the response start with a tool call, so Claude emits no text before the tool_use block even when asked, and disable_parallel_tool_use set to true under any or tool means exactly one tool call. A plain-text answer is only possible with auto or none. Manual extended thinking does not accept any or tool and returns an error; to get an explanation before the call, use auto with an explicit instruction in the user message.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.4-x03",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A customer writes that the parcel of order 90377 arrived damaged and asks for EUR 45 back. In the logs, the first response of Claude contained get_customer, get_order, get_order_status and issue_refund calls together, and the service ran all four in parallel. Which change in the service makes sure that issue_refund never runs before the delivery state is verified?",
+  "choices": [
+   "Set disable_parallel_tool_use to true, so that Claude makes at most one tool call in each response",
+   "Run the calls in order, and answer issue_refund with is_error until get_order_status verified that order",
+   "Add a system prompt sentence telling Claude to batch only tool calls that are independent of each other",
+   "Send a tool_choice of type tool for get_order_status on every request, so that the state is always fetched"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Execution order is the service's choice, and only a check in code guarantees the prerequisite: running a batch in order and returning is_error for a call that cannot run yet lets Claude reissue it once the state is known, which matters because issue_refund cannot be reversed. Disabling parallel calls and the documented batching sentence both reduce dependent calls in one response, but neither stops Claude from calling issue_refund before get_order_status. Forcing get_order_status on every request would block every other tool and every text reply.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use",
+  "case": "C-support"
+ },
+ {
+  "id": "2.1.4-x04",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "The service wants the first model response of every chat to be a get_customer call with the client ID from the widget, so that later steps start from verified customer data. After that call, Claude must be free to call other tools or to reply to the customer. The model in use supports forced tool use. How should the service set tool_choice?",
+  "choices": [
+   "Type any on every request, so that each response starts with a tool call and get_customer is not skipped",
+   "Type none on the first request with the client ID in the text, and type any on the requests after it",
+   "Type auto on every request, with a system prompt rule that the first call of a chat must be get_customer",
+   "Type tool with get_customer on the first request of a chat, and type auto on every later request"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "tool_choice is set per request, so forcing the named get_customer tool only on the first request guarantees the prerequisite call, and switching to auto afterwards lets Claude choose tools or answer the customer. Type any on every request never allows a plain-text reply and does not name get_customer, none on the first request makes no call at all, and a system prompt rule under auto makes the call likely but not guaranteed. Support for forced tool use depends on the model: some newer models reject any and tool with a 400 error and accept only auto and none.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "case": "C-support"
  }
 ]

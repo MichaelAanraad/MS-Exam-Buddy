@@ -1,97 +1,28 @@
 [
  {
-  "id": "5.1.1-01",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: long-running support agent. A conversation lasts two hours and has grown to 150,000 tokens, mostly old tool output. Response quality is declining and cost is rising. Which strategy is best?",
-  "choices": [
-   "Delete the oldest 50% of the messages, without analysing which of them contain facts that are still needed",
-   "Summarise completed phases, keep decisions, identifiers and open items, drop stale output, and store key facts externally",
-   "Switch to a smaller model for the rest of the conversation, which lowers the cost of every further call",
-   "Ask the user to start a new conversation and to repeat their situation from the beginning"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Compact deliberately: keep decisions and open items, drop stale output, and externalise key facts.",
-  "rationale": [
-   "Incorrect: Blind deletion can remove the facts that the next steps depend on.",
-   "Correct: This preserves what matters for the next decision and frees the context from material that no longer helps.",
-   "Incorrect: A smaller model does not shorten the context and may reduce quality.",
-   "Incorrect: Pushes the cost of the problem onto the customer."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-02",
+  "id": "1.1.1-08",
   "obj": "5.1.1",
   "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: contract review. A 300-page contract is supplied in full. The key instruction, 'flag any clause that exceeds a liability cap of 1 million EUR', sits in the middle of the prompt, and the model frequently overlooks it. What helps most?",
+  "type": "multi",
+  "stem": "Scenario: code migration agent. An agent migrates 400 services to a new logging library over several hours. The process sometimes crashes, and on restart it re-migrates services that were already done, which creates duplicate changes. Which TWO design changes best make the job resumable and safe? (Select 2)",
   "choices": [
-   "Repeat the instruction 30 times throughout the contract, so that the model cannot overlook it",
-   "Put the key instruction at the start or end of the prompt, state it clearly, and restate it in the final request",
-   "Make the instruction longer and more detailed, so that it stands out from the contract text around it",
-   "Lower the temperature to 0, so that the model attends to the whole input in a consistent way"
+   "Persist a checkpoint of completed service ids outside the model, and skip those ids on restart",
+   "Make every migration step idempotent, for example by detecting that the new library is already in place",
+   "Ask the model at restart to recall which services it had already finished before the crash",
+   "Reduce each batch to ten services so that a crash loses less work, and discard progress after every batch",
+   "Use a model with a larger context window so that the whole history of the run fits in one request"
   ],
   "answer": [
+   0,
    1
   ],
-  "explanation": "In long contexts, place critical instructions at the edges and restate them in the final request.",
+  "explanation": "Combine durable external checkpoints with idempotent operations so that restarts neither lose nor duplicate work.",
   "rationale": [
-   "Incorrect: Heavy repetition adds noise and cost without a clear gain.",
-   "Correct: Position and clarity matter in long contexts, and the end of the prompt is well attended.",
-   "Incorrect: Length does not improve its salience and may bury the point.",
-   "Incorrect: Temperature does not affect where the model attends in a long input."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-03",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: production service. During peak hours about 5% of requests fail with rate-limit or overloaded responses. The client currently retries immediately up to ten times. Failures increase during peaks. What is the best change?",
-  "choices": [
-   "Retry more often with no delay, up to 20 times, so that a request gets through once the load drops",
-   "Retry with exponential backoff and jitter, honour any retry-after hint, cap the attempts, then fail gracefully",
-   "Stop retrying and show an error immediately, so that users are told quickly when a request fails",
-   "Send each request to three models at once and take the answer that arrives first"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Handle transient errors with bounded exponential backoff and jitter.",
-  "rationale": [
-   "Incorrect: Immediate retries add load at the worst moment and prolong the overload.",
-   "Correct: Spacing out the retries spreads the load and gives the service time to recover, and a cap prevents endless loops.",
-   "Incorrect: Gives up on failures that a short wait would have resolved.",
-   "Incorrect: Triples the load and cost without addressing the overload."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-04",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: report generator. An agent generates a long weekly report. Sometimes the report ends in the middle of a sentence, and the stop_reason in the response is max_tokens. What should the application do?",
-  "choices": [
-   "Treat the response as complete, since the model stopped generating text by its own choice at that point",
-   "Detect the max_tokens stop, then continue or raise the limit, and never deliver a truncated report",
-   "Reduce the number of sections in the report, which hides the cut-off from the readers of the report",
-   "Ask the model whether it finished, and rely on its answer to decide if the report is complete"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Check stop_reason and handle truncation explicitly.",
-  "rationale": [
-   "Incorrect: The stop reason shows that the limit was reached, not that the report was complete.",
-   "Correct: The application knows about the truncation and can fix it instead of delivering a broken report.",
-   "Incorrect: Hiding the symptom does not address a limit that is set too low for the task.",
-   "Incorrect: The model may not notice its own truncation, and the stop_reason is reliable."
+   "Correct: Durable state outside the model survives a crashed process and is a reliable source of truth for what is done.",
+   "Correct: If a checkpoint is stale, repeating an idempotent step does no harm, so the two measures complement each other.",
+   "Incorrect: A restarted process has no access to earlier context, so the model would be guessing.",
+   "Incorrect: Smaller batches without recorded progress only repeat less; they still repeat.",
+   "Incorrect: A larger window does not persist across a crashed process and does not stop repetition."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -120,105 +51,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "5.1.1-06",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: customer assistant. After adding the current time to the beginning of the system prompt, cache hit rates dropped from 80% to near zero and costs rose. What explains this?",
-  "choices": [
-   "The cache only works for prompts shorter than 1,000 tokens, and the timestamp pushed the prompt over that limit",
-   "The prefix now changes on every request, so no cached prefix can be reused",
-   "The new timestamp format disabled the cache for the whole account until the format is changed back",
-   "The model now needs more tokens to read the timestamp, which makes every request more expensive"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A changing prefix prevents cache reuse; keep stable content at the beginning.",
-  "rationale": [
-   "Incorrect: Cache applies to long prompts, which is where it saves the most.",
-   "Correct: Caching depends on an identical prefix, and a changing first line breaks it for everything that follows.",
-   "Incorrect: The timestamp format is not what matters; any change in the prefix has the effect.",
-   "Incorrect: The timestamp is only a few tokens and does not explain the cost jump."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-07",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "multi",
-  "stem": "Scenario: agent platform. The team is trying to understand why cache hits dropped after a release. Which TWO changes in the release would most likely break the reusable prefix? (Select 2)",
-  "choices": [
-   "The order of tool definitions was changed",
-   "A new sentence was added near the top of the system prompt",
-   "A new user message was appended at the end of the conversation",
-   "The assistant's answer from the previous turn was appended to the history",
-   "The application log level was changed"
-  ],
-  "answer": [
-   0,
-   1
-  ],
-  "explanation": "Changes to tools or the beginning of the system prompt invalidate the cached prefix; appending to the end does not.",
-  "rationale": [
-   "Correct: Tools are part of the prefix, so a change in their order produces a different prefix.",
-   "Correct: A change early in the prefix invalidates the cached content that follows.",
-   "Incorrect: Appending at the end leaves the earlier prefix unchanged.",
-   "Incorrect: Appending history extends the prefix without altering the existing part.",
-   "Incorrect: Logging does not alter the prompt."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-08",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: document processing. A company must classify 200,000 archived documents over a weekend. There is no real-time requirement, and cost matters. Which approach fits best?",
-  "choices": [
-   "Process the documents one by one with the standard interactive API, in a simple loop over the archive",
-   "Use the batch processing API, submit the jobs, collect results when ready, and handle failures of single items",
-   "Process the documents in parallel at the highest possible concurrency, with no error handling to keep it simple",
-   "Use the largest model for each document without checking cost, to be sure that quality is the highest"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Use batch processing for large, non-urgent workloads.",
-  "rationale": [
-   "Incorrect: Slower and more expensive than necessary for work that can wait.",
-   "Correct: Batch processing is designed for large asynchronous jobs at lower cost, and individual failures can be retried.",
-   "Incorrect: Uncontrolled concurrency causes rate-limit failures and lost work.",
-   "Incorrect: Ignores cost, which was a stated constraint."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-09",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: regulated decision support. An auditor asks the team to reproduce why an assistant gave a particular recommendation three months ago. The team has only the final answer stored. Which change would best support such audits?",
-  "choices": [
-   "Set the temperature to 0, which makes every output reproducible whenever the same input is supplied again",
-   "Record inputs, prompt version, model identifier, tool results and output for each decision",
-   "Store a screenshot of the final answer that was shown to the user, together with the timestamp",
-   "Ask the model to explain its reasoning at the time of the audit, and file that explanation"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Audit trails record inputs, versions and results; they do not depend on re-running the model.",
-  "rationale": [
-   "Incorrect: Temperature 0 reduces but does not guarantee identical output, and models change over time.",
-   "Correct: A complete record shows what the system saw and did, and it does not depend on reproducing the output.",
-   "Incorrect: A screenshot shows the result, not the basis for it.",
-   "Incorrect: A later explanation is a new generation and not a record of the original one."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "5.1.1-10",
   "obj": "5.1.1",
   "difficulty": "easy",
@@ -239,81 +71,6 @@
    "Correct: Decisions that rely on changing data need a fresh read.",
    "Incorrect: The customer does not know the current stock.",
    "Incorrect: An arbitrary reduction is not based on the real state."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-11",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "multi",
-  "stem": "Scenario: customer-support agent. Human agents complain that escalated cases arrive without the information they need. Which TWO items should the escalation summary always contain? (Select 2)",
-  "choices": [
-   "What the customer wants and the identifiers needed to find the account and the case",
-   "What the agent has already tried, with the results, and why it is escalating",
-   "The full unedited transcript as the only content",
-   "The agent's personal opinion of the customer's tone",
-   "A list of all tools available to the agent"
-  ],
-  "answer": [
-   0,
-   1
-  ],
-  "explanation": "Good escalation summaries state the goal, identifiers, attempts and reason for escalation.",
-  "rationale": [
-   "Correct: The human can immediately understand and locate the case.",
-   "Correct: This prevents repeated work and explains what is needed next.",
-   "Incorrect: A transcript alone forces the human to read everything and work out the state.",
-   "Incorrect: Opinions about tone are not actionable and may be unfair.",
-   "Incorrect: The tool list is irrelevant to the human's task."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-12",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: research assistant. A price-comparison tool is down. The assistant is asked for the best price among four shops. What is the best behaviour?",
-  "choices": [
-   "Provide prices from memory and present them as current, because the shops rarely change their prices",
-   "Report that the tool is unavailable, give what is verifiable (three of four shops), and say what is unchecked",
-   "Refuse to answer any question about the shops until the price-comparison tool is working again for everybody",
-   "Retry the tool for ten minutes without telling the user, and answer only when it finally succeeds in time"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Degrade gracefully and state what could not be verified.",
-  "rationale": [
-   "Incorrect: Outdated or invented prices presented as current are misleading.",
-   "Correct: A partial but honest answer is useful and shows the limits.",
-   "Incorrect: Refusing everything throws away help that is possible.",
-   "Incorrect: A silent wait leaves the user without information."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-13",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: quality evaluation. A team uses a model to grade answers from another model on a 1 to 5 scale. The grader prefers long answers and consistently scores them higher than short correct ones. What is the best next step?",
-  "choices": [
-   "Accept the grades, since a model is an objective judge that applies the rubric in the same way every time",
-   "Compare scores with human-labelled examples, adjust the rubric to penalise padding, and recalibrate",
-   "Remove the grader and use answer length as the quality measure, which is simpler and cheaper",
-   "Keep the grader but double the scores of short answers to compensate for its preference for long ones"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Calibrate model-based graders against human labels and refine the rubric.",
-  "rationale": [
-   "Incorrect: Model graders have biases, such as preferring length.",
-   "Correct: Calibration against human judgement shows the bias, and a better rubric reduces it.",
-   "Incorrect: Length is the very bias to be avoided.",
-   "Incorrect: Arbitrary scaling does not address the cause."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -342,246 +99,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "5.1.1-15",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: two agents. A planning agent and an execution agent both append results to the same JSON file. Occasionally the file is corrupted or entries are lost. What is the best fix?",
-  "choices": [
-   "Ask the agents to coordinate through a prompt instruction that says they must avoid writing at the same time",
-   "Use a single writer or a lock, or give each agent its own file and merge the files afterwards",
-   "Increase the file size limit, so that the two agents have enough room for all of their results",
-   "Let the later write always overwrite the earlier one, so that the file reflects the latest state"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Prevent concurrent write conflicts structurally, not through instructions.",
-  "rationale": [
-   "Incorrect: Agents cannot reliably coordinate timing through a prompt.",
-   "Correct: Structural coordination prevents concurrent writes from conflicting.",
-   "Incorrect: Size is not the problem.",
-   "Incorrect: Overwriting loses entries on purpose."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-16",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: customer-support agent. A compliance review finds personal data (e-mail addresses and phone numbers) in debugging logs of agent conversations. Which approach is best?",
-  "choices": [
-   "Keep the logs as they are but ask staff not to look at the personal data in them",
-   "Redact or tokenise personal data before it is written to logs, restrict access, and define a retention period",
-   "Turn off logging entirely, including error logs, so that no personal data can be stored anywhere",
-   "Move the logs to a public bucket, where they are easier to search and to share with support staff"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Redact sensitive data before logging and limit access and retention.",
-  "rationale": [
-   "Incorrect: Instructions do not remove the exposure.",
-   "Correct: Protecting the data at the source and limiting its lifetime reduces the risk while keeping useful logs.",
-   "Incorrect: Without logs, failures cannot be diagnosed.",
-   "Incorrect: A public bucket maximises exposure."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-17",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: data agent. A tool call to an external API occasionally hangs. The agent loop then waits for hours. What is the best fix?",
-  "choices": [
-   "Wait longer, since the API normally recovers by itself, and keep the agent loop running in the meantime",
-   "Set a timeout on each tool call, treat it as a failure with a bounded retry policy, and report the outcome",
-   "Kill the process whenever any call takes longer than a second, so that hangs never last for very long",
-   "Remove the tool from the agent, so that the hanging call can no longer block the loop of the agent"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Set timeouts and handle them as failures with a bounded retry policy.",
-  "rationale": [
-   "Incorrect: An unlimited wait blocks the work for as long as the API hangs.",
-   "Correct: Timeouts convert hangs into handled errors with a defined policy.",
-   "Incorrect: Too short a timeout will fail healthy calls.",
-   "Incorrect: Removing the tool loses the capability."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-18",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: production assistant. A new prompt version improves evaluation scores. The product owner wants to deploy it to all users immediately. What is the most prudent approach?",
-  "choices": [
-   "Deploy to all users at once and monitor the complaints that come in during the first days after the release",
-   "Roll out to a small share of traffic, compare key metrics with the old version, and keep a rollback ready",
-   "Deploy only at night, when fewer users are present and any problems affect fewer people at the same time",
-   "Skip further testing, since the evaluation scores already show that the new version is better than the old"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Roll out changes gradually with monitoring and a rollback path.",
-  "rationale": [
-   "Incorrect: Problems reach every user before they are noticed.",
-   "Correct: A gradual rollout limits the impact and allows comparison on real traffic.",
-   "Incorrect: Timing does not reduce the number of affected users when a problem exists.",
-   "Incorrect: Evaluation sets do not cover everything that real users do."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-19",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: agent harness. The model calls a tool named update_inventory, which does not exist in the request's tool list. What should the harness do?",
-  "choices": [
-   "Execute a similar existing tool instead, to be helpful and keep the conversation moving for the user",
-   "Return an error that says the tool does not exist and lists the available ones, and execute nothing",
-   "Terminate the session without a message, because the model has clearly gone wrong in its behaviour",
-   "Ignore the call and continue as if nothing happened, so that the conversation is not interrupted"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Reject undefined tool calls with an informative error and execute nothing.",
-  "rationale": [
-   "Incorrect: Guessing which tool was meant may perform the wrong action.",
-   "Correct: The model gets the information it needs to correct itself on the next turn, and nothing unintended runs.",
-   "Incorrect: Ending the session discards work that could be recovered.",
-   "Incorrect: Every tool_use needs a result, and silence breaks the conversation structure."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-20",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: long coding session. The developer corrected an assumption about the data model early in the session. After three hours the agent makes the original mistake again. What is the best remedy?",
-  "choices": [
-   "Raise the temperature to encourage new solutions that differ from the earlier mistaken approach in the session",
-   "Compact or restart the context and restate the verified facts near the start, for example in a notes file",
-   "Tell the agent to try harder and to double-check its assumptions about the data model before it continues",
-   "Add more tools, so that the agent can look up the data model whenever it needs to check a detail"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Restate corrected facts in a compact, prominent form instead of hoping they survive a crowded context.",
-  "rationale": [
-   "Incorrect: More randomness does not restore forgotten facts.",
-   "Correct: Verified facts placed prominently are less likely to be lost in a crowded context.",
-   "Incorrect: Motivation does not restore information.",
-   "Incorrect: Tools do not fix lost context."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-21",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: multi-turn assistant. To save tokens, a developer removes old tool_result messages from the history but leaves the corresponding assistant tool_use messages in place. The next request fails with a validation error. Why?",
-  "choices": [
-   "Tool_use messages must always be at the start of the history, before any other kind of message",
-   "Each tool_use must be followed by its matching tool_result, so trimming has to keep or remove both together",
-   "The history must be shorter than ten messages, otherwise the request is rejected by the service",
-   "Tool results cannot be removed from the history under any circumstances, even if replaced by a summary"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "When trimming history, keep tool_use and tool_result pairs consistent.",
-  "rationale": [
-   "Incorrect: Tool_use messages appear wherever the model requested them.",
-   "Correct: The protocol requires every tool_use to be answered, so trimming must treat the pair as a unit.",
-   "Incorrect: There is no such message limit rule.",
-   "Incorrect: Pairs can be removed together or replaced by a summary."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-22",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: research agent. Tool results from earlier steps (long web pages) stay in context and crowd out recent reasoning. The facts they contained have already been extracted into notes. Which action is most appropriate?",
-  "choices": [
-   "Keep everything in context, because deleting information is always risky and cannot be undone later",
-   "Remove or replace processed tool results with the extracted notes, keeping references to their sources",
-   "Ask the model to ignore the earlier pages, since it then no longer takes them into account",
-   "Double the context limit in the request settings, so that there is room for both pages and reasoning"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Replace processed bulk output with compact notes that keep references to sources.",
-  "rationale": [
-   "Incorrect: Context is a limited resource and stale bulk reduces focus.",
-   "Correct: The useful content is retained in compact form and the source remains traceable.",
-   "Incorrect: The material still occupies the context and still influences attention.",
-   "Incorrect: A larger window does not remove the dilution."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-23",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: operations. A team wants early warning when an agent in production degrades. Which monitoring set is most useful?",
-  "choices": [
-   "Only the number of users per day, which shows how much the assistant is being used by customers",
-   "Tool error rates, stop_reason mix, escalation and retry rates, latency, cost per task, and sampled quality checks",
-   "Only the average length of responses, which changes when the model starts to behave in a different way",
-   "Only customer survey results once a quarter, because they measure what customers actually experience"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Monitor behavioural signals such as errors, stop reasons and escalations, together with sampled quality checks.",
-  "rationale": [
-   "Incorrect: Usage volume says nothing about quality.",
-   "Correct: These signals show behaviour changes quickly, and sampled evaluation tests quality directly.",
-   "Incorrect: Length alone does not indicate correctness.",
-   "Incorrect: Too infrequent to catch regressions in time."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-24",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: automated approvals. An agent approves or escalates insurance claims. The team wants to decide which claims can be approved automatically. Which method sets a defensible threshold?",
-  "choices": [
-   "Pick 90% because it sounds like a safe level, and have staff review the decisions that fall below that line",
-   "Measure precision at several confidence levels on a labelled set and choose the threshold that meets the target error rate",
-   "Let the agent choose its own threshold, since it knows best how certain it is about each individual claim",
-   "Approve everything below a certain amount without further checks, since small claims carry little financial risk"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Set automation thresholds from measured error rates on labelled data.",
-  "rationale": [
-   "Incorrect: A number chosen without data has no known error rate.",
-   "Correct: Data shows the trade-off between automation and errors, and monitoring keeps it valid.",
-   "Incorrect: The agent has no reliable knowledge of its own error rate.",
-   "Incorrect: Amount alone ignores the likelihood of error."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "5.1.1-25",
   "obj": "5.1.1",
   "difficulty": "easy",
@@ -604,304 +121,6 @@
    "Incorrect: Users lose access to the relevant information."
   ],
   "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-26",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: customer assistant. During an overload period, API calls return overloaded errors for several minutes. Which response is best for users?",
-  "choices": [
-   "Show a technical error message with the full response, so that the user can pass it on to support",
-   "Retry with backoff for a short time, then show a clear busy message, keep the user's input, and let them retry",
-   "Silently drop the request, so that the user does not see an error that they cannot do anything about",
-   "Switch the assistant to answering from memory without telling anyone, so that users still get a reply"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Handle overload with bounded retries and a clear, honest message that preserves the user's work.",
-  "rationale": [
-   "Incorrect: Technical messages do not help users.",
-   "Correct: A short retry handles brief spikes, and a clear message with preserved input handles longer ones.",
-   "Incorrect: Users get no response and no explanation.",
-   "Incorrect: Answers without proper tools or data and without disclosure risk errors."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-27",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "multi",
-  "stem": "Scenario: multi-agent synthesis. A synthesis agent combines summaries from subagents. Reviewers cannot trace claims back to sources. Which TWO practices preserve provenance? (Select 2)",
-  "choices": [
-   "Keep a source reference with each claim through every summarisation step",
-   "Store the original source text or a link, so that a claim can be checked later",
-   "Merge all summaries into one paragraph, without references, for readability",
-   "Replace sources with the name of the subagent that returned them",
-   "Drop the dates to keep the summary short"
-  ],
-  "answer": [
-   0,
-   1
-  ],
-  "explanation": "Carry source references with every claim and keep the originals available.",
-  "rationale": [
-   "Correct: References that travel with claims make verification possible.",
-   "Correct: The original material allows a reviewer to confirm what the source says.",
-   "Incorrect: Merging without references destroys traceability.",
-   "Incorrect: A subagent name does not identify the evidence.",
-   "Incorrect: Dates are often needed to judge whether information is current."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-28",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: quality monitoring. A support agent handles 20 ticket categories, of which one rare category (fraud reports) accounts for 0.5% of tickets but has high impact. Random sampling of 100 conversations per week almost never includes it. What is the better sampling strategy?",
-  "choices": [
-   "Keep random sampling and increase the weekly sample from 100 to 120 conversations",
-   "Stratify the sample by category, so that rare high-impact categories get enough reviewed cases",
-   "Review only the conversations in which the agent rated its own answer as confident",
-   "Review only the shortest conversations, because they are quickest to read and check"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Stratify review samples so that rare, high-impact categories are covered.",
-  "rationale": [
-   "Incorrect: A slightly larger random sample still misses rare categories.",
-   "Correct: Stratification guarantees coverage of the cases that matter most.",
-   "Incorrect: Confident cases are not where hidden problems are most likely to be found.",
-   "Incorrect: Length is not related to risk."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-29",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: document analysis. Each of 500 contracts is 80,000 tokens, and the task is to extract the same 15 fields from each. A developer plans to put 20 contracts into one prompt to save calls. Quality drops and fields are mixed up between contracts. What is the better design?",
-  "choices": [
-   "Process each contract in its own request with a clear schema, and combine the results in code",
-   "Put 100 contracts in one prompt, so that the model can compare them and extract the fields at once",
-   "Ask the model to remember each contract's fields in the same response, and list them at the end",
-   "Summarise each contract to one line before extraction, which keeps the prompts small and cheap"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Process independent documents separately and aggregate in code.",
-  "rationale": [
-   "Correct: Isolating each document avoids cross-contamination, and code handles the aggregation.",
-   "Incorrect: More contracts increase the mixing problem.",
-   "Incorrect: This relies on the model to keep many documents apart in a single output, which is the cause of the errors.",
-   "Incorrect: A one-line summary discards the details that extraction needs."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-30",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: agent evaluation. A new release of the agent reduces average cost by 30%, and the team celebrates. A deeper analysis shows that the share of conversations ending in correct resolution fell from 91% to 84%. How should the team interpret this?",
-  "choices": [
-   "Cost is the primary measure, so the release is a success and should be rolled out to everyone",
-   "Weigh the saving against quality: a seven-point drop in resolution is a regression that needs investigation",
-   "The evaluation is probably wrong, since the cost went down, and should be repeated with a new sample",
-   "Resolution rates do not matter if the cost falls, because the saving can fund more human agents"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Evaluate cost together with quality; a cheaper but less effective agent is not an improvement.",
-  "rationale": [
-   "Incorrect: A cheaper agent that resolves fewer cases may increase total cost through escalations and repeat contacts.",
-   "Correct: The trade-off needs explicit assessment against targets, and the cause should be found.",
-   "Incorrect: A measured drop on a labelled set is evidence to take seriously.",
-   "Incorrect: Resolution is the purpose of the agent."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-31",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-support",
-  "stem": "A polite customer with a delivered, damaged order of EUR 45 writes: \"Please refund this, and I would like to talk to a person.\" The sentiment score is neutral, and an extra rule escalates chats with a sentiment score below -0.4. What should the agent do?",
-  "choices": [
-   "Call escalate_to_human now, because an explicit request for a person requires immediate escalation",
-   "Issue the EUR 45 refund first so that the chat counts as resolved, and then offer a human agent",
-   "Ask why a person is needed, and escalate only if the answer shows that the case is outside policy",
-   "Continue the chat, because the sentiment score is above -0.4 and the escalation rule does not apply"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "The policy escalates an explicit request for a person immediately, even when the refund fits the EUR 100 limit. Refunding first would help the resolution rate but breaks the policy, and questioning the customer delays the handoff. The sentiment rule is the known weakness: it misses polite customers who ask for a person.",
-  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat"
- },
- {
-  "id": "5.1.1-32",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-support",
-  "stem": "The agent must escalate a EUR 140 refund request, which is above its EUR 100 limit. Human agents see only the reason and summary, together limited to 1,500 characters, and have about 6 minutes per ticket. Which handoff content should you require in escalate_to_human?",
-  "choices": [
-   "A model-written account of the complaint and the customer mood, without identifiers, so that the human agent reads one clear story",
-   "The last customer message and the order ID only, so that the human agent verifies the whole case again from the very start",
-   "Client ID, order ID, tool-verified delivery state, refund IDs already issued, the escalation reason and actions tried",
-   "Client ID, order ID and a recommended refund amount, so that the human agent can approve the refund with a single click"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Human agents see only the reason and summary within 1,500 characters and have about 6 minutes, so the handoff must be compact and complete: identifiers, verified tool facts and actions already taken, such as refund IDs. A story without identifiers or a bare last message forces the agent to repeat lookups. A recommendation alone hides the verified facts the agent needs to decide.",
-  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
- },
- {
-  "id": "5.1.1-33",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-support",
-  "stem": "The service sends only the last 20 messages of a chat to the model, and chats run 40 to 60 messages. In chats longer than 25 messages, the agent asks again for the order number and calls get_order_status, which is billed per call, a second time for the same order. Which change should you make?",
-  "choices": [
-   "Raise the window from the last 20 messages to the last 40 messages so that most of the chat stays in the model context",
-   "Let the model summarize the whole chat after every 10 messages and replace all older messages with that summary text",
-   "Cache each get_order_status result for ten minutes so that repeated calls cost nothing, and change nothing else in the service",
-   "Keep the 20-message window and send a compact case record from the service with each request: IDs, verified status, refunds"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "The cause is the service sending only the last 20 messages, so facts from early in the chat drop out. A compact case record kept by the service keeps the key facts without resending 3,000-token get_order results. A 40-message window still cuts chats of 40 to 60 messages, model summaries are lossy and can drop IDs, and a cache hides the repeated call but not the lost order number.",
-  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
- },
- {
-  "id": "5.1.1-34",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "multi",
-  "case": "C-support",
-  "stem": "The helpdesk API returns HTTP 500 for 0.8 percent of escalate_to_human calls, and the chat widget allows 30 seconds per reply. The customer must not be left without an answer, and a handoff must not be lost. Which two changes should you make so that these chats are handled reliably? Select 2.",
-  "choices": [
-   "Have the service retry once and, if the call still fails, store the handoff data in a durable queue that creates the ticket later",
-   "Let the model call escalate_to_human again after every failure until it succeeds, without a limit on the number of calls",
-   "Send a fixed message from the service that tells the customer a human will follow up and shows the support phone number",
-   "Allow the model to approve refunds above EUR 100 while the helpdesk is unavailable",
-   "Tell the customer that the case is resolved and close the chat, so that no unresolved ticket remains"
-  ],
-  "answer": [
-   0,
-   2
-  ],
-  "explanation": "A failed handoff must neither be lost nor leave the customer in silence: a bounded retry plus a durable queue keeps the case, and a fixed message from the service stays accurate. Unlimited retries by the model can exceed the 30-second widget window, and letting the model approve refunds above EUR 100 or claim a resolution breaks the policy.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
- },
- {
-  "id": "5.1.1-35",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "Replies for distributor agreements, which can list up to 60 parties, are cut off in the middle of the parties list. max_tokens is set to 2,048 and the record is returned through strict tool use. Which design should you use?",
-  "choices": [
-   "Close the open brackets of a cut-off reply with a repair step and then validate the repaired record",
-   "Check stop_reason on every reply, treat max_tokens as a failure and retry with a limit sized for 60 parties",
-   "Keep max_tokens at 2,048 because strict mode guarantees that the record is always complete",
-   "Tell Claude to list only the first 20 parties in the reply so that it fits in 2,048 tokens"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A reply that stops at max_tokens can be incomplete and fail the schema, and the documented remedy is to retry with a higher max_tokens. Repairing the brackets would silently deliver a record with missing parties, strict mode does not remove the token limit, and listing only 20 parties drops data that the contract management system needs.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
- },
- {
-  "id": "5.1.1-36",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "An 80-page contract (about 60,000 tokens of text, well within the context window) has a renewal clause on page 70 that depends on a definition on page 3, and an amendment replaces a clause. Which approach should you use?",
-  "choices": [
-   "Search the contract for keywords such as renewal and liability and send only the pages that match",
-   "Split the contract into 10-page chunks, extract each chunk separately and keep the first non-null value of each field",
-   "Summarize each 10-page chunk first and then extract the record from the summaries of all chunks",
-   "Send the whole contract text with page markers in one request, placed before the instructions"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "At about 60,000 tokens the contract fits in the context window, so one request can see the definition, the renewal clause and the amendment together. Chunks each see a fragment, and keeping the first non-null value can keep a clause that a later amendment has replaced, while keyword pages and summaries drop the definitions that the clauses depend on. The docs advise putting long documents before the instructions and the query.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/long-context-tips"
- },
- {
-  "id": "5.1.1-37",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "multi",
-  "case": "C-extract",
-  "stem": "About 600 contracts are processed each night and the file must reach the ERP by 06:00; cost matters. About 150 contracts a day are processed on a review screen that must show the record within 30 seconds. Which two design decisions should you make? (Select 2)",
-  "choices": [
-   "Send the 150 daily review-screen requests through the Message Batches API as well to get the same discount",
-   "Read the batch results in the order in which the requests were submitted",
-   "Submit the nightly requests through the Message Batches API and set custom_id to the contract identifier",
-   "Use the synchronous API for the nightly run because batches do not support structured outputs",
-   "Re-submit the contracts whose batch result is errored or expired instead of failing the whole file"
-  ],
-  "answer": [
-   2,
-   4
-  ],
-  "explanation": "The nightly path is not urgent and cost matters, so the Message Batches API (50 percent cheaper, most batches finish within an hour) fits, and because results can come back in any order they must be matched by custom_id. Each request has its own result type, so errored or expired ones can be re-submitted without failing the file. The review screen needs an answer within 30 seconds while a batch can take up to 24 hours, and batches do support structured outputs.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
- },
- {
-  "id": "5.1.1-38",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-context",
-  "stem": "A developer just merged the billing part of a migration after a session with three days of history and now has an unrelated storefront bug. What should the developer do before starting the storefront bug?",
-  "choices": [
-   "Continue in the same session, because Claude Code already knows the repository",
-   "Run /compact in the same session and then describe the storefront bug",
-   "Run /clear, or start a new session, and describe the storefront bug there",
-   "Fork the session with /branch and describe the storefront bug in the fork"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "The storefront bug is unrelated to three days of billing history, so a fresh context keeps old conversation from crowding out the files needed next and from costing tokens on every message. /clear saves the previous session, so the billing work can still be resumed. A summary or a fork still carries the billing history into an unrelated task.",
-  "ref": "https://code.claude.com/docs/en/sessions"
- },
- {
-  "id": "5.1.1-39",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-context",
-  "stem": "A developer must learn how billing/pricing, an undocumented module of about 150 files, calculates discounts, while a refactoring session on another module continues. Which approach avoids filling the context of the refactoring session?",
-  "choices": [
-   "Read the 150 files in the refactoring session and run /compact afterwards",
-   "Ask Claude Code to explore the module in a subagent and return a short summary",
-   "Paste the most important pricing files into the prompt of the refactoring session",
-   "Add the pricing directory to the project CLAUDE.md so that it loads at launch"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A subagent works in its own context window, so the file reads stay there and only a summary comes back to the refactoring session. Reading 150 files in the main session fills the context first, and /compact then reduces it only after the damage is done. Pasting files still adds them to the main context, and CLAUDE.md is for stable conventions, not for exploration of one module.",
-  "ref": "https://code.claude.com/docs/en/context-window"
  },
  {
   "id": "5.1.1-40",
@@ -942,46 +161,6 @@
   "ref": "https://code.claude.com/docs/en/sessions"
  },
  {
-  "id": "5.1.1-42",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-context",
-  "stem": "In a two-day billing session, Claude Code proposes method names that were rejected on day one and re-reads files that it already summarized. The developer has corrected the same mistake three times. What should the developer do next?",
-  "choices": [
-   "Correct the mistake a fourth time and add that earlier decisions must not change",
-   "Run /resume on the same session so that Claude Code reloads the earlier decisions",
-   "Save the agreed decisions to a notes file, run /clear and restart from that file",
-   "Run /compact without instructions and continue with the corrections in that session"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Rejected names returning and files being re-read are signs of drift, and the conversation now contains three failed corrections that Claude Code keeps re-reading. Writing the decisions to a file and starting a clean session with one better prompt works better than a fourth correction. /resume restores the same conversation, and /compact would keep a summary of the failed attempts in the same session.",
-  "ref": "https://code.claude.com/docs/en/best-practices"
- },
- {
-  "id": "5.1.1-43",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "multi",
-  "case": "C-context",
-  "stem": "A refactoring session in billing/ runs for several days and is compacted automatically. The root CLAUDE.md and a CLAUDE.md in billing/ were both loaded earlier, and some rules were given only in chat. Which two statements about what happens to instructions are correct? Select 2.",
-  "choices": [
-   "Every correction typed in the conversation is kept word for word in the summary",
-   "The root CLAUDE.md is re-read from disk, but a rule given only in chat may be lost",
-   "A CLAUDE.md in billing/ that loaded earlier is removed for the rest of the session",
-   "A CLAUDE.md in billing/ loaded earlier is summarized away and reloads on demand",
-   "Resuming the session later starts with only the CLAUDE.md files and no earlier messages"
-  ],
-  "answer": [
-   1,
-   3
-  ],
-  "explanation": "Project-root CLAUDE.md is re-injected from disk after compaction, so rules that must persist belong in a file, not in chat. Nested CLAUDE.md files load into the message history, so compaction summarizes them away, and they load again on demand. Summaries do not keep corrections word for word, and a resumed session restores the conversation from the last compaction summary onward.",
-  "ref": "https://code.claude.com/docs/en/context-window"
- },
- {
   "id": "5.1.1-44",
   "obj": "5.1.1",
   "difficulty": "medium",
@@ -999,63 +178,6 @@
   ],
   "explanation": "claude --resume with a session name resumes that session directly, and the developer named it tax-migration. claude --continue reopens the most recent session in the directory, which is the hotfix session from yesterday afternoon, and with --fork-session it would copy that hotfix conversation instead. A new session has no memory of the earlier conversation.",
   "ref": "https://code.claude.com/docs/en/sessions"
- },
- {
-  "id": "5.1.1-45",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-tools",
-  "stem": "Developers usually run incident queries against the reporting database in the main session, and after a few queries the context is full of result rows, although an incident-analysis subagent exists. How should the platform team keep the large query results out of the main context of incident sessions?",
-  "choices": [
-   "Raise the MCP output token limit so that each query returns all rows in a single result",
-   "Run /compact after each query to summarize the rows that have entered the conversation",
-   "Delegate the queries to the incident-analysis subagent, which returns only a summary",
-   "Add a CLAUDE.md instruction that each query must end with a limit of ten rows"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "A subagent works in its own context window and returns only its final summary, so the thousands of rows stay out of the main session while the findings come back. Raising the output limit puts even more rows into the context, and /compact runs only after the rows have already entered it and loses detail. A ten-row limit is advisory and would hide the rows that an incident analysis needs.",
-  "ref": "https://code.claude.com/docs/en/sub-agents"
- },
- {
-  "id": "5.1.1-46",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-support",
-  "stem": "An audit shows that a rule that escalates chats with a sentiment score below -0.4 missed polite customers who asked for a person. Frustrated customers whose damaged-item refunds fit the policy were also escalated, which lowers the 70 percent resolution target. Which change should you make?",
-  "choices": [
-   "Lower the sentiment threshold to -0.2, so that more polite customers with a negative tone reach a human agent in the helpdesk",
-   "Replace the sentiment rule with explicit triggers from the policy and examples of polite requests for a person",
-   "Keep the sentiment rule and add a code check for the words human and agent, so that these two words always trigger escalation",
-   "Raise the sentiment threshold to -0.6, so that fewer customers who fit the policy are escalated to a human agent in the helpdesk"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "The sentiment score measures tone, not the reasons the policy gives for escalation, so moving the threshold either way trades one error for the other. Explicit criteria with examples cover a request for a person in any wording and leave frustrated customers with fitting refunds in the chat. A keyword check misses phrases such as asking for a colleague.",
-  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing"
- },
- {
-  "id": "5.1.1-47",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-support",
-  "stem": "It is 21:30 CET. A customer with a pending damaged-item refund writes: \"I would like to speak to a person.\" Humans pick up escalated chats within 2 minutes during office hours (08:00 to 18:00 CET). What should happen?",
-  "choices": [
-   "Call escalate_to_human with a summary, then let the service tell the customer that a colleague picks up the case from 08:00 CET",
-   "Call escalate_to_human with a summary, then tell the customer that a human agent will join the chat within about 2 minutes",
-   "Skip the escalation outside office hours and finish the refund, because no human agent is available to take the ticket right now",
-   "Ask the customer to write again during office hours, without creating a ticket, so that the helpdesk queue stays small tonight"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "The policy escalates an explicit request for a person immediately, so the ticket is created now with its summary, and the customer is told the truth about when a human can respond. Promising 2 minutes is false outside office hours, and skipping the ticket or sending the customer away breaks the policy and loses the case.",
-  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
  },
  {
   "id": "5.1.1-48",
@@ -1077,101 +199,6 @@
   "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
  },
  {
-  "id": "5.1.1-49",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-support",
-  "stem": "The agent has a target of 95 percent escalation accuracy. You must show whether it meets the target before and after each change to the prompt or the service. A past audit of 2,000 chats produced labelled examples of correct and wrong escalations. Which approach should you use?",
-  "choices": [
-   "Compare the share of chats resolved without a human each week, because a higher resolution rate shows that escalations are accurate",
-   "Ask a Claude model to rate the friendliness of each live reply on a scale of 1 to 5 and average the scores over each week of chats",
-   "Replay labelled chats, such as those of a past audit, with mocked tools, and compare each outcome with the policy label",
-   "Read 20 random chats from the log each month and estimate the accuracy of the escalation decisions from the few that you read"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "An eval needs a fixed set of cases with a known correct outcome, so that each change is compared on the same chats, and mocked tools keep the replay from issuing real refunds. Counting missed and unneeded escalations separately shows which kind of error a change causes. The resolution rate can rise because the agent should have escalated, friendliness is not accuracy, and 20 chats a month are too few to see a change.",
-  "ref": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
- },
- {
-  "id": "5.1.1-50",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "The nightly batch of 600 requests was submitted at 22:00. At 05:00 the results of 480 requests are in, the ERP file is due at 06:00, and a contract must never be dropped silently. Which action should the service take?",
-  "choices": [
-   "Wait until all 600 results are in and send the file late, because a complete file is better than a partial one for the treasury forecast",
-   "At a cut-off before 06:00, cancel the batch, build the file from the valid results, report missing contracts to the alerting system and resubmit them",
-   "Submit all 600 contracts again through the synchronous API now and build the file from whichever answers arrive first, to keep the deadline",
-   "Build the file from the 480 results and leave the other 120 contracts out without a message, because they remain in the batch"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A batch can take up to 24 hours and may be slowed by demand, so the service needs its own cut-off; a canceled batch ends with the results that were already processed, and requests that were never sent are not billed. A contract without a result must never be dropped silently, so each one is reported with a reason and submitted again. Waiting breaks the 06:00 deadline, and resubmitting everything synchronously pays twice for work that is largely done.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
- },
- {
-  "id": "5.1.1-51",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "A scanned file with an empty text layer reached the service by mistake. Claude returned a schema-valid record with effective_date 1970-01-01, contract_type other and the other nullable fields null. The contract management system requires effective_date. Which change should you make?",
-  "choices": [
-   "Make effective_date nullable so that Claude can leave it empty when the text contains no date",
-   "Tell Claude in the prompt to return an error message instead of a record when the contract text is empty or unreadable",
-   "Raise max_tokens so that Claude can read the page markers and find the date in the text",
-   "Check the amount of text per page in code before the call and fail the file with a reason code for the alerting system"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "The downstream system requires effective_date, so with no text Claude can only invent a value, and the schema accepts 1970-01-01 because it is a valid date. A check before the call is deterministic, costs no tokens and gives the alerting system the reason, so that the team that handles scans can act. A prompt instruction is a request and not a guarantee, a nullable effective_date would be rejected by the downstream system, and max_tokens has no effect on a missing text layer.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
- },
- {
-  "id": "5.1.1-52",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-extract",
-  "stem": "The 600 nightly requests are sent through the Message Batches API. Each request starts with the same instructions and examples, about 6,000 tokens, followed by the text of one contract. Cost matters. Which change should you make to the requests?",
-  "choices": [
-   "Mark the end of the shared instructions and examples with cache_control and use the 1-hour cache duration",
-   "Mark the end of the contract text with cache_control so that each contract is cached",
-   "Place the instructions and examples after the contract text so that the longest part of the prompt can be cached",
-   "Skip caching, because the Message Batches API runs requests concurrently and cannot use a prompt cache"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Caching works with batches, but a hit needs an identical prefix, so the shared block comes first and the contract text, which differs for every request, comes after it. Batches can run longer than 5 minutes and in any order, so the docs suggest the 1-hour duration and describe hits as best effort. Caching the contract text caches nothing that is reused, and moving the shared block behind it makes the prefixes differ.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
- },
- {
-  "id": "5.1.1-53",
-  "obj": "5.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-context",
-  "stem": "A developer has just converted billing/pricing to TaxService in a 40-minute session after agreeing a conversion recipe with Claude Code. Context usage is low. The next module, billing/invoicing, uses the same recipe. What should the developer do?",
-  "choices": [
-   "Run /clear and describe the recipe again in the new session",
-   "Fork the session with /branch for every remaining module",
-   "Start a subagent and ask it to follow the recipe from the earlier conversation",
-   "Continue in the same session and name billing/invoicing as the next task"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "The next task is closely related and depends on the recipe that already sits in the conversation, while the context is far from full, so continuing is the cheapest and most reliable step. Clearing would force the developer to rebuild the recipe. A subagent starts with a fresh context and does not know the recipe unless the prompt spells it out, and forking adds sessions without a reason.",
-  "ref": "https://code.claude.com/docs/en/sessions"
- },
- {
   "id": "5.1.1-54",
   "obj": "5.1.1",
   "difficulty": "easy",
@@ -1188,63 +215,6 @@
    0
   ],
   "explanation": "The rewind menu restores both the tracked file edits and the conversation to an earlier prompt, which is what the situation needs. Compacting keeps a summary of the failed attempt and leaves the 30 edits in place. Clearing drops the conversation but not the edits, and a subagent adds a new context for a task that rewind does directly.",
-  "ref": "https://code.claude.com/docs/en/checkpointing"
- },
- {
-  "id": "5.1.1-55",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-context",
-  "stem": "A developer wants to convert billing/pricing and the warehouse/ repository classes at the same time, in two Claude Code sessions on one laptop, and the edits must not collide in the working directory. Which setup should the developer use?",
-  "choices": [
-   "Two sessions in the same checkout, each told to stay out of the other module",
-   "Two git worktrees of the repository, with one session in each",
-   "One session that is resumed with claude --continue in two terminals",
-   "One session that forks itself with /branch for the second module"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A worktree is a separate working directory with its own files and branch, so each session edits its own copy and the changes meet only when the branches are merged. Two sessions in one checkout still write to the same files, and an instruction to stay out of a module is only context. Resuming one session twice writes to one transcript, and a fork copies the conversation but not the working directory.",
-  "ref": "https://code.claude.com/docs/en/worktrees"
- },
- {
-  "id": "5.1.1-56",
-  "obj": "5.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-context",
-  "stem": "A developer's investigation session has run for three hours, and about half of the context is full-suite test output and file reads. The developer will continue the same investigation for another hour and wants to keep the findings about 400 call sites. Which action should the developer take?",
-  "choices": [
-   "Run /clear and ask Claude Code to remember the findings from before",
-   "Wait for automatic compaction and let Claude Code decide what to keep",
-   "Run /compact with instructions to keep the call-site findings and open questions",
-   "Run /resume so that the session reloads only the findings of the investigation"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "The work continues in the same direction, so the findings must stay in context while the bulky output is condensed, and compact accepts instructions that steer the summary. Clearing loses the conversation, and Claude Code has no memory of it afterward. Automatic compaction decides for itself what matters, and resuming restores the whole conversation instead of shrinking it.",
-  "ref": "https://code.claude.com/docs/en/context-window"
- },
- {
-  "id": "5.1.1-57",
-  "obj": "5.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-context",
-  "stem": "Early in a two-day billing session, a developer and Claude Code agreed 12 naming decisions word for word. Since then the full test suite has run three times and printed thousands of lines, and the context is filling up. The developer wants to keep the decisions intact and condense only the later part of the conversation. Which action should the developer take?",
-  "choices": [
-   "Run /rewind, select the first prompt after the decisions, and choose Summarize from here",
-   "Run /rewind, select the first prompt after the decisions, and choose Summarize up to here",
-   "Run /rewind, select the same prompt, and choose Restore conversation",
-   "Run /clear and ask Claude Code to recall the decisions from the previous session"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Summarize from here compresses the conversation from the selected prompt forward and leaves the earlier messages, including the decisions, as they are. Summarize up to here does the opposite and condenses the decisions while keeping the test output. Restoring the conversation discards the later work, and a cleared session has no memory of the earlier one.",
   "ref": "https://code.claude.com/docs/en/checkpointing"
  },
  {
@@ -1267,9 +237,766 @@
   "ref": "https://code.claude.com/docs/en/sessions"
  },
  {
-  "id": "5.1.1-59",
+  "id": "5.1.1-x01",
   "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer resumes a named Claude Code session on Monday with claude --resume. On Friday the session analyzed 300 files of a module, and over the weekend teammates merged commits that changed 12 of those files. The resumed conversation still holds the Friday tool results. What should the developer do to restore an accurate state without repeating the prior work?",
+  "choices": [
+   "Continue right away, because the resumed session reloads the tool results and they match the current files",
+   "Start a new session and ask Claude to read all 300 files again so that every result is current",
+   "Tell Claude which 12 files changed since Friday, for example from git diff, and have it re-read only those",
+   "Run /compact at the start of the resumed session so that the summary refreshes the file contents"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A resumed session restores the conversation history, including earlier tool calls and their results, so the Friday reads of the 12 changed files are now stale. Injecting the list of changed files and re-reading only those files corrects the state while the analysis of the other 288 files is reused. A new session that re-reads all 300 files would be accurate but repeats the work, and /compact only summarizes the existing history without reading any file again.",
+  "ref": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "id": "5.1.1-x02",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A team often resumes long Claude Code sessions after other developers have merged changes. Each resumed session should receive, automatically and before the first prompt, the current branch and the files changed by commits merged in the last 24 hours. Nobody should have to type this. Which mechanism fits?",
+  "choices": [
+   "A PostToolUse hook that runs git diff after each Edit call and prints the changed paths",
+   "A SessionStart command hook that prints the branch and changed files; it also fires on resume",
+   "Running /compact before exiting, with instructions to list the changed files in the summary",
+   "Running /export before exiting so that the saved transcript lists the changed files"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "SessionStart hooks run again when a session is resumed, with source set to resume, and Claude Code adds the plain-text stdout of the hook to the context, so the current state is injected without manual typing. A PostToolUse hook fires only after tool calls during the session, not when it starts. /compact and /export run before exiting, so they cannot know about changes that other developers merge later, and an exported transcript is not loaded into the resumed session.",
+  "ref": "https://code.claude.com/docs/en/hooks"
+ },
+ {
+  "id": "3.1.1-26",
+  "obj": "5.1.2",
   "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: Claude Code workflows. A developer asks Claude to understand how authentication works in a 2-million-line repository, and then reference every file in the auth directory in the prompt. The session becomes slow, and answers get vague. What is a better approach?",
+  "choices": [
+   "Reference the whole repository in the prompt, so that nothing relevant to authentication is missed by Claude",
+   "Let Claude search for entry points, or delegate exploration to a subagent that returns a summary with references",
+   "Ask Claude to read all files alphabetically until it finds the code that deals with authentication in the system",
+   "Split the repository across several sessions and ask each of them the same question about authentication"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Explore large codebases through targeted search and delegated exploration, not by loading everything.",
+  "rationale": [
+   "Incorrect: More files in the prompt increase noise and fill the context without improving focus.",
+   "Correct: Targeted search finds what matters, and a subagent keeps the raw exploration out of the main session.",
+   "Incorrect: Alphabetical reading is inefficient and fills the context with irrelevant code.",
+   "Incorrect: Repeating the question in several sessions multiplies cost without synthesising the result."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.2-x01",
+  "obj": "5.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "In a Claude Code session with the Glob and Grep tools enabled, a developer asks how the function applyLateFee is used in a repository of 9,000 files. Claude has not opened any file yet. Which first step builds understanding while using the least context?",
+  "choices": [
+   "Grep for applyLateFee in files_with_matches mode, then Read only the files it lists",
+   "Read each file in the src directory in order until all the calls have been found",
+   "Glob for **/* to list every file, then Read the files that changed most recently",
+   "Read the repository root directory so that Claude sees all file contents at once"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Grep searches file contents, and its default files_with_matches mode returns only paths, so Claude learns which files matter before it spends context on reading them. Reading files one by one, or reading the most recently changed files, loads many irrelevant files into context. The Read tool reads files, not directories, so reading the root directory does not return the repository contents.",
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "5.1.2-x02",
+  "obj": "5.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "With the Glob and Grep tools enabled, Claude runs Glob with the pattern **/*.java in a repository of 6,000 Java files to find the classes that handle invoices. The result shows a truncation flag. What should Claude do next?",
+  "choices": [
+   "Treat the returned files as the most relevant matches, because Glob ranks results by relevance",
+   "Read all the returned files first and then run the same Glob pattern again",
+   "Conclude that the other files are left out because they are listed in .gitignore",
+   "Narrow the search, for example Glob **/*Invoice*.java or Grep for the class name"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Glob results are sorted by modification time and capped at 100 files, and the truncation flag tells Claude that the cap was hit, so it should narrow the pattern. The returned files are the most recently modified ones, not the most relevant ones, and repeating the same pattern returns the same capped list. Glob does not respect .gitignore by default, so ignored files are not the reason for the truncation.",
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "5.1.2-x03",
+  "obj": "5.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Claude Code must find why one batch job failed. The job wrote a 40 MB text log, and each error line contains the string BATCH_ABORT. The developer wants to keep the context window free for the rest of the investigation. Which approach should Claude use?",
+  "choices": [
+   "Read the whole log in one call with allow_large set to true so that no line is missed",
+   "Glob for *.log to list the job logs, then Read each log from its first line onward",
+   "Grep for BATCH_ABORT in content mode, then Read small line ranges around each hit",
+   "Read the log without parameters and work from the first page that the tool returns"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Grep in content mode returns the matching lines with line numbers, and Read with offset and limit then loads only the surrounding lines, which keeps the context small. Reading the whole file with allow_large is possible, but it sizes the read against the remaining context window and suits only a request for the entire file. A plain Read of a file this large returns only a first page or an error, so the failure lines may never be seen.",
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "5.1.2-x04",
+  "obj": "5.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Claude Code must learn an undocumented module of about 400 files without filling its context window. Which TWO practices build understanding incrementally? (Select 2)",
+  "choices": [
+   "Read every file in the module first so that later questions need no tool calls",
+   "Use Glob to list candidate files and treat names, paths and sizes as signals",
+   "Re-read the same files at each step so that their contents stay in recent context",
+   "Use Grep to narrow the candidates to the files that contain the relevant symbols",
+   "Request Grep content output with wide context lines for every match in the module"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Anthropic describes just-in-time exploration in which an agent keeps lightweight references such as file paths and uses glob and grep to load only what it needs, with names, sizes and timestamps as signals of relevance. Glob and Grep narrow the candidate set before any Read call spends context. Reading all 400 files up front, re-reading files, or dumping wide content output for every match fills the context with material that is not yet known to be relevant.",
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "id": "5.1.2-x05",
+  "obj": "5.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer asks Claude Code how warehouse/ reserves stock for an order. Nobody on the team knows this code, and warehouse/ has about 1,200 files. The developer wants room left in the context for the redesign that follows. Which exploration approach should Claude use?",
+  "choices": [
+   "Read all 1,200 files in warehouse/ first, then answer from the complete picture",
+   "Glob for reservation file names, Grep for entry points, then Read only the matches",
+   "Read every utility file in shared/ first, because the other sub-projects depend on it",
+   "Ask the developer to describe the module in CLAUDE.md before Claude opens any file"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Narrowing with Glob and Grep before reading builds understanding step by step and loads only the files that matter, which leaves context for the redesign. Reading all 1,200 files, or all of shared/, fills the context with unrelated code before Claude knows what is relevant. A CLAUDE.md description is not available here, because nobody on the team understands the module.",
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+  "case": "C-context"
+ },
+ {
+  "id": "5.1.2-x06",
+  "obj": "5.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Claude Code runs with the Glob and Grep tools enabled. To find where the flag checkout_v2 is set, Claude runs Grep for checkout_v2 over storefront/ and gets no matches. The build reads the flag from storefront/generated/flags.json, a file listed in .gitignore. What explains the result, and what should Claude do?",
+  "choices": [
+   "Grep skips gitignored files; Claude should pass the path of flags.json directly to Grep",
+   "The underscore is a regex metacharacter; Claude should escape it and search again",
+   "The flag is unused; Claude should report it as dead code and continue elsewhere",
+   "Grep searches only files tracked in git; Claude should commit the generated file first"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Grep respects .gitignore, so gitignored files such as generated/flags.json are skipped, and Claude searches such a file by passing its path directly. Glob, by contrast, does not respect .gitignore by default and would list the file. The underscore is not a regex metacharacter, the build reading the flag shows that it is in use, and committing a generated file only to search it changes the repository for no reason.",
+  "ref": "https://code.claude.com/docs/en/tools-reference",
+  "case": "C-context"
+ },
+ {
+  "id": "5.1.2-x07",
+  "obj": "5.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Before planning the replacement of TaxHelper, a developer asks Claude Code how widely TaxHelper is used across billing/, warehouse/, storefront/ and shared/. A first estimate suggests several thousand matching lines. The session has the Grep tool enabled. Which first step shows the scope while protecting the context window?",
+  "choices": [
+   "Grep for TaxHelper in content mode with ten lines of context around every match",
+   "Glob for *TaxHelper* in all four sub-projects and Read each file that it returns",
+   "Read the TaxHelper class itself and infer the callers from its public methods",
+   "Grep for TaxHelper in count mode for matches per file and a total, then drill down"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Grep count mode returns the number of matches per file plus a total, so Claude learns where usage concentrates without loading thousands of lines, and then searches or reads the busiest areas in detail. Content mode with ten lines of context for every match would flood the context. Glob matches file names, not file contents, so it finds files named after TaxHelper rather than its callers, and the class itself does not reveal who calls it.",
+  "ref": "https://code.claude.com/docs/en/tools-reference",
+  "case": "C-context"
+ },
+ {
+  "id": "1.1.1-24",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: code review agent. A coordinator runs three subagents (security, performance, style) on a pull request with 80 files. Each subagent re-reads the same files and writes overlapping notes, and the coordinator's context fills with their raw output. Which design improves this?",
+  "choices": [
+   "Run the subagents one after another, so that later ones see the earlier outputs in full context",
+   "Merge the three subagents into one agent with a single long prompt that covers all three concerns at once",
+   "Ask each subagent to return the full contents of every file it reviewed, so that nothing is lost in the handoff",
+   "Have each subagent write structured findings to a shared store and return a short summary, read by reference"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Keep bulk data out of the coordinator's context: share by reference and return summaries.",
+  "rationale": [
+   "Incorrect: Sequential runs keep all raw output in context and make the problem worse.",
+   "Incorrect: One agent loses the parallelism and focus of specialised reviewers and still fills its context.",
+   "Incorrect: This increases the volume the coordinator has to process.",
+   "Correct: Bulk data stays outside the coordinator's context while the important results remain accessible and structured."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "1.1.1-39",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-support",
+  "stem": "A customer with a delivered, damaged EUR 85 order asks for a refund and also asks how the 40-page returns policy handbook treats a bundled item. The chat is already 40 to 60 messages long. You decide to delegate the handbook lookup to a subagent so that the handbook stays out of the chat context. What should you do?",
+  "choices": [
+   "Start a subagent with the complete 40 to 60 message chat history, and let it look up the handbook, issue the refund and answer the customer",
+   "Start a subagent that receives only the instruction to check the handbook, because a subagent can read the earlier part of the chat itself",
+   "Start a subagent with a brief of the question, the product lines and the delivery date; keep issue_refund in the main loop",
+   "Add the full handbook to the system prompt of the main loop so that every chat can answer such questions without any subagent at all"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A subagent starts with an empty context and works only from the brief the main loop writes, so the brief must carry the question and the order facts it needs, and the subagent should return a short answer instead of the pages it read. The irreversible issue_refund call and the confirmation in the chat stay in the main loop. Passing the full history wastes the isolation, a one-line brief leaves the subagent without facts, and a 40-page prompt adds cost to every chat.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-43",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "About 600 new or amended contracts arrive each night, some with 80 pages. Definitions on early pages affect clauses near the end, and amendments replace clauses. The record has 31 fields. The team wants an orchestrator that delegates the analysis to parallel subagents. Which design should you use?",
+  "choices": [
+   "One subagent per 10-page block of each contract, each receiving its pages and the record schema, with the orchestrator merging the 31 fields",
+   "One subagent per field group, each receiving only the pages that a keyword search finds for its fields",
+   "One subagent per contract, each receiving a summary of the contract that the orchestrator wrote and the schema",
+   "One subagent per contract, each receiving the full text with page markers, the amendments and the instructions in its prompt"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Contracts are independent of each other, so a contract is the natural unit for parallel work. A subagent starts without the conversation of its parent, so everything it needs must be in the prompt it receives: the complete text, which keeps the definition on page 3 visible for a clause on page 70, and the amendments. Page blocks, keyword pages and summaries split or drop the context that the values depend on.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.1.1-45",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-context",
+  "stem": "Before choosing a design for replacing TaxHelper with TaxService, a developer must learn how billing/ and how warehouse/ each use TaxHelper. The two studies do not depend on each other, each one reads many files, and the main session holds the plan for the migration. Which approach should the developer use?",
+  "choices": [
+   "Read both sub-projects in the main session one after the other and then run /compact",
+   "Start one subagent per call site so that all 400 call sites are studied at once",
+   "Start two subagents at the same time, one per sub-project, and ask each for a short summary",
+   "Start one subagent and tell it to study warehouse/ only after billing/ is finished"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Independent investigations that read many files fit subagents, because each reads in its own context window and only a summary returns to the main session that holds the plan. Reading everything in the main session fills it with output that compaction can shrink only afterward. One subagent per call site multiplies cost without a benefit, and one subagent for both studies gives up the parallel work.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-46",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-context",
+  "stem": "In the last hour a developer and Claude Code agreed the exact conversion rules and the exceptions for moving billing/ from TaxHelper to TaxService in one session. The developer now has four tasks. Which task should stay in the main session?",
+  "choices": [
+   "Listing every TaxHelper call site in warehouse/ that passes a rounding argument",
+   "Applying the agreed conversion rules and exceptions to the billing/ call sites",
+   "Running the full test suite and reporting only the tests that fail",
+   "Reviewing the finished diff for missed call sites without changing any file"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Applying the agreed rules depends on a conversation that a subagent has not seen, because a subagent starts with a fresh context and only the prompt content. The call-site search and the full suite produce bulky output that is better kept out of the main context, and a read-only review gains from a fresh reader who did not take part in the decisions.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-47",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-context",
+  "stem": "A developer converted billing/pricing (about 150 files) from TaxHelper to TaxService and wants a read-only review of the result in a subagent. The subagent did not take part in the earlier conversation. Which delegation prompt should the developer write?",
+  "choices": [
+   "Review my changes against the rules that we agreed earlier in this conversation and tell me whether everything looks fine to you",
+   "Read all 150 files in billing/pricing and return the full text of every function that changed so that I can check them myself",
+   "Fix any problems that you find in billing/pricing, run the tests, and send me your complete analysis of the whole module",
+   "Check the billing/pricing diff for leftover TaxHelper calls and changed rounding. Edit nothing. Return at most 15 findings with file and line"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A subagent works only from its prompt, so the prompt must name the scope, the checks, the read-only limit, and the shape of the result so that a short, usable summary comes back. Pointing at rules agreed earlier fails because the subagent never saw them, and a full dump of function text defeats the purpose of keeping the main context small. Asking the subagent to fix problems removes the read-only limit.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-48",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "During a long session a developer told Claude Code that three deprecation warnings in the route-cost code are accepted until next quarter. The developer then asked Claude Code to use a read-only review subagent on the diff, and the reviewer reported those warnings as defects. Which explanation and fix are correct?",
+  "choices": [
+   "The review subagent inherits the conversation only when its tools field is empty, so the tools field should be removed",
+   "The review subagent starts in a fresh context and never sees the conversation, so the warnings belong in the task message or in CLAUDE.md",
+   "The review subagent sees the whole conversation but drops details from early turns, so the warnings should be repeated at the end of every message",
+   "Subagents ignore both CLAUDE.md and the task message, so the accepted warnings must be written in the tools field of the definition"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A subagent does not see the conversation history of the main session. It starts with its own system prompt, the task message that Claude writes for it and the project CLAUDE.md, so anything the developer decided earlier has to be passed on in that message or recorded in CLAUDE.md. Removing the tools field would not add history and would remove the read-only restriction, and the tools field holds tool names, not instructions.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-49",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Before rewriting the route-cost calculation, a developer must understand how it is used in each of six services, about 40 files in total. The investigations are independent, and the developer wants the answers quickly with a small main context. What should the developer do?",
+  "choices": [
+   "Read all 40 files in the main session in plan mode, because plan mode keeps the context small",
+   "Start six subagents that can edit files, so that each begins changing its service while it investigates",
+   "Use one subagent that reads the services one after another and returns the full contents of every file",
+   "Start one subagent per service in parallel, limited to read tools, each returning a short summary"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Independent investigations can run in parallel as separate subagents, each in its own context, and only a summary of each returns to the main session. Read-only tools match the task and prevent six agents from editing code that the team has not planned yet. A single sequential subagent loses the speed gain and returning full file contents defeats the purpose. Plan mode only blocks edits and does not reduce what the main session reads.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-51",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "The team has a read-only review subagent and an incident-analysis subagent. Which task should stay in the main session instead of going to a subagent?",
+  "choices": [
+   "Summarizing the output of a full test run that prints several thousand lines of logs",
+   "Reviewing a finished diff of 40 files against the review checklist with the review subagent",
+   "Renaming one function after the developer chose between three names over ten messages",
+   "Running 15 exploratory queries on the reporting database replica with the incident-analysis subagent"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A small targeted change that depends on a long exchange belongs in the main session, because a subagent starts fresh and would receive only the task message, not the decisions made in the conversation. Verbose output, a self-contained review and a series of exploratory queries are the cases where a subagent keeps the noise out of the main context and returns a short summary.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "3.1.1-11",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: Claude Code context. In one session a developer fixed a login bug, then started a data-export feature, then asked about CI. Answers are now slower and Claude sometimes applies conventions from the login work to the export feature. What is the best approach?",
+  "choices": [
+   "Keep going in the same session, since it contains all of the background that Claude could need",
+   "Clear the context between unrelated tasks, and compact the conversation when a single task runs long",
+   "Restart the editor whenever the topic changes, so that the next task begins with a clean slate",
+   "Repeat all earlier instructions at the start of every new prompt, so that nothing is forgotten"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Clear context between unrelated tasks and compact within long ones.",
+  "rationale": [
+   "Incorrect: Accumulated unrelated context dilutes attention and carries over assumptions that no longer apply.",
+   "Correct: A clean context for each task keeps it focused, and compaction preserves the thread of one long task.",
+   "Incorrect: Restarting the editor does not change what is in the conversation context.",
+   "Incorrect: Repetition adds more to the context and does not remove the stale material."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "3.1.1-12",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: Claude Code workflows. A developer wants to run two Claude Code sessions at once, one implementing a feature and one fixing an unrelated bug, in the same repository. They keep overwriting each other's changes. What is the best setup?",
+  "choices": [
+   "Use separate git worktrees, with one session in each worktree on its own branch",
+   "Run both sessions in the same directory and ask them to commit very often to limit the damage",
+   "Clone the repository twice and copy files between the two clones by hand when the work is done",
+   "Run the sessions one after the other and avoid parallel work on the repository altogether"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Use git worktrees to give parallel sessions isolated working directories.",
+  "rationale": [
+   "Correct: Each session has its own working directory and branch, so edits never collide and branches merge normally.",
+   "Incorrect: Both sessions still edit the same files on disk, so conflicts persist.",
+   "Incorrect: Manual copying is error-prone and loses history.",
+   "Incorrect: Safe but gives up the benefit of parallel work that worktrees allow."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "3.1.1-24",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Scenario: Claude Code workflows. A pull request touches 120 files across four services. A single review session fills its context and misses issues. Which TWO approaches improve the review? (Select 2)",
+  "choices": [
+   "Use subagents to review each service in parallel, each returning a concise findings summary",
+   "Have the main session read all 120 files first so that it has the complete picture",
+   "Split the review into focused passes, for example security, then API changes, then tests",
+   "Ask for a quick overall opinion and skip detailed review to save context",
+   "Paste the diff into the prompt as one large message without file boundaries"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Split large reviews across subagents or focused passes to keep context manageable and analysis sharp.",
+  "rationale": [
+   "Correct: Parallel subagents keep the main context clean and each one can concentrate on its own area.",
+   "Incorrect: Reading everything first exhausts context before analysis starts.",
+   "Correct: Focused passes let each analysis concentrate on one concern instead of everything at once.",
+   "Incorrect: A shallow overall opinion misses the details that review is for.",
+   "Incorrect: A single unstructured block makes it harder to attribute findings and wastes context."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "3.1.1-29",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: Claude Code workflows. Claude implemented a feature in a long session, and the developer wants a thorough review before merging. Which approach most likely finds problems that Claude missed while writing?",
+  "choices": [
+   "Ask the same session 'is this correct?' and accept the answer that it gives after rereading its work",
+   "Start a fresh session or reviewer subagent, give it the diff and requirements, and have it review independently",
+   "Ask Claude to re-read the code once more in the same session, this time with a stricter attitude",
+   "Skip the review, since all of the tests passed and the implementation follows the specification"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Use an independent context for review so that it does not inherit the author's assumptions.",
+  "rationale": [
+   "Incorrect: The session carries the assumptions that produced the code, so it tends to confirm them.",
+   "Correct: An independent context does not share the author's reasoning and is more likely to notice what it overlooked.",
+   "Incorrect: Re-reading in the same context repeats the same blind spots.",
+   "Incorrect: Passing tests show that tested behaviour works, not that the design and the untested paths are sound."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-01",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: long-running support agent. A conversation lasts two hours and has grown to 150,000 tokens, mostly old tool output. Response quality is declining and cost is rising. Which strategy is best?",
+  "choices": [
+   "Delete the oldest 50% of the messages, without analysing which of them contain facts that are still needed",
+   "Summarise completed phases, keep decisions, identifiers and open items, drop stale output, and store key facts externally",
+   "Switch to a smaller model for the rest of the conversation, which lowers the cost of every further call",
+   "Ask the user to start a new conversation and to repeat their situation from the beginning"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Compact deliberately: keep decisions and open items, drop stale output, and externalise key facts.",
+  "rationale": [
+   "Incorrect: Blind deletion can remove the facts that the next steps depend on.",
+   "Correct: This preserves what matters for the next decision and frees the context from material that no longer helps.",
+   "Incorrect: A smaller model does not shorten the context and may reduce quality.",
+   "Incorrect: Pushes the cost of the problem onto the customer."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-02",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: contract review. A 300-page contract is supplied in full. The key instruction, 'flag any clause that exceeds a liability cap of 1 million EUR', sits in the middle of the prompt, and the model frequently overlooks it. What helps most?",
+  "choices": [
+   "Repeat the instruction 30 times throughout the contract, so that the model cannot overlook it",
+   "Put the key instruction at the start or end of the prompt, state it clearly, and restate it in the final request",
+   "Make the instruction longer and more detailed, so that it stands out from the contract text around it",
+   "Lower the temperature to 0, so that the model attends to the whole input in a consistent way"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "In long contexts, place critical instructions at the edges and restate them in the final request.",
+  "rationale": [
+   "Incorrect: Heavy repetition adds noise and cost without a clear gain.",
+   "Correct: Position and clarity matter in long contexts, and the end of the prompt is well attended.",
+   "Incorrect: Length does not improve its salience and may bury the point.",
+   "Incorrect: Temperature does not affect where the model attends in a long input."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-15",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: two agents. A planning agent and an execution agent both append results to the same JSON file. Occasionally the file is corrupted or entries are lost. What is the best fix?",
+  "choices": [
+   "Ask the agents to coordinate through a prompt instruction that says they must avoid writing at the same time",
+   "Use a single writer or a lock, or give each agent its own file and merge the files afterwards",
+   "Increase the file size limit, so that the two agents have enough room for all of their results",
+   "Let the later write always overwrite the earlier one, so that the file reflects the latest state"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Prevent concurrent write conflicts structurally, not through instructions.",
+  "rationale": [
+   "Incorrect: Agents cannot reliably coordinate timing through a prompt.",
+   "Correct: Structural coordination prevents concurrent writes from conflicting.",
+   "Incorrect: Size is not the problem.",
+   "Incorrect: Overwriting loses entries on purpose."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-20",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: long coding session. The developer corrected an assumption about the data model early in the session. After three hours the agent makes the original mistake again. What is the best remedy?",
+  "choices": [
+   "Raise the temperature to encourage new solutions that differ from the earlier mistaken approach in the session",
+   "Compact or restart the context and restate the verified facts near the start, for example in a notes file",
+   "Tell the agent to try harder and to double-check its assumptions about the data model before it continues",
+   "Add more tools, so that the agent can look up the data model whenever it needs to check a detail"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Restate corrected facts in a compact, prominent form instead of hoping they survive a crowded context.",
+  "rationale": [
+   "Incorrect: More randomness does not restore forgotten facts.",
+   "Correct: Verified facts placed prominently are less likely to be lost in a crowded context.",
+   "Incorrect: Motivation does not restore information.",
+   "Incorrect: Tools do not fix lost context."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-22",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: research agent. Tool results from earlier steps (long web pages) stay in context and crowd out recent reasoning. The facts they contained have already been extracted into notes. Which action is most appropriate?",
+  "choices": [
+   "Keep everything in context, because deleting information is always risky and cannot be undone later",
+   "Remove or replace processed tool results with the extracted notes, keeping references to their sources",
+   "Ask the model to ignore the earlier pages, since it then no longer takes them into account",
+   "Double the context limit in the request settings, so that there is room for both pages and reasoning"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Replace processed bulk output with compact notes that keep references to sources.",
+  "rationale": [
+   "Incorrect: Context is a limited resource and stale bulk reduces focus.",
+   "Correct: The useful content is retained in compact form and the source remains traceable.",
+   "Incorrect: The material still occupies the context and still influences attention.",
+   "Incorrect: A larger window does not remove the dilution."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-36",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "An 80-page contract (about 60,000 tokens of text, well within the context window) has a renewal clause on page 70 that depends on a definition on page 3, and an amendment replaces a clause. Which approach should you use?",
+  "choices": [
+   "Search the contract for keywords such as renewal and liability and send only the pages that match",
+   "Split the contract into 10-page chunks, extract each chunk separately and keep the first non-null value of each field",
+   "Summarize each 10-page chunk first and then extract the record from the summaries of all chunks",
+   "Send the whole contract text with page markers in one request, placed before the instructions"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "At about 60,000 tokens the contract fits in the context window, so one request can see the definition, the renewal clause and the amendment together. Chunks each see a fragment, and keeping the first non-null value can keep a clause that a later amendment has replaced, while keyword pages and summaries drop the definitions that the clauses depend on. The docs advise putting long documents before the instructions and the query.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/long-context-tips"
+ },
+ {
+  "id": "5.1.1-38",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-context",
+  "stem": "A developer just merged the billing part of a migration after a session with three days of history and now has an unrelated storefront bug. What should the developer do before starting the storefront bug?",
+  "choices": [
+   "Continue in the same session, because Claude Code already knows the repository",
+   "Run /compact in the same session and then describe the storefront bug",
+   "Run /clear, or start a new session, and describe the storefront bug there",
+   "Fork the session with /branch and describe the storefront bug in the fork"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The storefront bug is unrelated to three days of billing history, so a fresh context keeps old conversation from crowding out the files needed next and from costing tokens on every message. /clear saves the previous session, so the billing work can still be resumed. A summary or a fork still carries the billing history into an unrelated task.",
+  "ref": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "id": "5.1.1-39",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-context",
+  "stem": "A developer must learn how billing/pricing, an undocumented module of about 150 files, calculates discounts, while a refactoring session on another module continues. Which approach avoids filling the context of the refactoring session?",
+  "choices": [
+   "Read the 150 files in the refactoring session and run /compact afterwards",
+   "Ask Claude Code to explore the module in a subagent and return a short summary",
+   "Paste the most important pricing files into the prompt of the refactoring session",
+   "Add the pricing directory to the project CLAUDE.md so that it loads at launch"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A subagent works in its own context window, so the file reads stay there and only a summary comes back to the refactoring session. Reading 150 files in the main session fills the context first, and /compact then reduces it only after the damage is done. Pasting files still adds them to the main context, and CLAUDE.md is for stable conventions, not for exploration of one module.",
+  "ref": "https://code.claude.com/docs/en/context-window"
+ },
+ {
+  "id": "5.1.1-42",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-context",
+  "stem": "In a two-day billing session, Claude Code proposes method names that were rejected on day one and re-reads files that it already summarized. The developer has corrected the same mistake three times. What should the developer do next?",
+  "choices": [
+   "Correct the mistake a fourth time and add that earlier decisions must not change",
+   "Run /resume on the same session so that Claude Code reloads the earlier decisions",
+   "Save the agreed decisions to a notes file, run /clear and restart from that file",
+   "Run /compact without instructions and continue with the corrections in that session"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Rejected names returning and files being re-read are signs of drift, and the conversation now contains three failed corrections that Claude Code keeps re-reading. Writing the decisions to a file and starting a clean session with one better prompt works better than a fourth correction. /resume restores the same conversation, and /compact would keep a summary of the failed attempts in the same session.",
+  "ref": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "id": "5.1.1-45",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Developers usually run incident queries against the reporting database in the main session, and after a few queries the context is full of result rows, although an incident-analysis subagent exists. How should the platform team keep the large query results out of the main context of incident sessions?",
+  "choices": [
+   "Raise the MCP output token limit so that each query returns all rows in a single result",
+   "Run /compact after each query to summarize the rows that have entered the conversation",
+   "Delegate the queries to the incident-analysis subagent, which returns only a summary",
+   "Add a CLAUDE.md instruction that each query must end with a limit of ten rows"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A subagent works in its own context window and returns only its final summary, so the thousands of rows stay out of the main session while the findings come back. Raising the output limit puts even more rows into the context, and /compact runs only after the rows have already entered it and loses detail. A ten-row limit is advisory and would hide the rows that an incident analysis needs.",
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "5.1.1-53",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-context",
+  "stem": "A developer has just converted billing/pricing to TaxService in a 40-minute session after agreeing a conversion recipe with Claude Code. Context usage is low. The next module, billing/invoicing, uses the same recipe. What should the developer do?",
+  "choices": [
+   "Run /clear and describe the recipe again in the new session",
+   "Fork the session with /branch for every remaining module",
+   "Start a subagent and ask it to follow the recipe from the earlier conversation",
+   "Continue in the same session and name billing/invoicing as the next task"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The next task is closely related and depends on the recipe that already sits in the conversation, while the context is far from full, so continuing is the cheapest and most reliable step. Clearing would force the developer to rebuild the recipe. A subagent starts with a fresh context and does not know the recipe unless the prompt spells it out, and forking adds sessions without a reason.",
+  "ref": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "id": "5.1.1-55",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-context",
+  "stem": "A developer wants to convert billing/pricing and the warehouse/ repository classes at the same time, in two Claude Code sessions on one laptop, and the edits must not collide in the working directory. Which setup should the developer use?",
+  "choices": [
+   "Two sessions in the same checkout, each told to stay out of the other module",
+   "Two git worktrees of the repository, with one session in each",
+   "One session that is resumed with claude --continue in two terminals",
+   "One session that forks itself with /branch for the second module"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A worktree is a separate working directory with its own files and branch, so each session edits its own copy and the changes meet only when the branches are merged. Two sessions in one checkout still write to the same files, and an instruction to stay out of a module is only context. Resuming one session twice writes to one transcript, and a fork copies the conversation but not the working directory.",
+  "ref": "https://code.claude.com/docs/en/worktrees"
+ },
+ {
+  "id": "5.1.1-56",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-context",
+  "stem": "A developer's investigation session has run for three hours, and about half of the context is full-suite test output and file reads. The developer will continue the same investigation for another hour and wants to keep the findings about 400 call sites. Which action should the developer take?",
+  "choices": [
+   "Run /clear and ask Claude Code to remember the findings from before",
+   "Wait for automatic compaction and let Claude Code decide what to keep",
+   "Run /compact with instructions to keep the call-site findings and open questions",
+   "Run /resume so that the session reloads only the findings of the investigation"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The work continues in the same direction, so the findings must stay in context while the bulky output is condensed, and compact accepts instructions that steer the summary. Clearing loses the conversation, and Claude Code has no memory of it afterward. Automatic compaction decides for itself what matters, and resuming restores the whole conversation instead of shrinking it.",
+  "ref": "https://code.claude.com/docs/en/context-window"
+ },
+ {
+  "id": "5.1.1-57",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-context",
+  "stem": "Early in a two-day billing session, a developer and Claude Code agreed 12 naming decisions word for word. Since then the full test suite has run three times and printed thousands of lines, and the context is filling up. The developer wants to keep the decisions intact and condense only the later part of the conversation. Which action should the developer take?",
+  "choices": [
+   "Run /rewind, select the first prompt after the decisions, and choose Summarize from here",
+   "Run /rewind, select the first prompt after the decisions, and choose Summarize up to here",
+   "Run /rewind, select the same prompt, and choose Restore conversation",
+   "Run /clear and ask Claude Code to recall the decisions from the previous session"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Summarize from here compresses the conversation from the selected prompt forward and leaves the earlier messages, including the decisions, as they are. Summarize up to here does the opposite and condenses the decisions while keeping the test output. Restoring the conversation discards the later work, and a cleared session has no memory of the earlier one.",
+  "ref": "https://code.claude.com/docs/en/checkpointing"
+ },
+ {
+  "id": "5.1.1-59",
+  "obj": "5.1.3",
+  "difficulty": "easy",
   "type": "single",
   "case": "C-tools",
   "stem": "Before rewriting the route-cost calculation, a developer must find every call site of the deprecated function calculateLegCost across about 800 TypeScript files in the monorepo, grouped by service. How should the developer do this?",
@@ -1284,5 +1011,235 @@
   ],
   "explanation": "A subagent searches in its own context window and returns only its final report, so hundreds of matches and file excerpts stay out of the main session while the grouped list comes back. Searching in the main session fills the context with raw output, and /compact only summarizes it after the damage is done and loses detail. Plan mode controls edits and has no effect on how much search output enters the context.",
   "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.1-19",
+  "obj": "5.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: support agent loop. Each loop call sends a 9,000-token system prompt and 20 tool definitions, followed by the growing conversation. Costs and latency are high. Which change reduces both without altering the agent's behaviour?",
+  "choices": [
+   "Use prompt caching with a breakpoint after the stable prefix (tools and system prompt), keeping that prefix identical between calls",
+   "Shorten the system prompt by removing the examples, and accept a small loss of quality in return for fewer tokens",
+   "Move the tool definitions into the first user message of each call, so that they are sent only once per conversation",
+   "Switch the loop to the Batch API, so that each of the calls is billed at the lower batch rate"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Cache the stable prefix and keep it identical across calls.",
+  "rationale": [
+   "Correct: The shared prefix is read from cache on later calls at lower cost and latency, and behaviour does not change.",
+   "Incorrect: This reduces tokens but changes behaviour, so it is a different trade-off.",
+   "Incorrect: Tools are not defined in messages, and changing the prefix between calls defeats caching.",
+   "Incorrect: Batch processing is asynchronous and unsuitable for an interactive loop."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-06",
+  "obj": "5.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: customer assistant. After adding the current time to the beginning of the system prompt, cache hit rates dropped from 80% to near zero and costs rose. What explains this?",
+  "choices": [
+   "The cache only works for prompts shorter than 1,000 tokens, and the timestamp pushed the prompt over that limit",
+   "The prefix now changes on every request, so no cached prefix can be reused",
+   "The new timestamp format disabled the cache for the whole account until the format is changed back",
+   "The model now needs more tokens to read the timestamp, which makes every request more expensive"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A changing prefix prevents cache reuse; keep stable content at the beginning.",
+  "rationale": [
+   "Incorrect: Cache applies to long prompts, which is where it saves the most.",
+   "Correct: Caching depends on an identical prefix, and a changing first line breaks it for everything that follows.",
+   "Incorrect: The timestamp format is not what matters; any change in the prefix has the effect.",
+   "Incorrect: The timestamp is only a few tokens and does not explain the cost jump."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-07",
+  "obj": "5.1.4",
+  "difficulty": "easy",
+  "type": "multi",
+  "stem": "Scenario: agent platform. The team is trying to understand why cache hits dropped after a release. Which TWO changes in the release would most likely break the reusable prefix? (Select 2)",
+  "choices": [
+   "The order of tool definitions was changed",
+   "A new sentence was added near the top of the system prompt",
+   "A new user message was appended at the end of the conversation",
+   "The assistant's answer from the previous turn was appended to the history",
+   "The application log level was changed"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Changes to tools or the beginning of the system prompt invalidate the cached prefix; appending to the end does not.",
+  "rationale": [
+   "Correct: Tools are part of the prefix, so a change in their order produces a different prefix.",
+   "Correct: A change early in the prefix invalidates the cached content that follows.",
+   "Incorrect: Appending at the end leaves the earlier prefix unchanged.",
+   "Incorrect: Appending history extends the prefix without altering the existing part.",
+   "Incorrect: Logging does not alter the prompt."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-21",
+  "obj": "5.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: multi-turn assistant. To save tokens, a developer removes old tool_result messages from the history but leaves the corresponding assistant tool_use messages in place. The next request fails with a validation error. Why?",
+  "choices": [
+   "Tool_use messages must always be at the start of the history, before any other kind of message",
+   "Each tool_use must be followed by its matching tool_result, so trimming has to keep or remove both together",
+   "The history must be shorter than ten messages, otherwise the request is rejected by the service",
+   "Tool results cannot be removed from the history under any circumstances, even if replaced by a summary"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "When trimming history, keep tool_use and tool_result pairs consistent.",
+  "rationale": [
+   "Incorrect: Tool_use messages appear wherever the model requested them.",
+   "Correct: The protocol requires every tool_use to be answered, so trimming must treat the pair as a unit.",
+   "Incorrect: There is no such message limit rule.",
+   "Incorrect: Pairs can be removed together or replaced by a summary."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-33",
+  "obj": "5.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The service sends only the last 20 messages of a chat to the model, and chats run 40 to 60 messages. In chats longer than 25 messages, the agent asks again for the order number and calls get_order_status, which is billed per call, a second time for the same order. Which change should you make?",
+  "choices": [
+   "Raise the window from the last 20 messages to the last 40 messages so that most of the chat stays in the model context",
+   "Let the model summarize the whole chat after every 10 messages and replace all older messages with that summary text",
+   "Cache each get_order_status result for ten minutes so that repeated calls cost nothing, and change nothing else in the service",
+   "Keep the 20-message window and send a compact case record from the service with each request: IDs, verified status, refunds"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The cause is the service sending only the last 20 messages, so facts from early in the chat drop out. A compact case record kept by the service keeps the key facts without resending 3,000-token get_order results. A 40-message window still cuts chats of 40 to 60 messages, model summaries are lossy and can drop IDs, and a cache hides the repeated call but not the lost order number.",
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "id": "5.1.4-x01",
+  "obj": "5.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer builds a chat feature on the Messages API. In the first request the user gives order number 4471, and Claude confirms it. The second request contains only the new user message, which asks when the order will arrive, and Claude asks for the order number again. What is the cause?",
+  "choices": [
+   "The second request needs prompt caching so that the server keeps the first turn",
+   "max_tokens in the second request is too low to hold the earlier turn",
+   "The API is stateless, so every request must include the earlier turns of the chat",
+   "The system prompt must tell Claude to remember facts from earlier requests"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The Messages API is stateless: it keeps no memory between calls, so the client must send the full conversation history in the messages array of every request. Prompt caching only makes a repeated prefix cheaper and faster; the prefix must still be sent in each request. max_tokens limits the length of the response, and no system prompt instruction can recall content that the request does not contain.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
+ },
+ {
+  "id": "5.1.4-x02",
+  "obj": "5.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A client-side tool loop receives a response with stop_reason tool_use and one get_weather tool_use block. The code runs the tool and sends a new request whose messages hold the original user message, followed by a user message with the tool_result. The API rejects the request. Which change fixes it?",
+  "choices": [
+   "Move the tool_result into the system prompt instead of a user message",
+   "Add a text block before the tool_result that explains what the tool returned",
+   "Send a tools list that contains only the tool that Claude called",
+   "Add the response content unchanged as an assistant message before the tool_result"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Because the API keeps no state, the next request must contain the earlier messages plus the response content unchanged as an assistant message, followed by a user message with a tool_result for each tool_use block. Without the assistant tool_use block, the tool_result has no call to answer. Text must come after the tool_result blocks, not before them, and the follow-up request should use the same tools as the first request.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "5.1.4-x03",
+  "obj": "5.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A team moves a support chat from a scripted bot to the Messages API. In the open chats, the earlier bot replies were written by the old system, not by Claude. Claude must continue each chat with the full context. How should the team pass that history?",
+  "choices": [
+   "Send the old bot replies as assistant messages, with the user turns, in the messages array",
+   "Send only the newest user message, because the API rejects assistant turns that Claude did not write",
+   "Replay each old user turn in a separate request first so that the API stores the chat state",
+   "Put the old bot replies in a tool definition so that Claude treats them as reference data"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The Messages API is stateless, so the client always sends the full conversational history, and earlier assistant turns do not need to originate from Claude; synthetic assistant messages are allowed. Replaying turns one by one stores nothing between requests, so the last request would still lack the history. Tool definitions describe tools that Claude can call, not earlier conversation turns.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
+ },
+ {
+  "id": "5.1.4-x04",
+  "obj": "5.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A chat service runs on three instances behind a load balancer. Each instance keeps the conversation history in its own memory. When a follow-up message reaches a different instance, Claude acts as if the chat has just started. Which design maintains state correctly across turns?",
+  "choices": [
+   "Use a separate API key per conversation so that the API keeps the conversations apart",
+   "Enable prompt caching so that the earlier turns stay available on the API side",
+   "Persist the messages in a shared store and send the full history with each request",
+   "Send only the newest message and let Claude ask again for any missing details"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The API keeps no conversation state, so the application owns it: it must persist the messages of each conversation where every instance can reach them and send the full history with each request. Separate API keys do not create server-side memory, and prompt caching only reduces the cost of a prefix that each request still has to contain. Letting Claude ask again repeats work that the conversation already did.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
+ },
+ {
+  "id": "5.1.4-x05",
+  "obj": "5.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "In one chat a customer asks about order 5120, and the agent verifies with get_order_status that it was delivered; the item is damaged. The customer then asks about order 5188. To keep requests small, the service starts a new messages array whenever a new order number appears. When the customer asks to refund the first order, the agent asks which order is meant. What should the service do?",
+  "choices": [
+   "Pass the client ID from the widget in each request so that the API joins the arrays",
+   "Keep one messages array per chat, tool blocks included, and send it each time",
+   "Raise max_tokens so that Claude can keep the earlier order in its memory",
+   "Ask the customer to open a separate chat for each order they want to discuss"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The API is stateless, so the agent knows about order 5120 only if the request contains the earlier turns, including the tool_use and tool_result blocks with the verified status. Keeping one history per chat lets the agent handle the refund without repeating the calls. The API does not link requests by a client ID, max_tokens limits the response length, and a separate chat per order conflicts with the requirement that one chat can cover several orders.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages",
+  "case": "C-support"
+ },
+ {
+  "id": "5.1.4-x06",
+  "obj": "5.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "The service calls the Claude API once for each step of the tool loop. A refund chat runs get_customer, get_order and get_order_status before the agent replies to the customer. Which TWO practices keep the conversation state correct across these calls? (Select 2)",
+  "choices": [
+   "Send only the newest tool_result, because the API remembers the earlier calls of the chat",
+   "Append each response content unchanged as an assistant message before adding its tool_result",
+   "Store the chat history in the service and send all prior turns with every request",
+   "Move earlier tool results into the system prompt and drop the related tool_use blocks",
+   "Rely on prompt caching to hold the earlier turns between the requests"
+  ],
+  "answer": [
+   1,
+   2
+  ],
+  "explanation": "Because the API is stateless, the service owns the history and sends it in full with every request. After each tool_use response, the next request keeps the earlier messages, adds the response content unchanged as an assistant message, and then adds a user message with the tool_result blocks. The API does not remember earlier calls, prompt caching only discounts a prefix that must still be sent, and moving results into the system prompt loses the tool_use and tool_result structure that the loop depends on.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+  "case": "C-support"
  }
 ]
