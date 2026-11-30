@@ -724,5 +724,81 @@
    "Incorrect: Uncontrolled self-modification adds more change without any verification."
   ],
   "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "4.1.1-31",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "You must stop the replies that contain prose around the JSON, syntax errors and numbers returned as strings. Which change should you make?",
+  "choices": [
+   "Add three complete example records to the prompt and set the temperature to 0",
+   "Define the Ledger1 record as a JSON schema and enforce it with structured outputs",
+   "Ask Claude to wrap the JSON in tags and extract the text between the tags with a regular expression",
+   "Run a JSON repair library on every reply and retry the call when the repaired text still does not parse"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Structured outputs (or strict tool use) constrain the response to the supplied schema with grammar-constrained sampling, so the reply is valid JSON with the declared field types and required fields. Examples, temperature, tags and repair code only lower the failure rate of a prompted format, and they would not fix totals returned as strings. Prompting plus repair would be a fallback only when a schema cannot be used.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.1-32",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "You must stop the model from inventing purchase order numbers and due dates when the document does not contain them. Which change should you make?",
+  "choices": [
+   "Make both fields nullable in the schema and tell Claude to return null when the document does not state them",
+   "Keep both fields required strings and tell Claude to return the text UNKNOWN when the document does not state them",
+   "Set the temperature to 0 so that Claude no longer produces values that are not in the document",
+   "Mark every field in the invoice schema as optional so that Claude can leave out any value it is unsure about"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A nullable field with an explicit instruction gives Claude a legitimate way to say the value is absent, which matches the Ledger1 rule that these two fields may be null and the requirement that missing values stay visible. The Anthropic guidance on hallucinations is to give the model explicit permission to say it does not know. UNKNOWN violates the date and PO-pattern rules, a temperature of 0 does not remove the pressure to fill a required field, and making every field optional would let Claude omit supplier_id or total, which Ledger1 rejects.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "4.1.1-33",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "In the interactive portal, a strict schema is already in place, but some records still show line items that do not add up to the total. Which design should guarantee that only consistent invoice records reach the clerk and Ledger1?",
+  "choices": [
+   "Add minimum and maximum constraints to the amount fields in the schema so that the total must match the line items",
+   "Tell Claude in the prompt to recompute the sums before answering and accept the reply when the schema check passes",
+   "Validate each reply in code against the Ledger1 rules, retry once with the failed rules fed back, then review",
+   "Validate each reply in application code against the Ledger1 rules and keep retrying with the failed rules fed back until the record passes"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The schema guarantees structure and types, but arithmetic consistency across fields is a content rule that must be checked in code, and the docs list numerical constraints such as minimum and maximum as unsupported by structured outputs. Feeding the specific failed rules back gives Claude a chance to correct itself, and a single retry (about 8 to 12 seconds in total) still fits the 15 second limit, while an unbounded loop does not and may never converge. Asking for recomputation in the prompt lowers the error rate but is not a guarantee, and in the batch flow the same validation protects the nightly file that fails if one record is rejected.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.1-34",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "You must let reviewers see where each extracted contract value came from and you must catch values that are not in the document. Which design should you use?",
+  "choices": [
+   "Add a source_quote to each contract field and check in code that every quote occurs in the stored text",
+   "Run the extraction twice with different prompts and approve only the values on which both runs agree",
+   "Add a confidence number from 0 to 1 to each field and approve the record automatically above a threshold",
+   "Enable the citations feature on the document and request the schema with structured outputs in the same call"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A quote per value gives the reviewer the evidence the case requires, and because Northwind Traders stores a text layer for every document, code can verify that each quote really occurs there and send the record to review when it does not (a null value gets a null quote). Agreement between two runs does not show that a value appears in the document, and a self-reported score is not evidence a reviewer can check. Citations would be a natural choice, but the docs state that citations cannot be combined with output_config.format and the API returns a 400 error.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  }
 ]

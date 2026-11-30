@@ -727,5 +727,62 @@
    "Incorrect: A combined search tool shifts the ambiguity into one overloaded tool."
   ],
   "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-31",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-support",
+  "stem": "SupportAgent1 often calls get_order when a customer asks where a parcel is. Which change should you make to reduce this?",
+  "choices": [
+   "Rewrite both descriptions to state what each tool returns, when to use it, when not to, and that get_order_status needs an order ID",
+   "Merge the two tools into a single get_order tool that always includes the carrier delivery state in its result for every order",
+   "Rename the tools to lookup_order_record and lookup_order_delivery, and keep the current one-line descriptions for both of them",
+   "Add a sentence to the system prompt that says to use get_order_status for delivery questions, and keep the current tool descriptions"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The two descriptions are nearly identical one-liners, and detailed descriptions are the main factor in how well Claude selects tools. Merging would call the billed carrier API on every order lookup and remove the separate status step that the policy requires. Better names or one sentence in the system prompt help a little, but they leave the tool contract itself ambiguous, so the description is the right place to fix it.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.1-32",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-support",
+  "stem": "During an outage, get_order_status receives HTTP 503 from the carrier API. What should the tool wrapper return to Claude?",
+  "choices": [
+   "A normal result with the status field set to unknown, so that the loop continues on the next iteration without reporting an error",
+   "A result with is_error set to true that contains the raw HTTP response and the stack trace, so that the model can diagnose the outage",
+   "A result produced after the service retries silently for up to two minutes, so that the model always receives a delivery status",
+   "An is_error result that says tracking is unavailable, the status is unknown, no refund may be issued yet, and one retry is allowed before escalation"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "An error result should carry is_error and an actionable message that states what failed and what to do next. An unknown status returned as a normal result invites the model to treat the order as eligible, which risks a wrong refund. A silent two-minute retry exceeds the 30-second widget timeout, and a raw stack trace is not actionable and exposes internal details.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "2.1.1-33",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "You define strict extraction tools for the invoice, contract and claim records. Which tool configuration should you use for the incoming documents?",
+  "choices": [
+   "tool_choice auto with the three extraction tools and a prompt that tells Claude to always call one",
+   "tool_choice set to the invoice tool, because invoices are the majority of the documents",
+   "tool_choice any with the three extraction tools plus a fourth tool for unrecognized documents",
+   "One extraction tool that has every field of the three record types as optional, with tool_choice set to that tool"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Documents arrive without a type label, so Claude must choose the tool, and tool_choice any makes it call one of the tools instead of replying in text, with strict schemas guaranteeing the input shape. The fourth tool gives the 1 percent of unrelated documents a legitimate outcome instead of an invented record. Forcing the invoice tool would push every contract and claim into the invoice schema, auto allows a plain text reply, and a single all-optional tool loses the per-type required fields that Ledger1 needs. Forced tool choice is not supported on every model or with manual extended thinking, which is why the case states the model and that thinking is off.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
  }
 ]

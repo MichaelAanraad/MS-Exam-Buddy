@@ -727,5 +727,81 @@
    "Incorrect: Resolution is the purpose of the agent."
   ],
   "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-31",
+  "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-support",
+  "stem": "A polite customer with a delivered, damaged order of EUR 45 writes: \"Please refund this, and I would like to talk to a person.\" The sentiment score is neutral. What should SupportAgent1 do?",
+  "choices": [
+   "Issue the EUR 45 refund first so that the chat counts as resolved, and then offer the customer a human agent",
+   "Ask the customer why a person is needed, and escalate only if the answer shows that the case is outside policy",
+   "Call escalate_to_human now, because an explicit request for a person requires immediate escalation",
+   "Continue the chat, because the sentiment score is above -0.4 and the current escalation rule does not apply"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The policy says that an explicit request for a person triggers escalation immediately, even when the refund is within the EUR 100 limit. Resolving the chat first would help the resolution rate but breaks the policy, and questioning the customer delays the handoff. The sentiment rule is the current weakness: it missed polite customers who asked for a person.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat"
+ },
+ {
+  "id": "5.1.1-32",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-support",
+  "stem": "You are defining what SupportAgent1 passes to escalate_to_human for a refund above the limit. Which handoff content should you require?",
+  "choices": [
+   "Customer ID, order ID, tool-verified order and delivery state, refunds already issued with IDs, the escalation reason, and what was tried",
+   "A model-written narrative of the complaint and the customer mood, with the full chat transcript attached so that nothing is lost on handover",
+   "The last customer message and the order ID only, so that the human agent verifies the whole case again from the very start of the ticket",
+   "The customer ID, the order ID, and a recommended refund amount, so that the human agent can approve the refund with a single click"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Human agents see only reason and summary within 1,500 characters and have about 6 minutes, so the handoff must be compact and complete: identifiers, verified tool facts, and actions already taken such as refund IDs, which prevents a repeat of the duplicate refund. A full transcript of 40 to 60 messages does not fit and costs review time. A bare last message or a recommendation alone forces the customer to repeat information and hides what the agent already did.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat"
+ },
+ {
+  "id": "5.1.1-33",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "You must fix the truncated replies for the consolidated statements, which are processed overnight. Which design should you use?",
+  "choices": [
+   "Keep max_tokens at 4,096 because the strict schema guarantees that the JSON is always complete and valid",
+   "Use the Message Batches API with max_tokens sized for 400 line items, and re-queue results that stop at max_tokens",
+   "Split each statement into 5-page chunks, extract each chunk with synchronous calls, and concatenate the line items afterwards",
+   "Send each statement through the interactive path with streaming enabled so that long output is not cut off"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A 400-line record needs far more than 4,096 output tokens, so the limit must be raised, and any response with stop_reason max_tokens must be treated as incomplete and retried because the docs state that the output might not match the schema. The statements are not urgent (two business days), so the Message Batches API gives the 50 percent discount and works with structured outputs. Chunking fails because the invoice number and supplier ID exist only on page 1 and the totals only on the last page, and streaming changes delivery, not the max_tokens limit, and costs more.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "5.1.1-34",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-legacy",
+  "stem": "Which approach should the tech lead use to compare the two designs for the LegacyDateUtil refactor?",
+  "choices": [
+   "Try the adapter layer in the current session, then ask Claude Code to forget it and try the in-place replacement in the same session",
+   "Fork the session once for each design, so that both start from the Billing findings and remain independent",
+   "Run /clear, then describe both designs and the Billing details again in a new session and ask for both",
+   "Run /compact in the current session, then implement both designs one after the other in that conversation"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A fork copies the conversation so far into a new session and leaves the original unchanged, so each design starts with what the three-hour session learned about Billing and the two attempts cannot contaminate each other. Staying in one conversation, with or without /compact, mixes both designs in the same history, which is exactly the drift and conflicting-approach problem the team has seen. /clear gives a clean context but throws away the Billing findings, so it fits an unrelated new task rather than a comparison that builds on that knowledge. For example, claude --continue --fork-session creates a fork from the command line.",
+  "ref": "https://docs.anthropic.com/en/docs/claude-code/cli-reference"
  }
 ]

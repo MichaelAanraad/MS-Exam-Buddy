@@ -5,7 +5,7 @@ STUDY_GUIDE = "https://docs.anthropic.com/"
 # Imported banks have one explanation per question and no per-choice rationale.
 IMPORTED_SINGLE_EXPLANATION = True
 RELAXED_STYLE = True
-REF_PREFIXES = ('https://docs.anthropic.com/',)
+REF_PREFIXES = ('https://docs.anthropic.com/', 'https://docs.claude.com/', 'https://platform.claude.com/', 'https://code.claude.com/', 'https://modelcontextprotocol.io/', 'https://www.anthropic.com/', 'https://claude.com/')
 CATEGORY = "Anthropic"
 LEVEL = 1  # 1 entry/business, 2 associate, 3 expert
 CONTENT_DATE = "2026-11"  # month the questions were last checked; the pages warn after six months
@@ -36,13 +36,13 @@ GROUPS = {
         "Context Management & Reliability",
     ]),
 }
-TOTAL = 150  # question bank size; validate.py and build.py check against it
+TOTAL = 168  # question bank size; validate.py and build.py check against it
 OVERRIDE = {
-    "1.1.1": 30,
-    "2.1.1": 30,
-    "3.1.1": 30,
-    "4.1.1": 30,
-    "5.1.1": 30,
+    "1.1.1": 32,
+    "2.1.1": 33,
+    "3.1.1": 35,
+    "4.1.1": 34,
+    "5.1.1": 34,
 }
 
 

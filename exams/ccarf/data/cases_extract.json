@@ -1,0 +1,32 @@
+[
+ {
+  "id": "C-extract",
+  "title": "Northwind Traders",
+  "sections": [
+   [
+    "Overview",
+    "Northwind Traders is a food distributor with warehouses in Rotterdam, Antwerp and Hamburg and about 2,300 active suppliers. Accounts payable (AP) staff spend most of their day keying data from supplier invoices, supplier contracts and fleet insurance claim forms. Northwind Traders is building a document-analysis pipeline on the Claude API that turns each incoming document into a structured record for its ERP system, Ledger1. A pilot has run for six weeks against 5,000 historic documents."
+   ],
+   [
+    "Existing environment",
+    "Documents arrive without a type label through a shared mailbox and a web portal. About 70 percent are invoices, 10 percent are contracts and 20 percent are claim forms. About 1 percent are unrelated, such as marketing mail or delivery notes. All documents are PDFs with mixed layouts in four languages. About 15 percent are scans or phone photos; an existing OCR service stores a text layer for every document, and the pipeline keeps that text next to the file.\n\nMonthly consolidated statements are an invoice variant with up to 25 pages and 400 line items. The invoice number and supplier ID appear only on page 1, and the subtotal, tax and total appear only on the last page. Contracts are up to 30 pages.\n\nThe pipeline calls Claude Haiku 4.5 without extended thinking. The prompt asks for JSON only, the application calls json.loads on the reply, and max_tokens is 4,096. The AP portal is a React application built in 2023, and Ledger1 will move to a new data center in 2027."
+   ],
+   [
+    "Business requirements",
+    "- Batch flow: about 35,000 documents per month arrive by mail and must be posted within two business days. Finance wants the lowest cost that meets this.\n- Interactive flow: an AP clerk uploads one document in the portal and expects a validated record on screen within 15 seconds. A typical call takes 4 to 6 seconds.\n- Reviewers must see where in the document each extracted contract value came from before they approve it.\n- A value that is missing from a document must stay visibly missing in the record."
+   ],
+   [
+    "Technical requirements",
+    "**Invoice record**\n\n- supplier_id: string matching SUP- followed by six digits\n- invoice_number: string\n- invoice_date and due_date: dates (due_date is absent on some invoices)\n- purchase_order_number: string matching PO- followed by seven digits (absent on about 30 percent of invoices)\n- currency: EUR, USD or GBP\n- line_items: array of description, quantity, unit_price and line_total\n- subtotal, tax_amount and total: decimals\n\nContract records carry counterparty, effective_date, renewal_clause and termination_notice_days (absent in some contracts). Claim records carry claim_number, incident_date and claimed_amount.\n\n**Ledger1 import rules**\n\n- The line_total values must add up to subtotal, and subtotal plus tax_amount must equal total.\n- Dates must be valid, and due_date must not be before invoice_date.\n- purchase_order_number and due_date may be null. All other invoice fields must have a value.\n- One rejected record fails the whole nightly import file, and a failed file is posted late."
+   ],
+   [
+    "Current production problems",
+    "- About 3 percent of replies contain prose around the JSON or a syntax error, and some totals arrive as strings such as \"1,240.50\".\n- When an invoice has no purchase order number or due date, the model often returns a plausible value such as PO-0000000.\n- About 4 percent of invoices have line_total values that do not add up to the total, even when the printed totals are correct.\n- Replies for long statements stop in the middle of the line item list.\n- Unrelated mail is sometimes returned as an invoice record with invented values."
+   ],
+   [
+    "Constraints",
+    "- Only the Claude API may be used. No additional extraction vendor is allowed.\n- The batch flow and the interactive flow must share one schema definition.\n- Audit requires that every raw model response and every validation result is stored for seven years.\n- The team has three developers and cannot maintain custom parsing code for each supplier layout."
+   ]
+  ]
+ }
+]
