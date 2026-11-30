@@ -1,53 +1,5 @@
 [
  {
-  "id": "1.1.1-11",
-  "obj": "1.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: IT helpdesk agent. An audit finds cases where the agent told users 'Your account is unlocked' although the unlock_account tool had returned an error. The code simply forwards the model's final message. What is the most robust remedy?",
-  "choices": [
-   "Add 'never claim success if a tool failed' to the system prompt and repeat the same sentence in the tool description",
-   "Increase max_tokens so that the model has enough room to mention any tool errors in the reply that it writes",
-   "Filter tool errors out of the context so that the model is not confused and can write a cleaner reply",
-   "Have the orchestration code check results and confirm state changes, for example with a read-back, before sending success"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Verify outcomes programmatically; do not treat the model's narration as proof that an action succeeded.",
-  "rationale": [
-   "Incorrect: Reasonable as an extra layer, but the model can still misreport, so the guarantee is unchanged.",
-   "Incorrect: Truncation was not the cause; the model had the error and misreported it.",
-   "Incorrect: Hiding the error removes the signal the model needs and makes false success more likely.",
-   "Correct: Success claims should rest on verified state, and a read-back or status check in code does not depend on the model's wording."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "1.1.1-12",
-  "obj": "1.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: support ticket triage pipeline. For every ticket, a pipeline makes three LLM calls: categorise into one of six labels, extract the order number, and draft a reply for complex cases. Volume is high and costs are rising. Evaluation data exists for all three steps. What is the best way to cut cost?",
-  "choices": [
-   "Test smaller models on each step against the evaluation data and use the cheapest one that meets the quality target per step",
-   "Use the smallest available model for all three steps to maximise the saving, then fix problems as customers report them",
-   "Keep the largest model for categorisation, because errors made there propagate to everything downstream in the pipeline",
-   "Stop running the evaluations, since they add token costs and the pipeline appears to be working acceptably today"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Choose models per step from measured quality and cost, not by default or by assumption.",
-  "rationale": [
-   "Correct: Quality needs differ by step, and evaluation evidence lets you choose per step instead of guessing.",
-   "Incorrect: Drafting replies for complex cases may need more capability; a single choice for every step ignores the data you have.",
-   "Incorrect: Label classification is often well within a smaller model's range; propagation risk is better measured than assumed.",
-   "Incorrect: Evaluation is what makes safe savings possible; removing it trades a small cost for blind risk."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "1.1.1-17",
   "obj": "1.1.1",
   "difficulty": "medium",
@@ -180,49 +132,6 @@
   ],
   "explanation": "Safety classifiers return refusal as a normal HTTP 200 response, so a loop that only treats HTTP errors as failures closes these chats as if they were resolved. The documented handling is to read stop_details and retry on a fallback model, and the orchestrator should escalate when the retry still gives no resolution. Sending the content back unchanged is the handling for pause_turn, and raising max_tokens is the handling for max_tokens truncation.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
- },
- {
-  "id": "2.1.1-29",
-  "obj": "1.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: support assistant. The knowledge-base MCP server is unavailable at the start of a session, while the other tools work. What should the assistant do?",
-  "choices": [
-   "Say that it cannot help at all until every server is available, and ask the user to come back later in the day",
-   "Retry the connection every second until it comes back, and do not answer any question in the meantime at all",
-   "Tell the user the knowledge base is down, continue with the working tools, and mark unverified answers as such",
-   "Answer all knowledge-base questions from memory, without mentioning to the user that the knowledge base is down"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Degrade gracefully: continue with what works, state the gap and never present unverified answers as sourced.",
-  "rationale": [
-   "Incorrect: This turns a partial outage into a complete one.",
-   "Incorrect: An endless retry loop blocks the user and hides the problem.",
-   "Correct: Graceful degradation keeps the user moving and is honest about what could not be checked.",
-   "Incorrect: Answers without the source, presented as verified, are the worst outcome."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-45",
-  "obj": "1.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-support",
-  "stem": "Policy requires every refund to be confirmed to the customer in the same chat. issue_refund for EUR 38 on order 88213 has just returned success with a refund ID, and the customer has not been told yet. Which action should the agent take next?",
-  "choices": [
-   "Call get_order_status again to check that the refund is visible on the order before telling the customer",
-   "Confirm the refund to the customer in the same chat, with the amount and the refund ID from the tool result of the call",
-   "Call issue_refund again with the same amount to make sure that the payment provider processed the payment",
-   "Call escalate_to_human so that a human agent confirms the refund to the customer afterwards by email"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Management wants every refund confirmed in the same chat, and the success result already holds the facts for that message. get_order_status returns only a delivery state and is billed per call, a second issue_refund has no idempotency key and can pay the customer twice, and no policy trigger calls for a human here.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
  },
  {
   "id": "5.1.1-34",
@@ -383,30 +292,6 @@
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
  },
  {
-  "id": "5.1.1-09",
-  "obj": "1.1.2",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: regulated decision support. An auditor asks the team to reproduce why an assistant gave a particular recommendation three months ago. The team has only the final answer stored. Which change would best support such audits?",
-  "choices": [
-   "Set the temperature to 0, which makes every output reproducible whenever the same input is supplied again",
-   "Record inputs, prompt version, model identifier, tool results and output for each decision",
-   "Store a screenshot of the final answer that was shown to the user, together with the timestamp",
-   "Ask the model to explain its reasoning at the time of the audit, and file that explanation"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Audit trails record inputs, versions and results; they do not depend on re-running the model.",
-  "rationale": [
-   "Incorrect: Temperature 0 reduces but does not guarantee identical output, and models change over time.",
-   "Correct: A complete record shows what the system saw and did, and it does not depend on reproducing the output.",
-   "Incorrect: A screenshot shows the result, not the basis for it.",
-   "Incorrect: A later explanation is a new generation and not a record of the original one."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "5.1.1-11",
   "obj": "1.1.2",
   "difficulty": "medium",
@@ -524,57 +409,6 @@
    "Incorrect: Without a coordinator that owns coverage, nobody is responsible for the whole, so gaps and overlap become more likely.",
    "Correct: The failure was in decomposition, so the fix belongs there: make the scope explicit, review the split for coverage and iterate on gaps.",
    "Incorrect: A fixed list cannot fit arbitrary topics, so it swaps a flawed decomposition for an inflexible one."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "1.1.1-21",
-  "obj": "1.1.3",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: internal tooling. A team plans a multi-agent system to answer HR policy questions from 40 PDF documents. A prototype with one prompt that retrieves relevant passages and answers reaches 94% on the team's evaluation set, against a target of 90%. Which action is most reasonable?",
-  "choices": [
-   "Build the multi-agent system anyway, because agents are the standard architecture for this kind of assistant",
-   "Add a coordinator that rewrites each question three times before retrieval, to make the answers more robust",
-   "Replace retrieval by pasting all 40 PDFs into every prompt, so that nothing relevant can ever be missed",
-   "Keep the single-call retrieval design, invest in monitoring and evaluation, and add agents only if the data shows a gap"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Start with the simplest design that meets the target and add complexity only where evaluation shows a gap.",
-  "rationale": [
-   "Incorrect: Architecture should follow measured need, not fashion.",
-   "Incorrect: Extra rewriting steps add cost and complexity without an identified problem.",
-   "Incorrect: Pasting everything raises cost and dilutes relevant context with no measured gain.",
-   "Correct: The simplest design already meets the target, and extra architecture adds cost, latency and failure modes without evidence of benefit."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "1.1.1-28",
-  "obj": "1.1.3",
-  "difficulty": "easy",
-  "type": "multi",
-  "stem": "Scenario: multi-agent research system. Management asks whether to fan a question out to ten parallel subagents instead of three. Which TWO considerations are most relevant to the decision? (Select 2)",
-  "choices": [
-   "Whether the additional subagents cover genuinely distinct sub-questions, or mostly duplicate each other",
-   "The cost and latency of ten parallel runs measured against the improvement in report quality",
-   "Whether ten is a rounder number than three for the architecture documentation",
-   "Whether all subagents are named in a consistent way across the codebase",
-   "Whether the coordinator can describe its own architecture in the final report"
-  ],
-  "answer": [
-   0,
-   1
-  ],
-  "explanation": "Judge fan-out by distinct coverage and by measured gain against cost.",
-  "rationale": [
-   "Correct: Value comes from distinct coverage; duplicates cost tokens and add reconciliation work.",
-   "Correct: Fan-out is a trade-off, and evaluation data should show whether the gain justifies the cost.",
-   "Incorrect: Not a basis for an architectural decision.",
-   "Incorrect: Naming is cosmetic and does not affect results.",
-   "Incorrect: Irrelevant to the quality of the research."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -916,30 +750,6 @@
    "Incorrect: Resetting both makes an unneeded change to the more sensitive system.",
    "Incorrect: Recency is a heuristic, and the cost of a wrong guess here is not trivial.",
    "Correct: A short question is cheap compared with altering the wrong permissions."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "1.1.1-25",
-  "obj": "1.1.5",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: finance agent. The agent proposes 200 payment corrections per day. Approvers are overwhelmed and have started approving without reading. Which change best keeps oversight meaningful?",
-  "choices": [
-   "Auto-approve small, reversible corrections within clear limits, and route larger or unusual ones to humans with their evidence",
-   "Keep approval on every correction, and add a reminder at the top of each review screen to read the item carefully",
-   "Remove approvals entirely and rely on a monthly audit of the ledger to detect the corrections that were wrong",
-   "Let approvers approve in batches of 50 with a single click, so that the daily workload becomes manageable"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Design approvals around risk tiers so that human attention is spent where it matters.",
-  "rationale": [
-   "Correct: Oversight is concentrated where the risk is, so approvers can actually review what they see.",
-   "Incorrect: This does not address the volume that causes rubber-stamping.",
-   "Incorrect: This removes preventive control for high-risk items, and audits detect problems only afterwards.",
-   "Incorrect: Batch approval encourages exactly the behaviour that makes oversight meaningless."
   ],
   "ref": "https://docs.anthropic.com/"
  },

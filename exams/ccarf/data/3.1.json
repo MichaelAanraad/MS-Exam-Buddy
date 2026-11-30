@@ -75,30 +75,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "1.1.1-16",
-  "obj": "3.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: customer-support resolution agent. issue_refund calls a payment API that sometimes times out after the refund was already processed. The retry logic then issues the refund a second time. Which change prevents double refunds?",
-  "choices": [
-   "Never retry timeouts; tell the customer to try again later and log the case for manual follow-up by a colleague",
-   "Ask the model to look through the conversation for earlier refund attempts before it performs every retry",
-   "Raise the client timeout to five minutes so that fewer payment calls end in an ambiguous state in the first place",
-   "Send an idempotency key tied to the case and refund with every payment call, so a retry returns the original result"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Make side-effecting calls idempotent so that ambiguous failures can be retried safely.",
-  "rationale": [
-   "Incorrect: Avoids duplicates but turns a transient problem into a customer-visible failure, and the first refund may already have happened.",
-   "Incorrect: The model cannot know whether a call that timed out was applied; it would be guessing.",
-   "Incorrect: A longer timeout reduces how often the ambiguity occurs but does not remove it.",
-   "Correct: A repeated request with the same key is recognised and not applied twice, which makes retries safe."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "1.1.1-26",
   "obj": "3.1.1",
   "difficulty": "medium",
@@ -250,57 +226,6 @@
    "Incorrect: The model can still be wrong, and its reasoning is not an enforcement point.",
    "Correct: A dry run shows the blast radius before anything changes, and the threshold is enforced by code.",
    "Incorrect: A time window says nothing about how many products are changed."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-18",
-  "obj": "3.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: customer-support agent. get_customer returns the full national ID number and bank account of the customer. The agent only needs the name, the plan, and the last four digits of the account to answer questions. What is the best design?",
-  "choices": [
-   "Return everything and instruct the model never to repeat sensitive fields to the user in any of its replies",
-   "Return everything, but encrypt the sensitive fields in the response so that the model cannot read their values",
-   "Return only the fields the agent needs, with the account number masked, and keep the full values on the server",
-   "Log all returned fields, so that any leakage of the sensitive values can be traced back after the fact"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Minimise what tools return; data the model never sees cannot leak through it.",
-  "rationale": [
-   "Incorrect: A model can still leak values through errors, summaries or injection, and the data sits in logs and context.",
-   "Incorrect: Encrypted values in the response still enter context and add noise without a purpose.",
-   "Correct: The model cannot reveal what it never receives, which is the strongest and simplest protection.",
-   "Incorrect: Logging more copies of sensitive data increases exposure."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-27",
-  "obj": "3.1.1",
-  "difficulty": "hard",
-  "type": "multi",
-  "stem": "Scenario: regulated industry. Compliance needs an audit trail of what the assistant did with the company's tools. Which TWO design choices best serve this? (Select 2)",
-  "choices": [
-   "Log each call at the tool or server layer with timestamp, user, tool, redacted arguments and outcome",
-   "Keep the audit records separate from the model's context and protect them from modification",
-   "Ask the model to write a summary of its tool use at the end of each conversation, and store the summary as the record",
-   "Log full argument values including secrets, so that nothing is lost",
-   "Store the audit trail in the conversation history so the assistant can read it later"
-  ],
-  "answer": [
-   0,
-   1
-  ],
-  "explanation": "Record actual calls in the tool layer, with redaction, and keep the record out of the model's control.",
-  "rationale": [
-   "Correct: The tool layer sees what actually ran and does not depend on what the model reports.",
-   "Correct: Separation and protection preserve the integrity of the record and keep it out of the model's reach.",
-   "Incorrect: A model-written summary can be incomplete or wrong, and it is not evidence of what actually executed.",
-   "Incorrect: Storing secrets in logs creates a new exposure.",
-   "Incorrect: Putting records into context makes them modifiable by prompts and consumes tokens."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -768,54 +693,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "3.1.1-14",
-  "obj": "3.1.4",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: Claude Code workflows. Claude has written a database migration that renames a column used by three services. Which sequence is the safest before it reaches production?",
-  "choices": [
-   "Run it directly on production during low-traffic hours and monitor the services closely while it runs",
-   "Run it on a staging copy with realistic data, review the SQL and affected queries, run tests, and prepare a rollback",
-   "Merge it and rely on the three services to adapt to the new column name when they fail",
-   "Ask Claude to confirm in its summary that the migration is safe, and attach the summary to the pull request"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Rehearse high-impact changes and keep a rollback path; do not accept a summary as verification.",
-  "rationale": [
-   "Incorrect: An irreversible change on production without rehearsal risks an outage.",
-   "Correct: Rehearsal on realistic data, review and a rollback plan reduce the risk of an irreversible failure.",
-   "Incorrect: Services will fail at runtime, which turns a controllable change into an incident.",
-   "Incorrect: The model's statement is not evidence of safety."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "3.1.1-28",
-  "obj": "3.1.4",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: Claude Code workflows. Midway through a refactor Claude starts rewriting modules the developer did not ask about. What is the best response?",
-  "choices": [
-   "Let it finish and clean up afterwards, since it is already well on the way through the whole refactor",
-   "Interrupt, restate the scope, and restore unwanted changes from version control before continuing",
-   "Ask Claude to continue but to be more careful about which modules it chooses to modify from now on",
-   "Close the session and start the task again from scratch, without saving any of the earlier work done"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Interrupt early, restate the scope, and use version control to return to a known state.",
-  "rationale": [
-   "Incorrect: Unwanted changes make the final diff larger and harder to review.",
-   "Correct: Stopping early limits the damage, and a clear scope plus a restore point returns the work to a known state.",
-   "Incorrect: A vague request for care does not restore the scope and leaves the unwanted changes in place.",
-   "Incorrect: Discarding everything wastes the useful work that was done earlier."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "3.1.1-42",
   "obj": "3.1.4",
   "difficulty": "easy",
@@ -1236,54 +1113,6 @@
   "ref": "https://code.claude.com/docs/en/best-practices"
  },
  {
-  "id": "4.1.1-12",
-  "obj": "3.1.5",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: customer assistant. Behavioural rules (tone, escalation policy, forbidden topics) apply to every conversation. Developers currently repeat them at the start of each user message. What is the better practice?",
-  "choices": [
-   "Keep repeating the rules in each user message, so that they are always fresh in the conversation",
-   "Place the stable rules in the system prompt and keep user messages for the user's own input",
-   "Move the rules into a tool result, so that the model sees them as data from a trusted source",
-   "Store the rules in a file that the model is expected to open on its own at the start"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Put standing instructions in the system prompt and keep user content separate.",
-  "rationale": [
-   "Incorrect: Repetition costs tokens and mixes instructions with user content.",
-   "Correct: The system prompt is the natural place for standing instructions, and it supports caching.",
-   "Incorrect: Tool results are data from a call and not a place for policies.",
-   "Incorrect: The model does not open files by itself unless it has a tool to do so, and the file is not guaranteed to be read."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "4.1.1-26",
-  "obj": "3.1.5",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: customer assistant. The system prompt says answers must be in formal English, while a user message says 'reply casually'. The product owner wants the formal style to always win. Which design is most reliable?",
-  "choices": [
-   "Rely on the user message, because the most recent instruction always wins over earlier ones",
-   "State in the system prompt that style rules take precedence over style requests in user messages, and test it",
-   "Remove the system prompt, so that the user can decide on the style of the replies",
-   "Add 'formal English' to the end of each user message in code, and hope that the model complies"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "State precedence explicitly and verify the behaviour with tests.",
-  "rationale": [
-   "Incorrect: The later instruction does not automatically override operator rules, and the result is unpredictable.",
-   "Correct: Stating the precedence explicitly and testing it makes the behaviour defined and verified.",
-   "Incorrect: This removes the product's control over its own behaviour.",
-   "Incorrect: Appending text to each message is clumsy and still does not state which rule wins."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "4.1.1-43",
   "obj": "3.1.5",
   "difficulty": "medium",
@@ -1322,44 +1151,6 @@
   ],
   "explanation": "Rules that must always hold are code, with the prompt explaining them so that the model does not work against them, while tone and wording are what a prompt does well. The prompt already uses capitals and still fails in some chats, so code checks are not redundant. Customers phrase a request for a person in many ways, and examples do not replace a loop limit.",
   "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
- },
- {
-  "id": "1.1.1-37",
-  "obj": "3.1.6",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-tools",
-  "stem": "A project subagent reviews diffs. It must read files and read ticket descriptions with get_ticket from the ticketing MCP server, which also offers update_ticket, and it must not be able to change anything. How should the platform team define this reviewer subagent so that it cannot change anything?",
-  "choices": [
-   "Describe the subagent as read-only in its prompt and keep the default tool access",
-   "Disallow the Write and Edit tools and keep the rest of the inherited tools",
-   "Rely on the committed deny rules, because a subagent inherits the permission rules of the main session",
-   "List only Read, Grep, Glob and the get_ticket tool in the tools field of the subagent definition"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "A subagent inherits every tool of the main conversation, including Bash and the MCP tools such as update_ticket, unless its tools field narrows the set. An allowlist of Read, Grep, Glob and get_ticket gives the reviewer exactly what it needs and nothing that can write. Disallowing only Write and Edit leaves Bash and update_ticket available, a prompt statement is advisory, and the inherited deny rules cover only the protected folders, not editing in general.",
-  "ref": "https://code.claude.com/docs/en/sub-agents"
- },
- {
-  "id": "1.1.1-50",
-  "obj": "3.1.6",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-tools",
-  "stem": "A project subagent investigates incidents through a database MCP server that offers run_query and run_statement, which accepts any SQL. The personal database logins of the analytics engineers allow writes. Which subagent definition gives it the SELECT query capability and no way to write through the database server?",
-  "choices": [
-   "A tools field that lists only the run_query tool of the database server",
-   "An mcpServers entry that scopes the database server to the subagent, with the tools field omitted",
-   "A disallowedTools field with Write and Edit, with the other tools inherited",
-   "A prompt that tells the subagent to run only SELECT statements, with the tools inherited"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "The tools field is an allowlist, and it can name a single MCP tool, so the subagent receives run_query and nothing that accepts arbitrary SQL. Scoping the server to the subagent changes where the server is connected but still exposes both run_query and run_statement. Disallowing Write and Edit leaves run_statement and Bash available, and a prompt instruction is advice that the model can ignore.",
-  "ref": "https://code.claude.com/docs/en/sub-agents"
  },
  {
   "id": "3.1.1-01",
@@ -1680,25 +1471,6 @@
   ],
   "explanation": "A slash command is a prompt that runs when a developer invokes it, such as a command that scaffolds a service. A hook runs deterministically on an event, which suits formatting after every edit, and a coding convention is context that CLAUDE.md loads at the start of each session. The other placements put an on-demand procedure into always-loaded context or ask a model-read instruction to do a job that needs a guarantee.",
   "ref": "https://code.claude.com/docs/en/skills"
- },
- {
-  "id": "4.1.1-31",
-  "obj": "3.1.6",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-support",
-  "stem": "You are rewriting the system prompt of the agent, which is now one dense paragraph with rules in capitals. The agent needs the refund limit and the escalation criteria on every turn, and a 40-page returns policy handbook exists. Which change should you make?",
-  "choices": [
-   "Put every rule in capitals and repeat the refund limit at the start, in the middle and at the end of the prompt",
-   "Add the full text of the 40-page returns policy handbook so that every rule of the company appears in the prompt",
-   "Split role, workflow, refund limits, escalation criteria and tone into labeled sections and give the reason for each rule",
-   "Shorten the prompt to two sentences that tell the model to be helpful and to follow the company policy at all times"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "A structured prompt with labeled sections and the reason behind each rule gives Claude clear context and is easier to maintain, while aggressive capitals are no more reliable and can cause over-triggering. The 40-page handbook would bury the rules the agent needs on every turn, and two vague sentences drop the refund limit and escalation criteria the policy depends on.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
  },
  {
   "id": "4.1.1-42",

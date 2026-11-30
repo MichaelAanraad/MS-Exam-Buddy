@@ -96,78 +96,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "2.1.1-09",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: operations assistant. A get_logs tool returns up to 50,000 lines for a service. The assistant's answers get worse as the context fills, and costs are high. What is the best redesign?",
-  "choices": [
-   "Return the latest 200 lines by default, with filters for time, severity and text, a total count and a cursor",
-   "Return only the last 200 lines and do not mention that earlier lines exist, to keep the answer short and focused",
-   "Compress the log output with base64 so that it uses fewer tokens in the context of the conversation",
-   "Keep returning everything and rely on the larger context windows that newer models are said to offer"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Bound tool output, offer filters and pagination, and tell the model when results are partial.",
-  "rationale": [
-   "Correct: A bounded, filterable result keeps context small, and the count and cursor let the model fetch more when it needs it.",
-   "Incorrect: Silent truncation can lead to wrong conclusions because the model does not know that data is missing.",
-   "Incorrect: Encoded text is harder for the model to read and does not reduce meaning-bearing tokens in a useful way.",
-   "Incorrect: A larger window does not remove the cost and the dilution of relevant information."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-14",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: billing assistant. A create_invoice tool call times out on the network, the client library retries it automatically, and the customer receives two invoices. What is the best fix?",
-  "choices": [
-   "Ask the model to call list_invoices before each create_invoice, to check whether a similar invoice already exists",
-   "Disable all client retries and let the model decide whether to call the tool again after a timeout",
-   "Add a delay between retries, so that the first request has time to finish before the next one is sent",
-   "Accept an idempotency key in create_invoice, so a repeated request returns the original invoice"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Give state-changing tools idempotency keys so that retries cannot duplicate effects.",
-  "rationale": [
-   "Incorrect: Check-then-create is racy: two requests can both pass the check before either creates an invoice.",
-   "Incorrect: This removes protection against genuinely transient failures and hands a technical decision to the model.",
-   "Incorrect: A delay may reduce duplicate attempts but does not make a repeat harmless.",
-   "Correct: The server recognises the repeat and returns the first result, so retries become safe."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-15",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: support knowledge base. A search_articles tool returns three paragraphs of prose per hit without identifiers. The agent often cannot fetch the full article afterwards and sometimes mixes up which paragraph came from which article. What is the best change?",
-  "choices": [
-   "Return structured hits with a stable id, title, url, short snippet and relevance score, to allow follow-up and citation",
-   "Return the complete text of the top ten articles in every result, so that the agent has everything it could need",
-   "Return only article titles and ask the model to guess the identifiers when it wants to read an article",
-   "Return the hits as an image of the results page, so that the agent can see the layout of the knowledge base"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Return concise structured results that include the identifiers needed for follow-up calls and citations.",
-  "rationale": [
-   "Correct: Ids and fields let the model call get_article accurately and attribute information correctly, without excess text.",
-   "Incorrect: This floods the context with text that is mostly unused.",
-   "Incorrect: Guessing identifiers produces failures and wrong lookups.",
-   "Incorrect: Images add no benefit here and are harder to process than structured fields."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "2.1.1-16",
   "obj": "2.1.1",
   "difficulty": "easy",
@@ -188,78 +116,6 @@
    "Correct: The harness knows the actual limit and can smooth the load, and the model only sees failures that need its attention.",
    "Incorrect: Temperature does not control the number of parallel calls.",
    "Incorrect: This slows unrelated tools without solving the search limit."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-17",
-  "obj": "2.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: analytics assistant. A generate_report tool takes up to eight minutes. The client times out after 60 seconds, so the agent reports failures even though reports are eventually produced. What is the best design?",
-  "choices": [
-   "Raise the client timeout to ten minutes for all tools, so that the longest report always has time to complete",
-   "Split the work into start_report, returning a job id immediately, and get_report_status, which the agent polls",
-   "Ask the model to call generate_report again after each timeout, until a call finally succeeds in time",
-   "Reduce the report to the first page, so that generation always finishes within the 60 second limit"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Model long-running work as a start-and-poll job rather than as one blocking call.",
-  "rationale": [
-   "Incorrect: It hides slow tools in every other call as well and keeps the session blocked for the duration.",
-   "Correct: An asynchronous job pattern keeps calls fast and lets the agent or user continue while the job runs.",
-   "Incorrect: Repeating the call creates duplicate jobs and wastes resources.",
-   "Incorrect: This changes the product to fit the limit instead of fixing the interaction pattern."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-24",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: CRM assistant. get_customer returns 80 fields, but the assistant usually needs three or four. The context fills quickly when many customers are examined. What is the best approach?",
-  "choices": [
-   "Always return all 80 fields, so that the model never has to call the tool a second time for more detail",
-   "Truncate the response after the first 500 characters, whichever fields happen to be inside that limit",
-   "Return a concise default, and offer a parameter to choose the detail level or specific fields",
-   "Remove the tool and have the user paste the relevant customer data into the chat when it is needed"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Return concise results by default and let the model request more detail when it needs it.",
-  "rationale": [
-   "Incorrect: This wastes context on information that is rarely used.",
-   "Incorrect: Truncation may cut off the fields that matter and gives the model no control.",
-   "Correct: A concise default keeps context small, and the model can ask for more when it needs it.",
-   "Incorrect: This removes automation and exposes data in the chat history."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-25",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: research assistant. A document search tool returns 5,000 hits for broad queries. The model keeps issuing broad queries and then summarises only the first few hits. What is the most effective improvement?",
-  "choices": [
-   "Remove the tool and let the model answer from memory, which avoids broad queries altogether and saves the tokens",
-   "Return a total count and facets with a hint to narrow broad queries, and describe good query practice in the description",
-   "Always return all 5,000 hits and let the model decide which of them matter for the question",
-   "Cap results at three without saying that more exist, so that the answers always stay short"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Let tool results guide the model's next step, for example by showing counts and suggesting how to narrow a query.",
-  "rationale": [
-   "Incorrect: Answers from memory lose the retrieval that makes the answers current and traceable.",
-   "Correct: Feedback in the result guides the next query, and the description sets expectations for how to use the tool.",
-   "Incorrect: This overloads context and does not teach the model to narrow its search.",
-   "Incorrect: Silent capping hides that data exists and can lead to false conclusions."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -321,25 +177,6 @@
   "ref": "https://code.claude.com/docs/en/mcp"
  },
  {
-  "id": "2.1.1-43",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-support",
-  "stem": "Each get_order result is about 3,000 tokens, chats run 40 to 60 messages with several orders, and only the last 20 messages reach the model. The agent needs only the lines, prices and payment method to decide on a refund. Which change should you make to get_order?",
-  "choices": [
-   "Return a concise result by default (lines, prices, payment method) and add a response_format option for the full record",
-   "Cut every result after the first 500 tokens, whatever the order contains, so that the context of the chat stays small",
-   "Return the raw database row with all internal fields, because the model then has every field it could ever need in a chat",
-   "Tell the model in the system prompt to call get_order at most once per chat and to remember what it returned for later turns"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Tools should return high-signal fields and can offer a concise and a detailed format, so the common call costs a fraction of the tokens while the full record stays available. A blind cut can remove the lines that matter, raw rows make the results larger, and a once-per-chat rule fails because only the last 20 messages reach the model.",
-  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
- },
- {
   "id": "2.1.1-44",
   "obj": "2.1.1",
   "difficulty": "hard",
@@ -357,30 +194,6 @@
   ],
   "explanation": "A failed call is returned with is_error and a message that says what went wrong and what to try next, and here it must also avoid revealing that the order exists for another customer. A bare 403 gives the model no next step, naming another client leaks personal data, and an empty normal result hides the failure, so the model may treat it as an order without lines.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
- },
- {
-  "id": "5.1.1-03",
-  "obj": "2.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: production service. During peak hours about 5% of requests fail with rate-limit or overloaded responses. The client currently retries immediately up to ten times. Failures increase during peaks. What is the best change?",
-  "choices": [
-   "Retry more often with no delay, up to 20 times, so that a request gets through once the load drops",
-   "Retry with exponential backoff and jitter, honour any retry-after hint, cap the attempts, then fail gracefully",
-   "Stop retrying and show an error immediately, so that users are told quickly when a request fails",
-   "Send each request to three models at once and take the answer that arrives first"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Handle transient errors with bounded exponential backoff and jitter.",
-  "rationale": [
-   "Incorrect: Immediate retries add load at the worst moment and prolong the overload.",
-   "Correct: Spacing out the retries spreads the load and gives the service time to recover, and a cap prevents endless loops.",
-   "Incorrect: Gives up on failures that a short wait would have resolved.",
-   "Incorrect: Triples the load and cost without addressing the overload."
-  ],
-  "ref": "https://docs.anthropic.com/"
  },
  {
   "id": "5.1.1-12",
@@ -451,30 +264,6 @@
    "Correct: The model gets the information it needs to correct itself on the next turn, and nothing unintended runs.",
    "Incorrect: Ending the session discards work that could be recovered.",
    "Incorrect: Every tool_use needs a result, and silence breaks the conversation structure."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-26",
-  "obj": "2.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: customer assistant. During an overload period, API calls return overloaded errors for several minutes. Which response is best for users?",
-  "choices": [
-   "Show a technical error message with the full response, so that the user can pass it on to support",
-   "Retry with backoff for a short time, then show a clear busy message, keep the user's input, and let them retry",
-   "Silently drop the request, so that the user does not see an error that they cannot do anything about",
-   "Switch the assistant to answering from memory without telling anyone, so that users still get a reply"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Handle overload with bounded retries and a clear, honest message that preserves the user's work.",
-  "rationale": [
-   "Incorrect: Technical messages do not help users.",
-   "Correct: A short retry handles brief spikes, and a clear message with preserved input handles longer ones.",
-   "Incorrect: Users get no response and no explanation.",
-   "Incorrect: Answers without proper tools or data and without disclosure risk errors."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -571,30 +360,6 @@
    "Correct: A labelled set shows selection accuracy and exposes the effect of each change before release.",
    "Incorrect: Tool count is not a measure of selection quality.",
    "Incorrect: The model's self-assessment is not evidence of actual behaviour."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-20",
-  "obj": "2.1.2",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: platform team. A tool's parameter 'cust' will be renamed to 'customer_id' for clarity. Other teams' agents and scripts already call the tool. What is the safest approach?",
-  "choices": [
-   "Rename the parameter immediately and announce the change in the team channel, so that callers can update quickly",
-   "Accept both parameters for a transition period, mark the old one deprecated, and remove it later",
-   "Keep the old name forever and do not document the new one, so that nothing ever breaks for any caller",
-   "Create a second server with the new name and shut the old server down at the end of the following week"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Evolve tool schemas additively and deprecate old forms with a transition period.",
-  "rationale": [
-   "Incorrect: Every caller breaks at once, including those that did not see the announcement.",
-   "Correct: Backward compatibility with a clear deprecation path lets callers migrate on their own schedule.",
-   "Incorrect: The confusing name stays, and the improvement is never delivered.",
-   "Incorrect: A hard cut-over after one week has the same breakage risk, with extra infrastructure."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -726,33 +491,6 @@
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
  },
  {
-  "id": "2.1.1-04",
-  "obj": "2.1.3",
-  "difficulty": "easy",
-  "type": "multi",
-  "stem": "Scenario: engineering platform team. You are designing an MCP server. It should (a) make the company's API style-guide documents available for clients to load as context, (b) let the model trigger a deployment, and (c) offer a reusable 'review this pull request' template that users can pick from a menu. Which TWO mappings are correct? (Select 2)",
-  "choices": [
-   "The style-guide documents are best exposed as resources identified by URI",
-   "Triggering a deployment is best exposed as a resource, because the action has a stable URI",
-   "The review template is best exposed as a prompt that the user selects",
-   "The style-guide documents should be tools, because only tools can return text",
-   "Triggering a deployment is best exposed as a prompt"
-  ],
-  "answer": [
-   0,
-   2
-  ],
-  "explanation": "Tools perform actions (model-controlled), resources expose readable data (application-controlled), and prompts are user-selected templates.",
-  "rationale": [
-   "Correct: Resources expose readable data by URI for the client or application to load into context.",
-   "Incorrect: A deployment is an action with side effects; it belongs to a tool, not to a read-only resource.",
-   "Correct: Prompts are reusable templates that are typically chosen by the user, for example from a menu or slash command.",
-   "Incorrect: Resources can also carry text; reading documents does not require a tool.",
-   "Incorrect: A prompt is a template of messages and does not itself perform an action."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "2.1.1-08",
   "obj": "2.1.3",
   "difficulty": "medium",
@@ -801,30 +539,6 @@
   "ref": "https://docs.anthropic.com/"
  },
  {
-  "id": "2.1.1-12",
-  "obj": "2.1.3",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: developer productivity. A developer wants to add a popular community MCP server that reads and sends e-mail, found on a public list. What is the most responsible way to proceed?",
-  "choices": [
-   "Install the latest version and approve all permissions that it asks for, since many other developers use it",
-   "Review what the server does and which scopes it requests, pin a version, and start with a least-privilege account",
-   "Install it with the developer's main administrator account, so that it never runs into permission problems",
-   "Skip the review, because MCP servers run inside the model's sandbox and cannot reach anything important"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Treat third-party servers as code you run: review, pin versions and grant least privilege.",
-  "rationale": [
-   "Incorrect: Popularity is not a security review, and 'latest' can change underneath you.",
-   "Correct: This limits what a misbehaving or compromised server can do and keeps changes under your control.",
-   "Incorrect: An administrator account maximises the harm if something goes wrong.",
-   "Incorrect: MCP servers run with the permissions you give them; they are not automatically sandboxed."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "2.1.1-21",
   "obj": "2.1.3",
   "difficulty": "hard",
@@ -847,73 +561,6 @@
    "Incorrect: Manual setup leads to drift and inconsistent configurations across the team."
   ],
   "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-22",
-  "obj": "2.1.3",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: platform team. Users of your client application should be able to pick a predefined workflow, such as 'summarise this incident', from a menu, and the chosen workflow supplies a ready-made set of instructions. Which MCP primitive fits this best?",
-  "choices": [
-   "Tools",
-   "Resources",
-   "Prompts",
-   "Sampling"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Prompts are user-selected templates, tools are model-invoked actions, and resources are readable context.",
-  "rationale": [
-   "Incorrect: Tools are invoked by the model to act; they are not menu items that supply instruction templates.",
-   "Incorrect: Resources expose data for context; they do not define reusable instruction templates.",
-   "Correct: Prompts are templates that a server exposes for users to select, which matches the menu scenario.",
-   "Incorrect: Sampling lets a server ask the client's model for a completion and is not a user-facing menu."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-26",
-  "obj": "2.1.3",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: internal tooling. An MCP server queries a ticket system with one shared service account. Users have noticed that the assistant sometimes shows tickets from projects they should not see. Which fix is correct?",
-  "choices": [
-   "Tell the model in the system prompt not to show tickets from projects that the user is not a member of",
-   "Ask the model to filter the results by the user's project list after every query that it runs against the tracker",
-   "Run requests as the end user, or pass the identity along, and enforce authorisation on the server side",
-   "Increase the model's temperature so that it is less likely to repeat data that it should not show to the user"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Enforce authorisation on the server using the end user's identity; never rely on the model to withhold data.",
-  "rationale": [
-   "Incorrect: A prompt is not an access control, and the data has already reached the model.",
-   "Incorrect: Post-filtering by the model is unreliable and the unauthorised data was already in context.",
-   "Correct: The server decides what a user may see, so unauthorised data is never returned.",
-   "Incorrect: Temperature has no relationship with access rights."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "2.1.1-42",
-  "obj": "2.1.3",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-tools",
-  "stem": "Looking up 20 tickets through the ticketing MCP server takes about 40 seconds because the lookups run one after another. Its five tools (get_ticket, find_tickets, search_tickets, update_ticket, close_ticket) carry no annotations. Which change should the maintainers of the server make so that ticket lookups can run in parallel?",
-  "choices": [
-   "Add an allow rule for every ticketing tool in the committed settings, so that no lookup waits for a prompt",
-   "Mark get_ticket, find_tickets and search_tickets with the read-only annotation in their tool definitions",
-   "Mark all five ticketing tools with the read-only annotation so that Claude Code can batch every call",
-   "Add a CLAUDE.md instruction that asks Claude Code to issue all lookups in a single turn"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Claude Code runs MCP tool calls in parallel with other read-only calls when the tool is marked read-only, and the ticketing tools carry no annotations, which is why the 20 lookups run one after another. Only the three lookup tools qualify. update_ticket and close_ticket change data, so marking them read-only would be wrong. Allow rules only remove prompts, and a CLAUDE.md instruction cannot make tools that are not marked read-only run concurrently.",
-  "ref": "https://code.claude.com/docs/en/mcp"
  },
  {
   "id": "2.1.1-50",
