@@ -564,5 +564,697 @@
   ],
   "explanation": "A version constraint resolves against git tags named plugin-name--v-version on the repository that hosts the plugin, so the maintainer must tag each release; the version field in plugin.json alone does not satisfy the range. The cross-marketplace allowlist solves a different problem, claude plugin prune removes auto-installed dependencies that nothing needs, and a pre-release version would not match the range.",
   "ref": "https://code.claude.com/docs/en/plugin-dependencies"
+ },
+ {
+  "id": "2.1.1-09",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The chat backend calls the Messages API once per user turn. Each request contains only the newest user message. In the second turn, Claude answers as if the earlier exchange never happened.\n\nWhat should you change?",
+  "choices": [
+   "Send the request ID of the previous response in a request header",
+   "Raise the max_tokens value so that Claude can keep more context",
+   "Send all earlier user and assistant turns in the messages array",
+   "Reuse one client object for the whole conversation of a customer"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The Messages API is stateless, so every request must carry the full conversation history in the messages array. The request ID only identifies a request (for example for support), max_tokens only limits the length of the output, and the SDK client object keeps no conversation state between calls.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
+ },
+ {
+  "id": "2.1.1-10",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "Some streamed answers stop in the middle of a sentence. The final response for those answers has stop_reason set to \"max_tokens\". The content of the answers is otherwise correct.\n\nWhat should you do?",
+  "choices": [
+   "Raise the max_tokens value for these requests",
+   "Add a stop sequence to the end of the system prompt",
+   "Retry the same requests on another Claude model",
+   "Resend the cut-off response as an assistant message"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The stop reason \"max_tokens\" means that the response reached the max_tokens limit of the request, so you raise the limit (or continue the response). A stop sequence makes Claude stop earlier, not later. Retrying on another model is the handling for a \"refusal\" stop reason, not for a truncated answer.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "2.1.1-11",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "A customer uploads one photo of a damaged product and types a question about it. The backend builds one user message that contains an image block and a text block. You want the block order that Claude handles best.\n\nWhich order should you use?",
+  "choices": [
+   "The text block first, then the image block",
+   "The image block first, then the text block",
+   "The text block, the image block, then the text block again",
+   "The text block first, and the image in the next user message"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Claude works best when images come before text, just as long documents work best before the query, so an image-then-text structure is preferred. Images after the text or interleaved with text still work, but they are not the recommended layout. Splitting the image into a separate message adds nothing and separates the image from its question.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "id": "2.1.1-12",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "A customer uploads three photos in one message and asks which photo shows the most damage. In the next turn the customer asks a follow-up question about \"the second photo\". Claude must be able to refer to each photo by name in both turns.\n\nWhat should you do?",
+  "choices": [
+   "Send each photo to Claude in a separate Messages API request",
+   "Merge the three photos into one collage image before sending",
+   "Describe the order of the photos once in the system prompt",
+   "Add a text label such as \"Image 1:\" before each image block"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "When you send several images, you introduce each one with a short text label such as \"Image 1:\" and \"Image 2:\" so that the prompt and later turns can refer to them by name. Separate requests prevent Claude from comparing the photos jointly, and a collage or a description in the system prompt gives no reliable per-image reference.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "id": "2.1.1-13",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "Customers upload PDF reports that contain tables and bar charts. The backend extracts the text with a PDF library and sends only that text to Claude. Answers about values in the charts are often wrong, while answers about the text are correct.\n\nWhat should you change?",
+  "choices": [
+   "Send the PDF file itself in a document content block",
+   "Use a more accurate PDF text extraction library",
+   "Enable thinking so that Claude reasons more about the text",
+   "Raise max_tokens so that Claude can write longer answers"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "With PDF support, the API converts each page into an image and provides the extracted text alongside it, so Claude can analyze charts, diagrams and other visual content. A better text extractor, more thinking or a higher max_tokens value cannot recover chart values that exist only in the visual layout of the page.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/pdf-support"
+ },
+ {
+  "id": "2.1.1-14",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "Customers upload several large photos and then ask many follow-up questions, and the backend sends the photos as base64 sources to the Anthropic API on every turn. Request size and latency grow with each turn. The photos are in private storage that is not reachable from the internet, and small printed text in them must stay legible.\n\nWhat should you do?",
+  "choices": [
+   "Send each photo as a url source that points to its storage location",
+   "Compress each photo heavily as JPEG before you encode it as base64",
+   "Upload each photo once with the Files API and reference its file_id",
+   "Remove the photos from earlier turns before each follow-up request"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Because each request resends the full history, base64 images add their bytes to every turn; uploading them once with the Files API and referencing the file_id keeps the payload small. A url source would fit only if the storage were reachable from the internet. Heavy JPEG compression can make small text unreadable, and removing earlier photos breaks follow-up questions about them.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/vision"
+ },
+ {
+  "id": "2.1.1-15",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The backend streams each answer and logs its output token count. Your code adds up the output_tokens value of every message_delta event in the stream. The logged totals are sometimes higher than the billed usage.\n\nWhat should you change?",
+  "choices": [
+   "Add up the output_tokens values of the message_start events",
+   "Use the output_tokens value of the last message_delta event only",
+   "Count the content_block_delta events and log that number",
+   "Read the output token count from the last ping event"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The token counts in the usage field of message_delta events are cumulative, so adding them up counts tokens more than once; the last message_delta carries the total. The message_start event is sent before the output is generated, content_block_delta events do not map one to one to tokens, and ping events carry no usage.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "id": "2.1.1-16",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The application enables thinking and gives Claude a tool that looks up order status. To save tokens, the backend removes the thinking blocks from the assistant message before it sends back the tool_result. The follow-up request now fails with a 400 error about thinking blocks.\n\nWhat should you change?",
+  "choices": [
+   "Replace each thinking block with a short summary that the backend writes",
+   "Keep the thinking blocks but remove their signature fields to save tokens",
+   "Disable thinking only for the request that returns the tool result",
+   "Send back the thinking blocks complete and unmodified with the tool_use"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "When you return a tool result, Claude continues the same response, so the thinking blocks of that assistant message must be passed back complete and unmodified; edited, rearranged or partly dropped blocks are rejected with a 400 error. A self-written summary or a missing signature counts as a modification, because the API uses the signature to verify the blocks. Disabling thinking does not restore the reasoning of the turn that is still in progress.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "id": "2.1.1-17",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The application uses thinking for complex requests but never shows the reasoning to customers. The requests currently return summarized thinking text, which the backend discards. Customers complain that the first words of a streamed answer take too long to appear, and the reasoning depth must stay the same.\n\nWhat should you change?",
+  "choices": [
+   "Lower the effort level for the complex requests",
+   "Turn off streaming and return the complete answer",
+   "Set the thinking display option to \"omitted\"",
+   "Raise max_tokens for the complex requests"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "With the display option set to \"omitted\", the server skips streaming the thinking text and sends only the signature, so the final text starts streaming sooner while Claude still thinks as before. A lower effort level would reduce the reasoning depth, turning off streaming delays the first words even more, and max_tokens does not change when text starts to stream.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "id": "2.1.1-18",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "multi",
+  "case": "C-app",
+  "stem": "The application uses thinking with the display option set to \"summarized\". A cost review finds that the billed output tokens are much higher than the tokens of the visible thinking summaries and answers. You must explain the difference.\n\nWhich two statements should you use? Each correct answer presents part of the solution.",
+  "choices": [
+   "You are billed for the full thinking tokens, not the summary tokens",
+   "The signature field of each thinking block is billed as output tokens",
+   "The model that writes the summary adds its own tokens to the bill",
+   "Thinking tokens are billed as output tokens and count toward max_tokens",
+   "Each streamed thinking_delta event is billed as a separate request"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "Thinking tokens are billed as output tokens even when the thinking text is not returned, and with summarized thinking you are charged for the full thinking that the original request generated, not for the shorter summary. The summary is written by a different model whose tokens are not what you pay for, and neither the signature nor the individual stream events are billed separately.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "id": "2.1.2-09",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "A customer requires that its requests run through Amazon Bedrock. The application currently authenticates to the Anthropic API with an API key from the Claude Console.\n\nWhich credentials should the Bedrock requests use?",
+  "choices": [
+   "The Claude Console API key, sent in the x-api-key request header",
+   "AWS credentials, such as an IAM role, from the AWS credential chain",
+   "Google Application Default Credentials for a Google service account",
+   "A Claude Console API key that is scoped to a separate workspace"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "On cloud platforms, authentication is integrated with the provider's IAM, so the Bedrock client signs requests with AWS credentials from the default AWS credential providers (Bedrock also accepts its own bearer tokens). Claude Console API keys work only for the Anthropic API, and Application Default Credentials belong to Google Cloud.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy"
+ },
+ {
+  "id": "2.1.2-10",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "A customer requires that its requests run through the Google-managed Claude offering on Google Cloud (Vertex AI) in its own Google Cloud project. The application uses the Anthropic Python SDK.\n\nWhich client should you create?",
+  "choices": [
+   "Anthropic with an API key from the Claude Console",
+   "AnthropicBedrock with an AWS region",
+   "AnthropicBedrockMantle with an AWS region",
+   "AnthropicVertex with a project_id and a region"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The Python SDK reaches the Google-managed offering through AnthropicVertex, created with the Google Cloud project ID and a region, and it authenticates with Google Cloud credentials such as Application Default Credentials. The Anthropic client targets the Anthropic API, and the two Bedrock clients target Amazon Bedrock endpoints.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed"
+ },
+ {
+  "id": "2.1.2-11",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The application reads one model identifier from configuration and uses it for every platform. The value works on the Anthropic API, but requests through Amazon Bedrock fail because the model is not found.\n\nWhat should you change?",
+  "choices": [
+   "Store a separate model identifier for each platform in configuration",
+   "Send the anthropic-version header with each Bedrock request",
+   "Upgrade the Anthropic SDK to the newest major version",
+   "Move the model identifier from configuration into the system prompt"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Model identifiers differ per platform: Bedrock model IDs carry an \"anthropic.\" provider prefix, and Google Cloud can use different model IDs (older models put an @ before the snapshot date), so configuration needs one identifier per platform. The version header and the SDK version do not rename the model, and the system prompt does not select a model.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "id": "2.1.2-12",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "A request through the Bedrock InvokeModel API passes a base model ID and fails with an HTTP 400 error that says on-demand throughput is not supported and asks for an inference profile. The customer has no data residency requirement and wants maximum availability without a regional price premium.\n\nWhat should you change?",
+  "choices": [
+   "Pass the model ID with the us. inference profile prefix",
+   "Pass the base model ID and set a different aws_region",
+   "Pass the model ID with the global. inference profile prefix",
+   "Pass the base model ID through the Converse API instead"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Newer Claude models on Bedrock are offered through cross-region inference, so you pass an inference profile ID, which is the base model ID with a prefix. The global prefix routes dynamically for maximum availability without a premium; a regional prefix such as us. is meant for data residency and costs more. Another region or API still uses the base model ID that the error rejects.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy"
+ },
+ {
+  "id": "2.1.2-13",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The application uploads customer PDF files with the Files API and references them by file_id in document blocks. A customer requires that its requests run through the Google-managed Claude offering on Google Cloud.\n\nWhat should you change for this customer?",
+  "choices": [
+   "Send each PDF as a url source that points to a signed link",
+   "Send each PDF as a base64 source in the document block",
+   "Keep the file_id references and add a Files API beta header",
+   "Upload the PDFs to the Files API through the Google Cloud endpoint"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The Google-managed offering does not support the Files API or URL sources for images and documents, so PDF support there accepts base64 sources only. A beta header does not add the Files API to the platform, and URL sources are unsupported even when the link is signed.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed"
+ },
+ {
+  "id": "2.1.2-14",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "A customer on the Google-managed Claude offering on Google Cloud requires that requests are processed only in the European Union. The customer also wants higher availability than one region offers, without failover logic in your code.\n\nWhich region value should you pass when you create the AnthropicVertex client?",
+  "choices": [
+   "The global value \"global\"",
+   "The regional value \"europe-west1\"",
+   "The multi-region value \"us\"",
+   "The multi-region value \"eu\""
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The multi-region value \"eu\" sends requests to any region in the European Union, which keeps data residency within the EU with higher availability than a single region. The global endpoint can route to any region worldwide, \"europe-west1\" serves only one region, and \"us\" routes within the United States.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed"
+ },
+ {
+  "id": "2.1.2-15",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "An internal service calls the Google-managed Claude offering on Google Cloud with plain HTTP requests instead of the SDK. The request body was copied from code for the Anthropic API: it contains the model field, and the API version is sent in the anthropic-version header. The calls fail.\n\nWhat should you change?",
+  "choices": [
+   "Name the model in the endpoint URL and pass anthropic_version in the body",
+   "Keep the model in the body and pass anthropic_version in the body",
+   "Name the model in the endpoint URL and keep the anthropic-version header",
+   "Keep the model in the body and keep the anthropic-version header"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A request to the Google-managed offering differs from an Anthropic API request in two ways: the endpoint URL names the model, so the model is left out of the body, and anthropic_version goes in the body instead of a header. Each other option fixes at most one of the two differences. The SDK client handles both differences for you.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed"
+ },
+ {
+  "id": "2.1.2-16",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "case": "C-app",
+  "stem": "A customer requires that its traffic moves from the Anthropic API to the Amazon Bedrock endpoint that serves the Messages API. The application streams answers and sends images and PDFs as base64 sources.\n\nWhich two changes should you make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Convert the messages array to a Bedrock-specific request schema",
+   "Create a Bedrock client with an AWS region and AWS credentials",
+   "Remove the streaming code because Bedrock returns whole responses",
+   "Replace the base64 sources with Files API file_id references",
+   "Change the model identifier to the Bedrock model ID with its prefix"
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "This Bedrock endpoint uses the same Messages API request shape and standard SSE streaming, so you change the client (an AWS region and AWS credentials) and the model identifier, which carries the \"anthropic.\" prefix on Bedrock. The messages array and the streaming code stay the same, and base64 sources keep working while the Files API is not supported on Bedrock.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "id": "2.1.3-08",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "A small internal service calls the Messages API with a plain HTTP client instead of the SDK. The request body is JSON, and the service uses no beta features.\n\nWhich set of request headers should every request include?",
+  "choices": [
+   "An API key header, anthropic-beta, and content-type set to text/event-stream",
+   "anthropic-version, request-id, and content-type set to application/json",
+   "An API key header, anthropic-version, and content-type set to application/json",
+   "An API key header, anthropic-organization-id, and content-type set to text/plain"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The Claude API is a REST API that requires an API key header (Authorization or the legacy x-api-key), the anthropic-version header, and content-type set to application/json for the JSON body. The SDK sends these headers automatically, but a plain HTTP client must add them itself. request-id and anthropic-organization-id are response headers, and anthropic-beta is only needed when you opt in to a beta feature.",
+  "ref": "https://platform.claude.com/docs/en/api/overview"
+ },
+ {
+  "id": "2.1.3-09",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The back end uses the Python SDK. During peak hours, some requests fail with 429 errors. You want retries that wait as long as the retry-after header asks, otherwise use exponential backoff, and stop after a small fixed number of attempts, with as little custom code as possible.\n\nWhich approach should you use?",
+  "choices": [
+   "Rely on the automatic retries of the SDK and set max_retries on the client",
+   "Set max_retries to 0 and retry in a loop with no delay until a request succeeds",
+   "Catch each error and retry at once with a new client instance every time",
+   "Retry every failed request on a fixed one-minute schedule with no attempt limit"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The SDK retries 429 and other transient errors by default, waits as long as the retry-after header says or uses exponential backoff, and stops after max_retries attempts, so setting max_retries meets every requirement. Retrying with no delay or with a new client ignores retry-after and makes the overload worse. A fixed schedule with no limit ignores both the header and the attempt cap.",
+  "ref": "https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python"
+ },
+ {
+  "id": "2.1.3-10",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The web back end runs on asyncio and serves many concurrent chat conversations in one event loop. Answers must stream to the browser as they are generated, and no call may block the event loop.\n\nWhich client approach should you use?",
+  "choices": [
+   "The synchronous Anthropic client, called directly inside each async handler",
+   "AsyncAnthropic, with each call awaited inside the async request handlers",
+   "The Message Batches API, with one batch created for each user message",
+   "One shared synchronous client, called with stream=True inside the event loop"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "AsyncAnthropic exposes the same interface as the synchronous client, including streaming, but its calls are awaited, so the event loop keeps serving other conversations while a request is in flight. The synchronous client blocks the event loop whether or not it streams. The Message Batches API processes requests asynchronously in the background and cannot stream answers to a waiting user.",
+  "ref": "https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python"
+ },
+ {
+  "id": "2.1.3-11",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The back end streams answers with the Python SDK and relies on its default automatic retries. Logs show that some streams end partway with an overloaded error event after the API already returned HTTP status 200. No retry happens, and users must keep receiving streamed answers.\n\nWhat should you change?",
+  "choices": [
+   "Increase max_retries on the client so that the SDK retries errors inside the stream",
+   "Lower the client timeout so that the SDK retries the stream before the error arrives",
+   "Replace the streaming call with a non-streaming call and a very large max_tokens value",
+   "Catch the error raised while reading the stream and resend the request from your code"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "When an error arrives as an event after the 200 response, it does not follow the normal HTTP error path, and the SDK does not retry an error in a stream, so your own code must catch it and decide whether to resend. Raising max_retries or lowering the timeout only affects errors before the stream starts. A non-streaming call breaks the requirement to stream, and large max_tokens values without streaming risk long-request timeouts.",
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "2.1.3-12",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "A scheduled job starts by sending thousands of Messages API requests within a few seconds. Many requests fail with 429 errors whose error_code is ramp_limit_exceeded, although per-minute usage stays well below the rate limits of the organization. The job must keep using the Messages API.\n\nWhat should you change?",
+  "choices": [
+   "Start at a low request rate, spread requests evenly, and raise the rate gradually",
+   "Request a higher usage tier so that the rate limits of the organization increase",
+   "Retry each failed request at once and ignore the retry-after header in the response",
+   "Lower max_tokens on each request so that fewer output tokens count toward limits"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A ramp limit caps how fast token usage can grow, so a sudden burst can return 429 even below the regular rate limits; the guidance is to start bulk jobs at a low rate, spread requests evenly, and grow traffic step by step while honoring retry-after. A higher tier does not help because usage is already below the rate limits. max_tokens does not factor into output rate limits, and ignoring retry-after makes the failures continue.",
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "2.1.3-13",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "Pull requests in the repository are reviewed by the managed Code Review service, and developers also run the /code-review command locally before they push. A new team rule says that prompt templates must never contain customer email addresses. Both review tools must apply the rule.\n\nWhich file should you add the rule to?",
+  "choices": [
+   "The REVIEW.md file at the root of the repository",
+   "The ~/.claude/CLAUDE.md file of each developer",
+   "The CLAUDE.md file at the root of the repository",
+   "The permissions deny list in .claude/settings.json"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The Code Review service reads the repository CLAUDE.md files as project context and flags changes that violate them, and the local /code-review command also follows CLAUDE.md, so the root CLAUDE.md covers both tools. REVIEW.md is read only by the managed service, so it would be the right place for a rule that applies to pull request review alone. A user-level CLAUDE.md is not part of the repository, and permission rules control tools, not review findings.",
+  "ref": "https://code.claude.com/docs/en/code-review-customize"
+ },
+ {
+  "id": "2.1.3-14",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The default branch of the repository is protected, and the managed Code Review service reviews every pull request. In one pull request, a developer changes a prompt module and also adds a new always-check rule to the root REVIEW.md. The review of that pull request ignores the new rule.\n\nWhat should you do so that reviews apply the rule?",
+  "choices": [
+   "Comment @claude review on the same pull request to start a new review",
+   "Merge the REVIEW.md change to the default branch in its own pull request",
+   "Move the rule into a REVIEW.md file inside a tests folder of the repository",
+   "Put the rule in docs/rules.md and add an @docs/rules.md line to REVIEW.md"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Code Review reads REVIEW.md from the base branch or the default branch, never from the pull request's own changes, so the rule must be merged first. A new review of the same pull request still reads the old copy. REVIEW.md files in folders named tests are not applied, and an include line that points into a subdirectory is not expanded and would still come from the unmerged change.",
+  "ref": "https://code.claude.com/docs/en/code-review-customize"
+ },
+ {
+  "id": "2.1.3-15",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "multi",
+  "case": "C-app",
+  "stem": "Part of the back end calls the Messages API with a plain HTTP client instead of the SDK. You are writing its retry wrapper, which waits for the retry-after header when present and otherwise uses exponential backoff with a retry limit. None of the responses below carries an x-should-retry header.\n\nWhich two responses should the wrapper retry? Each correct answer presents part of the solution.",
+  "choices": [
+   "A 529 response with the error type overloaded_error",
+   "A 401 authentication_error response for an expired key",
+   "A 400 invalid_request_error for a malformed messages array",
+   "A 429 rate_limit_error response with a retry-after header",
+   "A 429 response with error_code enforced_spend_limit_reached"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "A 529 overloaded_error is a temporary condition, and a 429 rate limit with retry-after tells the client exactly how long to wait, so both are transient and worth retrying. The spend-cap 429 has no retry-after header and keeps failing until access resumes, so retries only waste requests. An expired key cannot be reactivated and a malformed request fails the same way every time; both need a fix, not a retry.",
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "2.1.4-09",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The build, test and lint commands of the application should be available to Claude Code for every developer who clones the repository. The instructions apply only to this project, and you do not manage the developer machines.\n\nWhich file should you use?",
+  "choices": [
+   "~/.claude/CLAUDE.md in the home folder of each developer",
+   "./CLAUDE.local.md at the repository root, listed in .gitignore",
+   "The managed policy CLAUDE.md on each developer machine",
+   "./CLAUDE.md at the repository root, committed to Git"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A project CLAUDE.md at the repository root is shared with the team through source control and is the place for build commands, coding standards and workflows. ~/.claude/CLAUDE.md applies to all projects of one user, and CLAUDE.local.md is personal and kept out of Git. The managed policy file is deployed by IT for the whole organization, which you do not control here.",
+  "ref": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "id": "2.1.4-10",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "A Python module in the repository contains the Claude API key as a string literal. The key must not appear in the repository or in the browser, and the SDK client should pick it up without code changes between environments.\n\nWhich approach should you use?",
+  "choices": [
+   "Move the key into a config.json file that is committed next to the code",
+   "Read the key from ANTHROPIC_API_KEY, injected from a secrets manager",
+   "Keep the key in the module but encode it with Base64 before each commit",
+   "Pass the key to the browser so that the front end calls the API directly"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The SDK reads ANTHROPIC_API_KEY from the environment by default, and the documentation recommends storing keys in a secrets manager, so each environment injects its own key with no code change. A committed config file or a Base64 string still puts the key in the repository. Any key sent to browser code can be read by every visitor, so calls belong in the back end.",
+  "ref": "https://platform.claude.com/docs/en/manage-claude/authentication"
+ },
+ {
+  "id": "2.1.4-11",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The committed .claude/settings.json in the repository sets the model key for the team. You want a different model for your own Claude Code sessions in this repository only, without changing any file that teammates receive.\n\nWhich settings file should you edit?",
+  "choices": [
+   ".claude/settings.local.json in the repository",
+   ".claude/settings.json in the repository",
+   "~/.claude/settings.json in your home folder",
+   "A managed-settings.json file on your machine"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": ".claude/settings.local.json is your personal file for one project, it is kept out of Git, and it sits above the shared project file in precedence, so your value wins only for you. Editing .claude/settings.json changes the setting for every teammate. ~/.claude/settings.json ranks below the shared project file, so the committed value would still apply, and managed settings are deployed by the organization.",
+  "ref": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "id": "2.1.4-12",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The application runs in a staging and a production environment. Production must keep the exact model that passed your evaluation suite until a newer model has been tested in staging, and both environments run the same build of the code.\n\nHow should you manage the model identifier?",
+  "choices": [
+   "Hardcode one model ID in the Python source and change it in one commit for all environments",
+   "Query the Models API at startup and use the newest model it returns in every environment",
+   "Read the model ID from per-environment configuration and promote it after staging passes",
+   "Set production to a short alias that points to the most recent snapshot of a model family"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A model ID identifies a pinned model whose weights do not change, so putting the exact ID in per-environment configuration keeps production stable while staging tests a newer ID with the same build. A hardcoded ID changes all environments at once, and picking the newest model at startup changes production without evaluation. Older short aliases point to the most recent dated snapshot, so they can move without a deliberate promotion.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "id": "2.1.4-13",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The team runs Claude Code through Amazon Bedrock. On Bedrock, the sonnet alias can resolve to an older version than on the Anthropic API, and aliases update over time. Everyone who works in this repository must get the same pinned Sonnet version without editing their own files.\n\nWhat should you configure?",
+  "choices": [
+   "A line in the project CLAUDE.md that tells Claude which Sonnet version to use",
+   "The model key set to sonnet in the .claude/settings.local.json of each developer",
+   "ANTHROPIC_DEFAULT_SONNET_MODEL exported in your own shell profile",
+   "ANTHROPIC_DEFAULT_SONNET_MODEL in the env block of the committed .claude/settings.json"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Aliases point to the recommended version for the provider and change over time, and the env variable ANTHROPIC_DEFAULT_SONNET_MODEL pins what the sonnet alias resolves to; in the committed project settings it reaches everyone who clones the repository. CLAUDE.md is context for the model, not configuration, so it cannot select the model. A local settings file or your own shell profile requires per-developer changes, and the bare alias still floats.",
+  "ref": "https://code.claude.com/docs/en/model-config"
+ },
+ {
+  "id": "2.1.4-14",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The application lives in one service folder of a large monorepo. When you start Claude Code in that folder, a CLAUDE.md in a parent folder, written by another team, is loaded, and its instructions do not apply to your service. You cannot edit or delete that file.\n\nWhat should you do?",
+  "choices": [
+   "Add a CLAUDE.md in the service folder that tells Claude to ignore the parent file",
+   "Add the path of the parent file to claudeMdExcludes in your Claude Code settings",
+   "Add a CLAUDE.local.md in the service folder so that it replaces the parent file",
+   "Run /init in the service folder so that Claude Code regenerates the parent file"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "claudeMdExcludes skips specific CLAUDE.md files by path or glob and is meant for ancestor files in large monorepos that do not apply to your work. CLAUDE.md and CLAUDE.local.md files are concatenated rather than overriding each other, so a new file cannot replace the parent one, and contradicting instructions may be followed arbitrarily. /init creates or improves a CLAUDE.md, which would mean changing a file you cannot edit.",
+  "ref": "https://code.claude.com/docs/en/memory"
+ },
+ {
+  "id": "2.1.4-15",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "Your team publishes a Claude Code plugin that calls an MCP tool from another plugin in a git-backed marketplace. A new release of that dependency renamed the tool and broke your plugin for users who updated. Users must keep receiving 2.1.x patches of the dependency but never a 2.2 or later release.\n\nWhat should you change in the plugin.json of your plugin?",
+  "choices": [
+   "Declare the dependency as a bare name string in the dependencies array",
+   "Declare the dependency as an object with its name and the range ^2.0",
+   "Declare the dependency as an object with its name and the range ~2.1.0",
+   "Set the version field of your own plugin to 2.1.0 to match the dependency"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A dependency object with a semantic-version range such as ~2.1.0 installs the highest tagged 2.1.x release and never moves to 2.2. A bare name string tracks the latest version the marketplace provides, which caused the breakage. The range ^2.0 still allows 2.2 and later minor releases, and the version of your own plugin does not constrain its dependencies.",
+  "ref": "https://code.claude.com/docs/en/plugins/dependencies"
+ },
+ {
+  "id": "2.1.4-16",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-app",
+  "stem": "Your plugin is hosted in the team marketplace, and its plugin.json declares a dependency on a plugin from a separate shared marketplace. When users install your plugin, the install completes without the dependency and your plugin then fails to load. Users must not have to install anything besides your plugin.\n\nWhat should you change?",
+  "choices": [
+   "Add the shared marketplace to allowCrossMarketplaceDependenciesOn in the team marketplace.json",
+   "Add the team marketplace to allowCrossMarketplaceDependenciesOn in the shared marketplace.json",
+   "Add a semantic-version range to the dependency entry in the plugin.json of your plugin",
+   "Ask users to install the dependency from the shared marketplace before your plugin"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "By default Claude Code does not install a dependency from another marketplace; the allowlist allowCrossMarketplaceDependenciesOn in the root marketplace, the one that hosts the plugin being installed, must name the target marketplace. Only the root marketplace's allowlist applies, so editing the shared marketplace has no effect. A version range does not lift the marketplace check, and asking users to install the dependency first would work but breaks the stated requirement.",
+  "ref": "https://code.claude.com/docs/en/plugins/dependencies"
+ },
+ {
+  "id": "2.1.4-17",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-app",
+  "stem": "The committed .claude/settings.json in the repository sets the model key to a pinned model ID. A CI job runs Claude Code in headless mode, and the shell of the runner exports ANTHROPIC_MODEL with a different model ID. The CI runs use the model from ANTHROPIC_MODEL.\n\nWhat should you change so that the CI runs use the pinned model from the committed settings?",
+  "choices": [
+   "Copy the model key into .claude/settings.local.json on the runner",
+   "Set the model key in ~/.claude/settings.json on the runner",
+   "Export ANTHROPIC_DEFAULT_MODEL with the pinned ID on the runner",
+   "Remove the ANTHROPIC_MODEL export from the runner environment"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "ANTHROPIC_MODEL exported in the shell applies over the model key from any settings file, so the export must go before the committed value can take effect. Moving the key to the local or user settings file does not help because no settings file outranks that variable. ANTHROPIC_DEFAULT_MODEL applies only when nothing else selects a model, so it cannot override ANTHROPIC_MODEL either.",
+  "ref": "https://code.claude.com/docs/en/settings"
+ },
+ {
+  "id": "2.1.4-18",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "multi",
+  "case": "C-app",
+  "stem": "The CI pipeline runs integration tests against the Claude API on a platform that issues OIDC identity tokens. The production back end runs on a server with no identity provider and is operated by the whole team. No long-lived Claude API key may be stored in CI or in the repository, and the production credential must keep working when individual developers leave.\n\nWhich two actions should you perform? Each correct answer presents part of the solution.",
+  "choices": [
+   "Create a personal API key for the production back end and keep it in a secrets manager",
+   "Use Workload Identity Federation so CI exchanges its OIDC token for a short-lived token",
+   "Store a service account key as a masked variable in the CI pipeline settings",
+   "Create a workspace key for production and commit it in an encrypted config file",
+   "Create a service account key for the production back end and keep it in a secrets manager"
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Workload Identity Federation lets CI exchange its identity provider token for a short-lived access token, so no static key is stored there. A server with no identity provider uses an API key, and a service account key gives a shared workload its own identity that does not stop working when a person leaves, stored in a secrets manager. A personal key acts as one developer and stops with them, a masked CI variable is still a long-lived key in CI, and committing even an encrypted key puts it in the repository.",
+  "ref": "https://platform.claude.com/docs/en/manage-claude/authentication"
  }
 ]

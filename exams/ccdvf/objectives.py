@@ -8,7 +8,21 @@ RELAXED_STYLE = False
 REF_PREFIXES = ('https://docs.claude.com/', 'https://docs.anthropic.com/', 'https://platform.claude.com/', 'https://code.claude.com/', 'https://modelcontextprotocol.io/', 'https://www.anthropic.com/', 'https://claude.com/')
 CATEGORY = "Anthropic"
 LEVEL = 1  # 1 entry/business, 2 associate, 3 expert
-CONTENT_DATE = "2026-11"  # month the questions were last checked; the pages warn after six months
+CONTENT_DATE = "2026-11"  # month the questions were last checked; the pages warn after six months
+# exam simulation: four scenarios with a plain shared context, weighted by domain (53 questions as in the real exam)
+PLAIN_SCENARIOS = True
+SIM_CASES = 4
+SIM_QUESTIONS = 53
+SIM_MINUTES = 120
+SIM_PASS = 720
+SIM_PER_CASE = {"C-app": 18, "C-agents": 13, "C-models": 15, "C-ship": 7}
+# start screen: the student chooses a question set first (scenario questions form the 'sim' track)
+TRACKS = (
+    ("bank", "Generated question bank",
+     "Standalone practice questions written from public Anthropic documentation. Practice mode with instant feedback, filters per domain and difficulty."),
+    ("sim", "Exam simulation (derived from the architect experience)",
+     "Four scenarios with a short shared context (53 questions, 120 minutes), weighted by the developer exam domains. The structure is derived from a candidate's report of the Claude Certified Architect - Foundations exam taken on 30 November 2026; no report of the developer exam was used. These are not the real exam questions."),
+)
 
 # Source: third-party CCDV-F domain write-ups (unofficial; objectives paraphrased); questions written for this repo, converted 2026-11-18.
 DOMAINS = {
@@ -66,34 +80,34 @@ GROUPS = {
         "Build and scope MCP servers (resources, prompts, stdio and remote transports) and choose between built-in tools, custom tools, Skills and MCP",
     ]),
 }
-TOTAL = 100  # question bank size; validate.py and build.py check against it
+TOTAL = 206  # question bank size; validate.py and build.py check against it
 OVERRIDE = {
-    "1.1.1": 4,
-    "1.1.2": 4,
-    "1.1.3": 4,
-    "1.1.4": 3,
-    "2.1.1": 8,
-    "2.1.2": 8,
-    "2.1.3": 7,
-    "2.1.4": 8,
-    "3.1.1": 2,
-    "3.1.2": 2,
-    "4.1.1": 1,
-    "4.1.2": 1,
-    "4.1.3": 2,
-    "5.1.1": 4,
-    "5.1.2": 4,
-    "5.1.3": 4,
-    "5.1.4": 4,
-    "6.1.1": 4,
-    "6.1.2": 4,
-    "6.1.3": 3,
-    "7.1.1": 3,
-    "7.1.2": 3,
-    "7.1.3": 2,
-    "8.1.1": 4,
-    "8.1.2": 3,
-    "8.1.3": 4,
+    "1.1.1": 8,
+    "1.1.2": 8,
+    "1.1.3": 7,
+    "1.1.4": 6,
+    "2.1.1": 18,
+    "2.1.2": 16,
+    "2.1.3": 15,
+    "2.1.4": 18,
+    "3.1.1": 4,
+    "3.1.2": 4,
+    "4.1.1": 2,
+    "4.1.2": 2,
+    "4.1.3": 4,
+    "5.1.1": 8,
+    "5.1.2": 9,
+    "5.1.3": 9,
+    "5.1.4": 8,
+    "6.1.1": 8,
+    "6.1.2": 8,
+    "6.1.3": 7,
+    "7.1.1": 5,
+    "7.1.2": 5,
+    "7.1.3": 4,
+    "8.1.1": 9,
+    "8.1.2": 6,
+    "8.1.3": 8,
 }
 
 

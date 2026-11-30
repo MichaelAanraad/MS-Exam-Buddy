@@ -288,5 +288,351 @@
   ],
   "explanation": "Batch results can be returned in any order, so the order of the results file does not match the order of the requests. Each request carries a unique custom_id, and matching on it is the reliable approach. Smaller batches do not guarantee order, completion time is not a stable key, and resending synchronously gives up the discount.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "5.1.1-05",
+  "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-models",
+  "stem": "Your service answers questions about a long document that a user uploaded in an earlier, separate API request. The new request contains only the user's question, and the model answers as if it has never seen the document. What should you do so that the model can use the document?",
+  "choices": [
+   "Raise the temperature so that the model recalls earlier requests",
+   "Include the document again in the request that needs it",
+   "Increase max_tokens so that earlier requests fit in the answer",
+   "Wait until the document is added to the model training data"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The context window is the text the model can reference when it generates a response, its working memory, and it is separate from the data the model was trained on. A request that does not contain the document gives the model nothing to read, so the document must be sent again in that request; prompt caching can make that repeated prefix cheaper. Temperature and max_tokens do not bring back content from other requests, and waiting for training data confuses the context window with the corpus the model was trained on.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "id": "5.1.1-06",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-models",
+  "stem": "A classification step sends the same prompt and document twice with temperature set to 0. The two responses use slightly different wording. A teammate concludes that the request must be misconfigured. What should you conclude?",
+  "choices": [
+   "A temperature of 0 lowers randomness but is not fully deterministic",
+   "The prompt cache returned a stored answer for one of the two calls",
+   "The temperature value is ignored when the prompt is very long",
+   "The second call used a larger context window than the first call"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Anthropic documents that even with temperature set to 0, results are not fully deterministic, and identical inputs can produce different outputs across API calls. Prompt caching does not change output, because the response is identical to one generated without caching. Nothing in the stem points to a length or context problem, so small variation is expected and downstream code should tolerate it.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/glossary"
+ },
+ {
+  "id": "5.1.1-07",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-models",
+  "stem": "A summarization request contains a long system prompt, a full document and the user question, and asks for a long summary. The system prompt and document are served from the prompt cache. You must check whether the request fits in the model's context window. Which tokens should you count against the context window?",
+  "choices": [
+   "Only the uncached input tokens, because cached tokens do not count",
+   "Only the input tokens, because output is produced after the window",
+   "All input tokens, including cached tokens, plus the generated output",
+   "Only the user message, because the system prompt is stored separately"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Everything in the request counts toward the context window, including the system prompt, every message and the tool definitions, and the output Claude generates for the turn counts too. Cached tokens are reported as cache_read_input_tokens and cache_creation_input_tokens and still count, because caching changes what you pay for those tokens, not whether they occupy the window. The system prompt is part of the request, so it is not stored outside the window.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "id": "5.1.1-08",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-models",
+  "stem": "You move a workload to a different Claude model. Your code decides whether a document fits by using token counts that were measured once with the previous model. The documents have not changed, but requests now exceed the context window more often. What should you change?",
+  "choices": [
+   "Enable prompt caching so that the documents leave the context window",
+   "Lower the temperature so that the model reads fewer input tokens",
+   "Raise max_tokens so that the context window grows for long inputs",
+   "Count the tokens with the token counting endpoint for the new model"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The number of characters a token represents depends on the model and the language, so token counts from one model do not carry over to another. The token counting endpoint estimates the input tokens for the model you pass, so you recount with the model you now use. Cached tokens still count toward the context window, temperature affects sampling and not input size, and max_tokens limits output rather than enlarging the window.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/token-counting"
+ },
+ {
+  "id": "5.1.2-05",
+  "obj": "5.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-models",
+  "stem": "An interactive feature sorts each incoming document into one of five categories. The task is simple and runs at very high volume. Users expect the lowest latency, and the cost per request must be as low as possible. Which model tier should you start with?",
+  "choices": [
+   "Opus, the most capable tier",
+   "Sonnet, the balanced tier",
+   "Haiku, the fastest and lowest-cost tier",
+   "Opus as orchestrator with Sonnet workers"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Anthropic positions Haiku for the lowest latency and price, with real-time applications and high-volume processing as example uses, and suggests starting efficiency-first for high-volume, straightforward tasks. Opus, alone or as an orchestrator, adds cost and latency that a simple five-way classification does not need. Sonnet balances speed and capability for everyday work, but it does not meet the lowest-cost requirement.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "id": "5.1.2-06",
+  "obj": "5.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-models",
+  "stem": "A nightly job writes a risk analysis for each long contract. The analysis needs nuanced, multistep reasoning across clauses, and accuracy matters more than cost. Nobody waits for the result before the next morning. Which model tier should you start with?",
+  "choices": [
+   "Haiku, to keep the cost per contract low",
+   "Sonnet, to balance speed and capability",
+   "Opus, to maximize reasoning quality",
+   "Haiku, to return results with low latency"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "For complex reasoning, nuanced understanding and applications where accuracy outweighs cost, Anthropic suggests starting capability-first with the most capable tier and optimizing later. Low cost and low latency are the reasons to start with Haiku, but the stem says accuracy matters more than cost and that nobody waits for the result. Sonnet balances speed and capability, a trade-off this job does not need to make.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "id": "5.1.2-07",
+  "obj": "5.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-models",
+  "stem": "The summarization feature runs on Sonnet, and you want to move it to Haiku to cut cost. A general public benchmark shows Haiku close to Sonnet. Your documents are long and domain specific. What should you do first?",
+  "choices": [
+   "Switch all traffic to Haiku and track user complaints",
+   "Compare the per-token prices of both tiers and pick the lower",
+   "Rely on the public benchmark because the scores are close",
+   "Test both tiers on an evaluation set of your own documents"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Anthropic advises creating benchmark tests specific to your use case, testing with your actual prompts and data, and comparing accuracy, quality and edge cases before you change models. A general benchmark does not reflect long, domain-specific documents, and price alone says nothing about quality. Switching all traffic first exposes users to any quality drop before you have measured it.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "id": "5.1.2-08",
+  "obj": "5.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-models",
+  "stem": "All requests go to Opus. About 90 percent are short questions that Haiku answers correctly in your evaluation; the other 10 percent need multistep reasoning across several documents. Costs are too high, and the reasoning requests must keep their current quality. Which approach should you use?",
+  "choices": [
+   "Send every request to Haiku and raise its max_tokens value",
+   "Route short questions to Haiku and reasoning requests to Opus",
+   "Send every request to Sonnet as a single compromise tier",
+   "Send every request to Haiku and have Opus review each answer"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Routing by request type lets the simple majority run on the low-cost Haiku tier, which your own evaluation already validated, while the reasoning requests stay on Opus and keep their quality. Sending everything to Haiku puts the reasoning requests at risk, and max_tokens only limits output length. A single Sonnet tier is untested on the reasoning requests, and an Opus review of every answer adds cost to all traffic instead of reducing it.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "id": "5.1.2-09",
+  "obj": "5.1.2",
+  "difficulty": "easy",
+  "type": "multi",
+  "case": "C-models",
+  "stem": "You plan to move the nightly document analysis from Opus to a lower-cost tier. Quality must not drop on real production traffic, including the hardest documents. Which two actions should you perform? Each correct answer presents part of the solution.",
+  "choices": [
+   "Score each tier on tasks drawn from production logs",
+   "Pick the tier with the lowest price per output token",
+   "Compare the tiers on the hardest tenth of your tasks",
+   "Rely on general benchmark scores published for each tier",
+   "Move all traffic at once and roll back if users complain"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Anthropic recommends pulling tasks from production logs, weighted like real traffic, with outcome checks, and pricing the tail of the workload by comparing models on the hardest tenth of tasks rather than only the median. Together these show whether the cheaper tier holds quality on real and hard documents. Price alone and general benchmarks do not measure your workload, and a full cutover measures quality only after users are affected.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "id": "5.1.3-05",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-models",
+  "stem": "Each request contains the same tool definitions and the same long system prompt, followed by a user question that differs every time. You add one explicit cache breakpoint to reduce input cost. Which block should you mark with cache_control?",
+  "choices": [
+   "The user question at the end of the request",
+   "The last block of the system prompt",
+   "The first tool definition in the request",
+   "The first block of the system prompt"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The cache covers the prefix in the order tools, system, messages, up to and including the block marked with cache_control, so the breakpoint belongs on the last block that stays identical across requests. Marking the user question makes the cached prefix differ on every request, so it never produces a hit. Marking the first tool or the first system block caches only part of the stable content and leaves the rest of the long system prompt at full price.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "5.1.3-06",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-models",
+  "stem": "Users of an interactive tool ask a question about a large cached document. They often return 10 to 40 minutes later with a follow-up question, and by then the cache entry has usually expired. Which cache setting should you use for the document?",
+  "choices": [
+   "The default 5-minute cache lifetime",
+   "No cache, sending the document uncached",
+   "A cache breakpoint on each follow-up question",
+   "The 1-hour cache lifetime"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The default cache lifetime is 5 minutes and is refreshed each time the cache is used, so it suits prompts sent more often than every 5 minutes. For prompts used less often than every 5 minutes but more often than every hour, such as a user who may not reply within 5 minutes, Anthropic recommends the 1-hour cache duration, whose writes cost more. A breakpoint on each follow-up question caches varying content and does not keep the document cached.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "5.1.3-07",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-models",
+  "stem": "The system prompt starts with the current timestamp, followed by long instructions and reference documents. The cache breakpoint is on the last reference document. Requests arrive every few seconds, but cache_read_input_tokens is always 0. What should you change?",
+  "choices": [
+   "Switch the cache to the 1-hour lifetime",
+   "Add more reference documents to the prefix",
+   "Move the timestamp after the cache breakpoint",
+   "Lower max_tokens so that the prefix fits the cache"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Cache hits need a 100 percent identical prefix up to and including the block marked with cache_control, and changing any block at or before the breakpoint produces a different hash. A timestamp at the start changes on every request, so static content must come first and varying content after the breakpoint. A longer lifetime or more documents does not help when the prefix never matches, and max_tokens limits output, not caching.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "5.1.3-08",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-models",
+  "stem": "A short classification prompt of about 300 tokens is marked with cache_control. Identical requests arrive seconds apart and succeed without errors. The usage fields cache_creation_input_tokens and cache_read_input_tokens are both always 0. What should you conclude?",
+  "choices": [
+   "The prompt is shorter than the minimum cacheable length",
+   "The cache entry expires before the next request arrives",
+   "The prefix changes slightly between the requests",
+   "The API ignores cache_control on classification tasks"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Each model has a minimum cacheable prompt length, and shorter prompts are processed without caching and without an error; when both cache usage fields are 0, the prompt was not cached. Expiry is ruled out because the requests arrive seconds apart, and a changing prefix is ruled out because the requests are identical. Caching does not depend on the kind of task.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "5.1.3-09",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "multi",
+  "case": "C-models",
+  "stem": "Every request sends the same long system prompt and reference documents, then a short user question. Requests arrive several times a minute all day. About 40 percent of the requests come from a nightly bulk job that nobody waits for. Which two actions should you perform to lower cost? Each correct answer presents part of the solution.",
+  "choices": [
+   "Mark the end of the shared prefix with cache_control",
+   "Use the 1-hour cache lifetime for every request",
+   "Put each user question before the shared documents",
+   "Send the nightly job through the Message Batches API",
+   "Count the tokens of every request before sending it"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "Caching the shared prefix makes repeated reads cost a fraction of the base input price, and the Message Batches API halves the price of work that does not need an immediate answer; the two discounts can stack. With requests several times a minute, the default 5-minute cache keeps refreshing at no extra charge, so the more expensive 1-hour writes only add cost. Putting the question first breaks the identical prefix, and token counting estimates usage without lowering it.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "5.1.4-05",
+  "obj": "5.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-models",
+  "stem": "Each night, 50,000 documents must be classified. The results are needed the next morning, and no user waits for them. You want the lowest cost. Which approach should you use?",
+  "choices": [
+   "The Message Batches API",
+   "Synchronous Messages API calls with streaming",
+   "One request that contains all the documents",
+   "Synchronous calls with the 1-hour cache lifetime"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The Message Batches API processes large volumes of requests asynchronously at a 50 percent discount and suits tasks that do not need immediate responses; most batches finish in less than an hour, and a batch expires if processing does not finish within 24 hours. Synchronous calls, with or without streaming or caching, pay standard prices for latency that nobody needs. A single request with every document would exceed the context window and mixes unrelated tasks.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "5.1.4-06",
+  "obj": "5.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-models",
+  "stem": "You submit 10,000 summarization requests overnight in one Message Batch. Your code stores the first result with the first document, the second with the second, and so on. Some summaries end up stored with the wrong document. What should you change?",
+  "choices": [
+   "Match each result to its request by the custom_id value",
+   "Sort the requests by document size before you submit them",
+   "Read the results only after the batch has fully expired",
+   "Send each summary as a synchronous request instead"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Batch results can be returned in any order and might not match the order of the requests, so each request carries a unique custom_id that you use to match results to requests. Sorting the input does not control result order, and waiting longer does not change it either. Synchronous requests would avoid the mismatch but give up the batch discount for an overnight job that has no latency need.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "5.1.4-07",
+  "obj": "5.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-models",
+  "stem": "A Message Batch has ended. Most results succeeded, a few have the type errored with an invalid_request_error, and a few have the type expired. You must process every document without paying twice for any of them. What should you do?",
+  "choices": [
+   "Resubmit the whole batch so that all results arrive together",
+   "Resubmit the errored requests unchanged in a new batch",
+   "Wait for the batch to retry the failed requests on its own",
+   "Fix the invalid requests and resubmit them with the expired ones"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Errored, canceled and expired requests are not billed, so resubmitting only those requests avoids paying twice, while resubmitting the whole batch pays again for the succeeded results. An invalid_request_error means the request itself is wrong, so it fails again unless you fix it first. The documented guidance is to monitor batches and implement your own retry logic for failed requests.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "5.1.4-08",
+  "obj": "5.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-models",
+  "stem": "The nightly job now runs as a Message Batch of 40,000 requests. Every request shares a long system prompt and reference documents marked with cache_control at the default lifetime. The batch takes well over 5 minutes to process, and the cache hit rate is low. What should you change?",
+  "choices": [
+   "Use the 1-hour cache lifetime for the shared prefix",
+   "Send the requests synchronously to keep the cache warm",
+   "Remove cache_control because batches do not use caching",
+   "Split the job into 40,000 batches of one request each"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Because batches can take longer than 5 minutes to process, Anthropic suggests the 1-hour cache duration for better cache hit rates when batch requests share context; hits remain best effort because requests run concurrently and in any order. Batches do support prompt caching, and the two discounts can stack. Synchronous calls lose the 50 percent batch discount, and one-request batches do not address the lifetime problem.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
  }
 ]
