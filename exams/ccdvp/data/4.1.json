@@ -1,0 +1,743 @@
+[
+ {
+  "id": "4.1.1-01",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Humongous Insurance runs a claims-intake pipeline in which Claude calls a client tool named record_claim with every line item of a scanned invoice. About 4% of claims fail in the harness with a JSON parsing error on the tool input, and the team has opened a ticket titled \"model emits malformed JSON\". Each failure is an invoice with more than 40 line items. The harness log of a failing response:\n\n```\nstop_reason:        max_tokens\nmax_tokens (sent):  2048\nusage:              input_tokens 9120, output_tokens 2048\nlast content block: tool_use record_claim\ntool input (raw):   {\"line_items\": [ ... {\"code\": \"A41\", \"amou\n```\n\nWhat should the team change?",
+  "choices": [
+   "Set strict: true on the record_claim tool definition, because schema-constrained tool inputs keep the model from emitting JSON that the harness cannot parse.",
+   "Have the harness check stop_reason and resend the request with a higher max_tokens value, because the tool_use block was cut off at the output limit.",
+   "Add input_examples with long line-item lists to the tool definition, because the model needs a pattern for closing deeply nested arrays correctly.",
+   "Move the pipeline to a model tier with stronger reasoning, because long invoices exceed what the current tier can serialize without syntax errors."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A response that ends with stop_reason max_tokens is truncated, and a tool_use block at its end can be incomplete. That is a harness fault, not a model fault: the loop must check stop_reason before it parses tool input and retry with a higher max_tokens value. Comparing output_tokens with the configured limit is the quickest way to recognize truncation.",
+  "rationale": [
+   "Incorrect: Strict tool use constrains a tool input to its schema, but a response that is cut off at max_tokens can still be incomplete and not match the schema. The log shows stop_reason max_tokens with output_tokens at the limit. Strict mode fits when complete inputs have missing fields or wrong types.",
+   "Correct: stop_reason is max_tokens and output_tokens equals the request limit of 2,048, so generation stopped in the middle of the tool_use block. The documented handling is to detect this case and retry with a higher max_tokens value, which long invoices need.",
+   "Incorrect: input_examples show the model well-formed inputs and help when it picks wrong formats for a complex tool. Here the JSON stops in the middle of a value at exactly the output limit, which is truncation. Examples add input tokens and give the response no extra room.",
+   "Incorrect: A stronger tier helps when the model reasons poorly about a task. The evidence points to the harness: failures start above 40 line items and stop at exactly 2,048 output tokens. Another tier with the same max_tokens value would be cut off at the same point."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "4.1.1-02",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs a guideline-research assistant with a custom loop on the Messages API and the web search server tool. About 6% of answers end in the middle of the research: the user sees a sentence such as 'Let me check two more sources.' and nothing after it. The affected questions are the ones that need the most searches. The harness log of one such response:\n\n```\nHTTP 200\nstop_reason      pause_turn\ncontent          text, 10 x server_tool_use (web_search), 10 x web_search_tool_result,\n                 text \"Let me check two more sources.\"\nharness action   stop_reason is not tool_use -> returned the last text block to the user as the final answer\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Add the response unchanged as an assistant message and send the request again on pause_turn, because the server-side tool loop reached its iteration limit.",
+   "Add an instruction to the system prompt to finish the research before answering, because the model ends its turn too early when a task needs many searches.",
+   "Raise max_tokens for the research requests, because the answer is cut off when the output limit is reached while the model is still searching.",
+   "Run the outstanding searches in the harness and return them as tool_result blocks, because a turn that stops during tool use waits for results from the client."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Stop reasons tell a harness why a response ended. pause_turn is returned when the server-side sampling loop reaches its iteration limit while it runs server tools such as web search; the turn is paused, not finished. To let Claude complete it, the harness adds the content of the response unchanged as an assistant message, including a server tool call that has no result yet, and sends the request again with the same tools. A loop that treats every stop reason other than tool_use as final cuts such turns off, which is a fault of the harness and not of the model.",
+  "rationale": [
+   "Correct: The log shows HTTP 200 with stop_reason pause_turn after ten server-side searches, and the harness returned the interim text as the final answer. Continuing with the response appended unchanged lets Claude finish the turn. The origin of the failure is the harness loop, not the model.",
+   "Incorrect: A prompt instruction suits a model that stops by its own choice, which would show as end_turn. Here the stop reason is pause_turn: the platform paused the turn at the iteration limit of the server-side loop, and the model says in its last text that it intends to go on.",
+   "Incorrect: A higher max_tokens fixes truncated output, which is reported as stop_reason max_tokens. This response ended with pause_turn after ten web searches, and its last text block is complete. More room for output does not continue a turn that the harness has ended.",
+   "Incorrect: Returning tool_result blocks is the handling for stop_reason tool_use, where Claude calls a tool that the client runs. Web search is a server tool: the platform ran the ten searches, and their results are in the response. This turn is paused, and it continues when the response is sent back as it is."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "4.1.1-03",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso, Ltd. runs an internal IT helpdesk agent. Its identity MCP server is shared by five agents, each with a prompt owned by a different team, and returns numeric codes from a catalog of about 140 codes that changes monthly. A trace of a failed password reset:\n\n```\nturn 3  tool_use     reset_password {\"account_id\": \"u-20417\"}\nturn 3  tool_result  is_error=true  \"E1042\"\nturn 4  tool_use     reset_password {\"account_id\": \"u-20417\"}\nturn 4  tool_result  is_error=true  \"E1042\"\nturn 5  tool_use     reset_password {\"account_id\": \"u-20417\"}\nturn 5  tool_result  is_error=true  \"E1042\"\nturn 6  text         \"I was unable to reset the password. Please try again later.\"\n```\n\nIn the catalog, E1042 means that the account is locked and that unlock_account must run before a reset. Which change should the team make?",
+  "choices": [
+   "Raise the retry limit of the agent loop for reset_password from three to six, because identity operations fail transiently and a later attempt can succeed.",
+   "Copy the catalog of error codes into the system prompt of each of the five agents, because the model can then translate E1042 into the step that is required.",
+   "Change the server to return a message that states the account is locked and that unlock_account must run first, because E1042 gives the model nothing to act on.",
+   "Move the helpdesk agent to a model tier with stronger reasoning, because the model failed to infer the unlock step from the names of the available tools."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The text of an error result is context for the model's next step. An opaque code tells the model that something failed but not what to do, so it repeats the call or gives up. Tool errors should state what went wrong and what to try next, and fixing that in the tool corrects every agent that uses it.",
+  "rationale": [
+   "Incorrect: A higher retry limit helps with transient faults such as a timeout. The trace shows three identical calls that return the same code, and a locked account stays locked. More attempts only spend turns and tokens before the agent gives up in the same way.",
+   "Incorrect: A code table in the prompt can work for one agent with a small, stable catalog. Here 140 codes change monthly and five teams own separate prompts, so the copies drift and each prompt grows. The fault sits in the tool result, which is where one fix serves every agent.",
+   "Correct: The model retried blindly because the result carries no usable information. An instructive error that says what went wrong and what to try next lets it call unlock_account and then reset. One change in the shared server fixes the behavior for five agents.",
+   "Incorrect: A stronger tier helps when the needed information is in context and the model fails to use it. Nothing in the context links E1042 to a locked account, so no tier can infer the step reliably. The missing information has to come from the tool result."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "4.1.1-04",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A government benefits agency runs an assistant that retrieves policy passages from a vector index and answers with citations. Caseworkers report that it states a monthly income threshold of 2,150, although the threshold changed to 2,400 on 1 September. The trace of one wrong answer:\n\n```\nretrieved[0]   doc=income-policy chunk=14 indexed_at=2026-03-02\n               text=\"... the monthly income threshold is 2,150 ...\"\nanswer         \"The monthly income threshold is 2,150.\"\ncitation       doc=income-policy chunk=14 cited_text=\"the monthly income threshold is 2,150\"\nsource system  income-policy last_modified=2026-09-01\n```\n\nNo passage in the index contains the figure 2,400. What should the team do?",
+  "choices": [
+   "Treat it as a hallucination and instruct the model to answer from the provided passages and to say when it is unsure, because the stated figure is false.",
+   "Treat it as a ranking fault and add a reranking step after retrieval, because a more relevant passage should have outranked the one that was returned.",
+   "Treat it as a model fault and move to a model with a later knowledge cutoff, because the model was trained before the threshold was changed.",
+   "Treat it as a data fault and repair ingestion so that changed documents are indexed again, because the answer matches the passage that was retrieved."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Before changing a prompt or a model, compare the answer with what was retrieved. When the answer is faithful to the retrieved passage and the passage is out of date, the origin is the data: a pre-built index goes stale when the source changes. The fix belongs in ingestion and index freshness, not in generation.",
+  "rationale": [
+   "Incorrect: A grounding instruction helps when the answer departs from the retrieved text. Here the answer and its citation repeat chunk 14 word for word, so the model did what a grounded assistant should do. The false figure comes from a passage indexed in March.",
+   "Incorrect: Reranking helps when the right passage is in the candidate set but ranked too low. The index holds no passage with the figure 2,400, so there is nothing better to promote. The source changed on 1 September and the chunk was indexed on 2 March.",
+   "Incorrect: A later knowledge cutoff matters when the model answers from its training data. This assistant answers from retrieved passages and cited chunk 14, so training data played no part. A newer model would repeat the same stale passage.",
+   "Correct: The citation shows the answer is supported by the retrieved chunk, and that chunk was indexed six months before the source changed. The failure is a stale index, so the repair is to index changed documents again and to check freshness during ingestion."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-05",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Trey Research built an analytics assistant on the Claude Agent SDK. The main agent delegates data pulls to a subagent named query-runner. In turn 2 the user said that every figure must exclude internal test accounts, and the main agent applied that rule in its own queries in turns 4 to 17. A churn report in turn 19 included the test accounts. The trace of turn 19:\n\n```\ntool_use     Agent {\"subagent_type\": \"query-runner\",\n                    \"prompt\": \"Compute monthly churn for Q3 by plan.\"}\nsubagent     Bash  run_sql \"SELECT plan, ... FROM subscriptions ...\"\ntool_result  \"Churn by plan: Basic 4.1%, Pro 2.7%, Enterprise 0.9%\"\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Have the main agent state the exclusion in the delegation prompt, because a subagent starts with a fresh context and receives no conversation history from its parent.",
+   "Add the exclusion to the system prompt of the main agent, because instructions in the system prompt of the parent are passed on to each subagent that it spawns.",
+   "Raise the maxTurns value of query-runner, because the subagent ran out of turns before it could read the instructions that the user gave in turn 2.",
+   "Assign query-runner a model tier with stronger reasoning, because the subagent overlooked an instruction that was present in its own context window."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A subagent runs in its own context. Unless it is a fork, it receives its own system prompt and the prompt string of the Agent tool call, not the parent's conversation, tool results or system prompt. Anything it needs, such as constraints, file paths or earlier decisions, must be written into the delegation prompt.",
+  "rationale": [
+   "Correct: The delegation prompt is the one channel from parent to subagent, and it contains no exclusion. The subagent never saw turn 2, so it queried every account. Writing the constraint into the task description closes the gap at the handoff where it was lost.",
+   "Incorrect: A rule in the parent's system prompt governs the parent, which already applied the exclusion in turns 4 to 17. A subagent does not receive the parent's system prompt, so the rule would still be missing in query-runner. It would help if the parent itself forgot the rule.",
+   "Incorrect: maxTurns caps how many turns a subagent may take and matters when a run ends as partial. The trace shows one query and a complete result. The user instruction was not in the subagent's context, so more turns would not have surfaced it.",
+   "Incorrect: A stronger tier helps when an instruction is in context and is ignored. The trace shows that the subagent received only the churn task; the exclusion was never passed to it. No model can apply a constraint that is absent from its context."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "4.1.1-06",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Northwind Traders runs a procurement agent on the Claude Agent SDK. Each session starts with a long initial prompt that contains the rule that amounts are reported in EUR and that draft orders are excluded. A procurement cycle takes hundreds of turns and cannot be split across sessions without losing working state. Reviewers found that the rule is followed early in a session and broken later. For 40 sampled sessions the message stream shows:\n\n```\nviolations before the first compact_boundary message:    0 of 2,310 turns\nviolations after the first compact_boundary message:   187 of 1,940 turns\nmodel and system prompt: identical for the whole session\n```\n\nWhich change should the team make?",
+  "choices": [
+   "State the rule three times with stronger wording in the initial prompt, because repeated emphasis makes the model retain an instruction over hundreds of turns.",
+   "Run each procurement cycle on a model tier with stronger reasoning, because adherence to early instructions over long sessions is a property of the model.",
+   "Move the rule into CLAUDE.md, because compaction replaces early messages with a summary while CLAUDE.md content is injected again on every request.",
+   "Limit each session to 50 turns and start a new one after that, because recall degrades as context grows and short sessions keep the model attentive."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Automatic compaction replaces older messages with a summary, so a specific instruction from the first prompt may not survive it. The compact_boundary message in the stream marks where that happened. Rules that must hold for a whole session belong in content that is sent with every request, such as CLAUDE.md, not in the initial prompt.",
+  "rationale": [
+   "Incorrect: Emphasis helps when an instruction is in context and competes with other content. The violations begin at the compaction boundary, where the initial prompt is replaced by a summary. A rule that is repeated three times in a message that gets summarized is still lost.",
+   "Incorrect: A stronger tier helps when a model fails to follow an instruction that it can see. Before compaction the current model followed the rule in 2,310 of 2,310 turns. After compaction the rule is no longer in context, which no tier can compensate for.",
+   "Correct: Zero violations before the first compact_boundary and 187 after it place the fault in context assembly, not in the model. CLAUDE.md is sent again on every request, so a rule stored there survives compaction for the full procurement cycle.",
+   "Incorrect: Short sessions suit gradual degradation from a growing context. The data shows a step change at the compaction boundary, not a slow decline, and the stem states that a cycle cannot be split without losing working state. The rule has to persist inside one session."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "id": "4.1.1-07",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wide World Importers runs a customs-classification assistant. It calls a search tool that queries a tariff index served by four replicas behind a load balancer. About one answer in four cites a tariff code that was withdrawn in July. A failed request usually succeeds when it is run again, so the team plans a self-consistency step that runs each request three times. Tool calls of the last 24 hours, grouped by replica:\n\n```\nreplica   tool calls   answers with a withdrawn code\nidx-a        5,012         31  (0.6%)\nidx-b        4,987         27  (0.5%)\nidx-c        5,040      4,788 (95.0%)\nidx-d        4,961         30  (0.6%)\n```\n\nModel, prompt and tool definition were identical for every request. What should the on-call engineer do?",
+  "choices": [
+   "Add the planned three-run consistency vote, because disagreement between runs exposes the answers that the model produced by chance.",
+   "Take idx-c out of rotation and rebuild its index, because the failures follow one replica with outdated data and not the sampling of the model.",
+   "Rewrite the description of the search tool to say that withdrawn codes must be ignored, because the model cannot tell current codes from withdrawn ones.",
+   "Instruct the model to confirm each tariff code with a second search before it answers, because a repeated lookup catches codes that are no longer valid."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "An intermittent failure is not automatically model non-determinism. Group failing traces by attributes of the path a request took, such as the backend that served a tool call, before changing prompts. A failure rate that concentrates on one replica points to data or infrastructure behind the tool, and the fix belongs there.",
+  "rationale": [
+   "Incorrect: A consistency vote suits variation that comes from sampling, where runs of the same input disagree. Here the outcome depends on which replica answers the tool call, so a vote triples the cost, still fails when two runs reach idx-c, and leaves the stale data in place.",
+   "Correct: Three replicas fail in about 0.6% of calls and idx-c in 95%, with model, prompt and tool definition held constant. The roughly one-in-four failure rate equals the share of traffic that idx-c receives. Removing it from rotation stops the failures while its index is rebuilt.",
+   "Incorrect: A better description helps when the model misuses a tool or misreads its results. The results from idx-c present withdrawn codes as current, so the model has nothing to filter on. The data that the tool returns is wrong; its description is not the cause.",
+   "Incorrect: A verification step can catch a single bad lookup when the second call is independent and correct. A second search can land on idx-c again, it doubles tool calls for every request, and it treats a symptom. The cohort table already identifies the faulty replica."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "4.1.1-08",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Woodgrove Bank runs a research assistant that answers analyst questions from retrieved passages of quarterly filings. Each request passes 20 passages, about 30,000 tokens, to the model. An audit of 400 answers:\n\n```\ngold passage present in the retrieved set:      388 of 400 (97%)\nanswers fully supported by the retrieved text:  352 of 400 (88%)\nunsupported answers in which the gold passage\n  was present in the retrieved set:              41 of 48\nmedian rank of the gold passage in those 41:      2\n```\n\nIn a sampled failure, the passage at rank 1 states growth of 3%; the answer states 13% and adds a forecast that appears in no passage. Which change should the team make first?",
+  "choices": [
+   "Add a reranking step between retrieval and generation, because the passages that support the answer are ranked too low for the model to make use of them.",
+   "Prepend a short document context to each chunk before it is embedded, because chunks that lack context are missed for questions that name a company.",
+   "Add lexical BM25 search next to the embedding search, because exact figures and identifiers are matched poorly by semantic similarity on its own.",
+   "Have the model extract word-for-word quotes before it answers and retract claims without a supporting quote, because the answers depart from retrieved text."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A retrieval-grounding failure has two possible stages: the right passage was never retrieved, or it was retrieved and the answer is not supported by it. Recall on the retrieved set separates the two. When recall is high and answers still contain unsupported claims, the origin is the model output, and grounding techniques such as quote extraction and claim verification apply.",
+  "rationale": [
+   "Incorrect: Reranking helps when relevant passages are retrieved but sit too low among the candidates. In the 41 unsupported answers that had the gold passage its median rank was 2, and in the sampled failure it is at rank 1. The model had the right text and did not stay with it.",
+   "Incorrect: Adding context to chunks before indexing raises recall when chunks are missed because they lack their surroundings. Recall is 97% here, and most unsupported answers had the gold passage in the set. The loss happens after retrieval, during generation.",
+   "Incorrect: Lexical search next to embeddings helps when exact terms such as identifiers are not retrieved. The audit shows the gold passage retrieved in 388 of 400 cases, so retrieval is not the weak stage. A wrong figure and an invented forecast are generation errors.",
+   "Correct: With 97% recall and 41 of 48 unsupported answers having the gold passage, the fault is in the model output. For long inputs, extracting word-for-word quotes first and retracting claims without a supporting quote ties the answer to the retrieved text."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "4.1.1-09",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Proseware, Inc. runs a support assistant for an industrial controller. Retrieval uses embedding search over chunks of the manuals and passes the top 20 chunks to the model. An evaluation of 600 questions:\n\n```\nquestion type                    recall@20   answer correct when the gold chunk is supplied\nnatural-language symptom           93%         98%\nexact fault code (such as F-7731)  41%         97%\n```\n\nMany gold chunks for fault codes are table rows such as \"Reset the drive and check the fuse.\" that repeat neither the code nor the product family from the page heading. Which two changes should the team make to fix the retrieval failure? Each correct answer presents part of the solution.",
+  "choices": [
+   "Instruct the model to quote the retrieved chunk word for word before it answers, because quoting keeps each answer tied to the text that was retrieved.",
+   "Add BM25 lexical search next to the embedding search and merge the results, because exact identifiers such as fault codes are matched by lexical search.",
+   "Move answer generation to a model tier with stronger reasoning, because questions that contain fault codes require more inference from the chunks.",
+   "Prepend a short context generated from the full document to each chunk before indexing, because the table rows lose code and product family when chunked.",
+   "Allow the model to reply that it does not know when no chunk matches the question, because abstaining avoids wrong answers for fault codes."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "When the right passage is never retrieved, the fault is in the index and the retrieval stage, not in generation. Embeddings capture meaning but can miss exact strings, which lexical BM25 search finds, and chunks that lose their surrounding context are hard to match at all. Measure recall separately from answer quality given the gold chunk to see which stage fails.",
+  "rationale": [
+   "Incorrect: Quoting before answering ties generation to the retrieved text and helps when answers drift from it. Generation is already 97% correct once the gold chunk is supplied. The gap is recall of 41% for fault codes, which a generation technique cannot raise.",
+   "Correct: Embedding search matches meaning and can miss an exact string such as F-7731, while BM25 matches the literal term. Recall is 93% for symptom questions and 41% for exact codes, which is the pattern that lexical search next to embeddings addresses.",
+   "Incorrect: A stronger tier helps when the model has the evidence and reasons poorly. With the gold chunk supplied, answers to fault-code questions are 97% correct on the current tier. The model is not the limiting stage; the chunk does not reach it.",
+   "Correct: A row such as \"Reset the drive and check the fuse.\" contains neither the code nor the product family, so neither search method can match it to F-7731. Prepending chunk-specific context from the full document before indexing puts those terms back into the chunk.",
+   "Incorrect: Permission to abstain reduces wrong answers when evidence is missing and is a sound grounding practice. It does not retrieve the missing chunk: recall stays at 41%, and users with a fault code get no answer. The question asks for a fix of the retrieval failure."
+  ],
+  "ref": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "id": "4.1.1-10",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Fabrikam, Inc. exposes a billing MCP server to six agents that are owned by different teams. After the server added a tool, traces of the finance agent show:\n\n```\ntool            calls    is_error results   typical error text\nget_invoice     8,410        42 (0.5%)      -\nlist_payments   6,933        31 (0.4%)      -\nget_account     5,102     1,582 (31%)       account not found: 'j.smith@fabrikam.com'\n```\n\nThe definition of get_account has one required string parameter named user and the description \"Gets an account.\" The server expects an internal account ID such as ACC-00417. Which change should the team make?",
+  "choices": [
+   "Rename the parameter to account_id and describe the expected ID format in the tool definition, because the model cannot know which identifier user refers to.",
+   "Set strict: true on get_account, because guaranteed conformance to the input schema stops the model from passing values that the server cannot resolve.",
+   "Raise the number of retries that each agent loop allows after an is_error result, because the model corrects the argument once it has seen the error.",
+   "Move the finance agent to a model tier with stronger reasoning, because the model selects a wrong value for a required parameter in 31% of the calls."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A tool definition is the model's documentation for the tool. Many invalid-parameter errors on one tool, while the same model calls other tools cleanly, point to that tool's schema and description. Unambiguous parameter names and a description of the expected format fix the cause for every agent that uses the tool.",
+  "rationale": [
+   "Correct: Error rates of 0.5% on the other tools show the model calls tools well; 31% on get_account follows the ambiguous parameter user and a one-line description. Naming the parameter account_id and describing the format tells each of the six agents what to pass.",
+   "Incorrect: Strict tool use guarantees that inputs match the schema, which prevents missing fields and wrong types. An email address is a valid string, so the schema is satisfied and the call still fails. Strict mode fits when inputs break the schema itself.",
+   "Incorrect: More retries help when an error result tells the model how to correct the call. The error says the account was not found and names no expected format, so later attempts are guesses. Each failed call also costs a turn in every agent that uses the tool.",
+   "Incorrect: A stronger tier helps when the needed information is available and misread. Nothing in the definition says that user means an internal ID, and the same model calls two other tools with 0.5% errors. The ambiguity is in the tool, so it would persist."
+  ],
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+ },
+ {
+  "id": "4.1.1-11",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A platform team runs a coding-agent fleet on the Messages API with its own harness. Two weeks ago the harness gained a cost optimization: when a session resumes after more than one hour idle, old thinking blocks are meant to be cleared one time, because the prompt cache has expired by then anyway. Since that release developers report that resumed sessions repeat work and choose odd tools, and they suspect that the model got worse. The model ID did not change. Metrics for the last 7 days:\n\n```\ncohort                            repeated tool calls   cache-read share of input tokens\nnever idle for more than 1 hour      0.6 per task          84%\nresumed, first turn after idle       0.7 per task           3%\nresumed, turns 2-30 after idle       4.3 per task           9%\n```\n\nWhat should the team conclude?",
+  "choices": [
+   "The model degrades in long sessions through context rot, so each resumed session should be compacted to a summary before its first turn after the idle period.",
+   "The cache lifetime is too short for these sessions, so the cached prefix should use the 1-hour lifetime to keep resumed sessions on cached context.",
+   "The harness clears thinking on each turn after a resume and not once, so the prefix keeps changing and prior reasoning is lost; the clearing logic must be fixed.",
+   "The model behind the ID was updated two weeks ago, so the fleet should move to an earlier model ID until the provider confirms what was changed."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "When quality drops with an unchanged model ID, look at what the harness sends. Cache-read share is a useful witness of context assembly: a prefix that stays stable is read from the cache on later turns, so a persistently low share means the request history changes on every turn. Dropping earlier reasoning on each turn makes an agent forgetful and repetitive, which looks like a weaker model.",
+  "rationale": [
+   "Incorrect: Context rot grows with context size and would also affect long sessions that were never idle, which show 0.6 repeated calls and 84% cache reads. The damage appears only after a resume and coincides with the harness release. Compaction would not repair the clearing logic.",
+   "Incorrect: A longer cache lifetime targets the miss on the first turn after a pause, yet these sessions were idle for more than an hour and would outlast it. It does not explain turns 2 to 30, which follow each other closely and still read 9% from the cache.",
+   "Correct: A single clearing would cost one cache miss, after which turns 2 to 30 would read the new prefix from the cache. A share of 9% on those turns shows the history changes on every turn, and 4.3 repeated calls show lost reasoning. The fault is in the harness.",
+   "Incorrect: A model ID is a pinned snapshot, so the model behind it was not updated in those two weeks. Sessions that were never idle run on the same ID and are healthy, which rules the model out. The regression follows the cohort that the harness release touched."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "4.1.1-12",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Relecloud runs a multi-agent research system for compliance teams: a lead agent plans the work and spawns subagents that search in parallel. A report on a payments regulation missed its 2026 amendment and cost three times the usual tokens. The team suspects the search tool. The trace of the run:\n\n```\nlead    spawn s1  task=\"Research the EU payments regulation.\"\nlead    spawn s2  task=\"Research the EU payments regulation.\"\nlead    spawn s3  task=\"Research EU payments rules.\"\ns1      14 searches, 11 sources | s2  15 searches, 12 sources | s3  13 searches, 12 sources\noverlap 9 sources appear in the results of all three subagents\nsearch  p95 latency 1.1 s, 0 errors; the amendment ranks 2 for \"payments regulation 2026 amendment\"\nnote    no subagent issued a query that contains \"amendment\" or \"2026\"\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Replace the search tool with one that ranks recent documents higher, because the amendment surfaced in none of the 42 searches that the subagents ran.",
+   "Change the lead agent prompt so that each task states an objective, an output format and boundaries, because vague tasks caused duplicate work and a gap.",
+   "Raise the number of subagents from three to six, because broader parallel coverage makes it more likely that one of them reaches the amendment.",
+   "Give the subagents a model tier with stronger reasoning, because each of them failed to infer that a regulation can have later amendments."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "In an orchestrator-subagent system the task description is the subagent's whole brief. Without an objective, an output format, guidance on tools and sources, and clear boundaries, subagents duplicate each other's work and leave gaps. Read the delegation messages in the trace before blaming the tool or the worker model.",
+  "rationale": [
+   "Incorrect: A different search tool helps when the right query returns poor results. The trace shows 0 errors and the amendment at rank 2 for a query that names it; no subagent issued such a query. The tool can find the page, but nothing in the tasks directed a search for it.",
+   "Correct: Three subagents received nearly the same one-line task, returned 9 shared sources, and none looked for amendments. The origin is the lead agent's delegation output. Tasks with an objective, an output format, tool guidance and boundaries divide the work and cover the gap.",
+   "Incorrect: More subagents help when distinct subtasks outnumber the workers. With the same vague task, six subagents would repeat the same searches, raise a cost that is already three times normal, and still have no instruction to cover amendments.",
+   "Incorrect: A stronger tier helps when a subagent mishandles a clear task. Each subagent carried out the task it was given: a broad search on the regulation. The missing scope lies in the task text written by the lead agent, which a worker model does not see beyond."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "4.1.1-13",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Adatum Corporation runs a field-service agent with a custom loop on the Messages API. About 2% of conversations end with HTTP 400 and a message that tool_use ids were found without tool_result blocks immediately after. The failures look random. The harness log of a failing turn:\n\n```\nassistant  tool_use toolu_01 get_stock  {\"part\": \"P-88\"}\nassistant  tool_use toolu_02 get_route  {\"job\": \"J-5521\"}\nharness    toolu_01 ok after 0.4 s\nharness    toolu_02 timeout after 10 s -> result dropped\nuser       [ text \"get_route timed out, continue without it\",\n             tool_result toolu_01 \"12 in stock\" ]\napi        400 invalid_request_error\n```\n\nEvery failing turn contains a tool call that timed out. Which two changes should the team make to the harness? Each correct answer presents part of the solution.",
+  "choices": [
+   "Return a tool_result block with is_error set to true for the call that timed out, because each tool_use block needs a matching result even when the tool failed.",
+   "Disable parallel tool calls for this agent, because one tool call per turn removes the case in which one of two results is missing from the reply.",
+   "Retry the request with exponential backoff when the API returns 400, because intermittent request errors of this kind clear on a later attempt.",
+   "Place the tool_result blocks first in the user message and put text after them, because text ahead of the results breaks the required order of the content.",
+   "Raise the tool timeout from 10 to 60 seconds, because fewer timeouts mean fewer turns in which the result of a tool call is missing."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "The message format around tool use is strict: the user message that follows a tool_use turn must contain one tool_result for every tool_use block, failed tools included, and the tool_result blocks come before any text. A failed tool is reported with is_error set to true and a useful message. A 400 on this structure is a deterministic harness fault that only looks random because it depends on tool timeouts.",
+  "rationale": [
+   "Correct: The log shows the result for toolu_02 was dropped, so the request holds a tool_use id with no result. Each tool_use block needs a tool_result even if the tool failed; is_error set to true with the timeout message lets the model adapt and keeps the request valid.",
+   "Incorrect: Turning off parallel calls suits tools that must run in order. A single call that times out would still have its result dropped, so the same 400 follows, and the agent loses the speed of parallel calls. The missing result is the fault, not the parallelism.",
+   "Incorrect: Backoff suits transient errors such as overload or rate limits. A 400 invalid_request_error reports a malformed request, and sending the same messages again fails every time. The 2% rate reflects how often a tool times out, not a transient condition.",
+   "Correct: The user message puts text ahead of the tool_result block. In a message that carries tool results, the tool_result blocks must come first and text after them, so this ordering is rejected on its own. The note about the timeout belongs inside the error result.",
+   "Incorrect: A longer timeout fits a tool that is slow but reliable and lowers how often the fault is triggered. Any timeout that still occurs produces the same invalid request, and technicians wait up to a minute. The harness has to handle a failed tool correctly."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "4.1.1-14",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs a scheduling agent that books appointments through a client tool named create_booking. About 1% of bookings are duplicated at irregular times, and the team suspects that the model repeats tool calls at random. A trace of one duplicate:\n\n```\n10:14:02.0  tool_use     create_booking {\"patient\": \"p-7712\", \"slot\": \"2026-11-20T09:30\"}\n10:14:12.0  harness      no response after 10.0 s -> tool_result is_error=true \"failed\"\n10:14:12.8  tool_use     create_booking {\"patient\": \"p-7712\", \"slot\": \"2026-11-20T09:30\"}\n10:14:13.5  tool_result  \"booked, id b-90411\"\nbooking system log:\n10:14:13.1  b-90410 created (request received 10:14:02.1, took 11.0 s)\n10:14:13.4  b-90411 created\n```\n\nDuplicates occur when the booking system takes longer than 10 seconds. What should the team conclude?",
+  "choices": [
+   "The model issued a second call without cause, so the system prompt must state that create_booking is called at most once for each patient request.",
+   "The harness sent the HTTP request to the booking system twice, so the automatic retries in the HTTP client of the booking tool must be switched off.",
+   "The model ran two tool calls in parallel, so parallel tool use must be disabled for the scheduling agent to keep the bookings of one patient sequential.",
+   "The tool reported failure for a booking that completed, and a retry after an error result is expected, so the result must state that the outcome is unknown."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "After a tool_result with is_error set to true, the model may call the tool again; that is documented behavior and the reason loops limit retries. For a tool with side effects, an error result must therefore be truthful about what happened: a timeout means the outcome is unknown, not that nothing was done. The result should say so and tell the model how to verify before it acts again.",
+  "rationale": [
+   "Incorrect: A prompt rule suits a model that calls a tool with no reason. Here the tool said the booking failed, so a second attempt is what a correct agent does. With the rule, the agent would report a failure to the patient while booking b-90410 exists.",
+   "Incorrect: Turning off client retries fits a duplicate that comes from the transport layer. The trace shows two separate tool_use blocks from the model 10.8 seconds apart, and the booking system received two distinct requests. The second request originated in the agent loop.",
+   "Incorrect: Sequential execution matters when two calls in one turn conflict. These calls are in separate turns: the second follows the error result of the first. Disabling parallel tool use would not change this trace, because the calls already ran in sequence.",
+   "Correct: The booking finished after 11.0 seconds, but the harness reported \"failed\" at 10.0. Calling a tool again after an error result is expected, so the origin is the misleading result. It should say the outcome is unknown and name the lookup to run first."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "4.1.1-15",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Tailspin Toys runs a streaming chat assistant for its security operations team. In one session an analyst pasted a malware sample for triage in turn 7. From that turn on, every reply in the session was blank, including replies to unrelated questions. The harness log:\n\n```\nturn 7  HTTP 200 stop_reason=refusal stop_details.category=cyber; partial text appended to history\nturn 7  retry 1, same model: stop_reason=refusal\nturn 7  retry 2, same model: stop_reason=refusal\nturn 8  \"What time is the shift handover?\"  stop_reason=refusal\nturn 9  \"Summarize ticket 4412\"             stop_reason=refusal\n5xx rate for the session: 0%\n```\n\nWhich two changes should the team make to the harness? Each correct answer presents part of the solution.",
+  "choices": [
+   "Retry refused requests with exponential backoff and jitter, because classifier decisions depend on load and clear after a short wait.",
+   "Raise max_tokens for the turns that follow a refusal, because blank replies show that the output budget ran out before text was produced.",
+   "Remove or rephrase the refused turn before the conversation continues, because a history that still contains it keeps producing refusals.",
+   "Map a refusal to an HTTP 5xx in the gateway, because the existing circuit breaker then opens for the session and stops further requests.",
+   "Send a refused request to a fallback model in place of the same model, because a retry on the model that refused usually ends in another refusal."
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explanation": "A refusal from a safety classifier is a successful response with stop_reason refusal, not a transport error, and it needs its own handling path. Two things are documented: sending the refused request to the same model again usually refuses again, so retry on a fallback model, and the conversation context must be reset, by removing or rephrasing the refused turn, before the conversation continues.",
+  "rationale": [
+   "Incorrect: Backoff suits overload and rate-limit errors that clear with time. The log shows HTTP 200 with stop_reason refusal on two immediate retries, and the same request to the same model usually refuses again. Waiting does not change what the classifier sees.",
+   "Incorrect: A larger output budget fixes responses that end with stop_reason max_tokens. These turns end with stop_reason refusal and category cyber, so generation was declined, not cut short. More max_tokens leaves the refused turn in the history.",
+   "Correct: The harness kept the refused turn in the history, and turns 8 and 9 on unrelated topics were refused as well. The context has to be reset after a refusal by removing or rephrasing the turn that triggered it; continuing without that keeps the session refused.",
+   "Incorrect: A circuit breaker protects a failing dependency by stopping calls to it. Relabeling a refusal as a 5xx hides a distinct failure class inside the outage metrics and ends the session, while the analyst still has no answer and the refused turn is still in the history.",
+   "Correct: Both retries went to the model that refused and were refused again. The documented recovery is to retry the request on another Claude model, by server-side fallback, SDK middleware or a manual retry, so that benign security work can still be answered."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals"
+ },
+ {
+  "id": "4.1.2-01",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "An on-call engineer at Fourth Coffee is paged because the ordering assistant fails 18% of its requests. No deployment happened in the last 36 hours and traffic is at its normal level. A sample from the gateway log:\n\n```\nfailing responses:     HTTP 529, error.type = overloaded_error\nsuccessful responses in the same minute:\n  anthropic-ratelimit-requests-remaining        3,412 of 4,000\n  anthropic-ratelimit-input-tokens-remaining    1,480,000 of 2,000,000\n```\n\nWhat should the engineer conclude first?",
+  "choices": [
+   "The organization exceeded its requests-per-minute limit, so the engineer should request a higher usage tier before the failed calls are retried.",
+   "A recent prompt change made the requests invalid, so the engineer should roll back to the previous prompt version and replay the failed calls.",
+   "The API is temporarily overloaded and the organization is within its limits, so bounded retries with backoff apply and a limit increase would not help.",
+   "The organization reached its monthly spend cap, so the engineer should raise the spend limit in the Claude Console to restore access to the API."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Triage of an availability incident starts with the error class. HTTP 529 overloaded_error means the API is temporarily overloaded, which can happen under high traffic across all users; HTTP 429 rate_limit_error concerns the organization's own limits or spend cap; HTTP 400 concerns the request itself. Each class has a different owner and a different mitigation, so read the status and error type before acting.",
+  "rationale": [
+   "Incorrect: A limit that the organization exceeds returns HTTP 429 with rate_limit_error. The log shows HTTP 529 and thousands of requests and more than a million input tokens still remaining, so the quota is not the constraint. A tier request fits repeated 429 responses.",
+   "Incorrect: An invalid request returns HTTP 400 with invalid_request_error and fails every time. Here 82% of identical traffic succeeds, the failures are 529, and nothing was deployed for 36 hours. A rollback is the first move when a failure starts with a change.",
+   "Correct: 529 overloaded_error says the API is temporarily overloaded, and the rate-limit headers show ample headroom. The fault is upstream and transient, so retries with backoff and a retry limit are the fitting response, and a higher limit changes nothing.",
+   "Incorrect: A tier spend cap returns HTTP 429 with rate_limit_error and no retry-after header, and it blocks every request until access resumes. The log shows 529 on a fraction of requests while others succeed, which does not match a spend cap."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "4.1.2-02",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Consolidated Messenger shares one API organization between a customer chat service and its batch jobs. At 09:00 a new backfill job started to send 600 concurrent Messages API requests, each with a different document and a shared instruction of 200 tokens, on the model that the chat service uses. From 09:00:20 the chat service receives errors as well:\n\n```\nHTTP 429  error.type = rate_limit_error\nerror.details.error_code = ramp_limit_exceeded\nretry-after: 14\nuncached input tokens in the last minute: 35% of the ITPM limit\n```\n\nThe backfill has no deadline today. What should the on-call engineer do to mitigate?",
+  "choices": [
+   "Pause the backfill, restart it at a low rate and raise the rate in small steps each minute, because a ramp limit follows recent peak usage and rises with it.",
+   "Request a higher usage tier for the organization, because the backfill and the chat service together need more input tokens per minute than the tier allows.",
+   "Raise max_retries in the chat service so that each failed chat request is sent again more often, because retries ride out a limit that resets within seconds.",
+   "Add prompt caching to the backfill requests, because input tokens that are read from the cache do not count toward the limit that was exceeded here."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A sharp increase in usage can return 429 errors even while the organization is under its ITPM and OTPM limits. The ramp limit is based on the recent peak plus a step and rises as successful usage grows. The mitigation is to wait for retry-after, hold traffic at a level that succeeds, increase gradually, and start bulk jobs at a low, even rate.",
+  "rationale": [
+   "Correct: The error code names a ramp limit, and usage is at 35% of the ITPM limit, so the burst of 600 concurrent requests is the trigger. Holding traffic where requests succeed and raising it step by step lets the limit rise, and the chat service recovers once the burst stops.",
+   "Incorrect: A tier increase fits an organization that reaches its ITPM or OTPM limit. Uncached input is at 35% of the limit, and the error code is ramp_limit_exceeded, which a higher tier does not remove. The speed of the increase is the problem, not the ceiling.",
+   "Incorrect: More retries help with brief transient errors. Here they add requests to a burst that already exceeds the ramp limit, and the guidance is to wait at least the retry-after value. Chat stays degraded for as long as the backfill keeps its concurrency.",
+   "Incorrect: Cache reads do not count toward a ramp limit, so caching helps when requests share a large prefix. Each backfill request carries a different document and shares 200 tokens, which leaves almost nothing to read from the cache."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "4.1.2-03",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Litware, Inc. runs a coding assistant for its developers. The incident channel shows this timeline:\n\n```\n14:05  system prompt v41 deployed to 100% (adds \"Keep final responses under 100 words.\")\n14:30  task completion rate 78% -> 69%; thumbs-down rate 3.1% -> 7.4%\n15:10  on-call confirms: no model, tool or retrieval change this week; API error rate flat\n15:12  v40 is still stored in the prompt registry\n```\n\nWhat should the incident lead do first?",
+  "choices": [
+   "Keep v41 and add a sentence that exempts code and explanations from the word limit, because a forward fix keeps the benefit of the shorter responses.",
+   "Run an ablation that removes each line of v41 in turn on the evaluation suite, because the line that causes the regression must be known before production changes.",
+   "Move the assistant to a model tier with stronger reasoning, because a more capable model completes the same tasks within the word limit of v41.",
+   "Roll back to prompt v40 and confirm that both metrics recover, because v41 is the single change in the window and the previous version is available."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "During a quality regression, restore the last known good state first and analyze afterwards. A system prompt change is a production change like any other: when it is the one change that precedes the drop, reverting it is the fastest and lowest-risk mitigation. Ablations and broader evaluations then explain which instruction caused the regression before it is tried again.",
+  "rationale": [
+   "Incorrect: A forward fix suits a case in which rollback is impossible or the cause is fully understood. The extra sentence is another untested prompt change during an incident, and users stay affected while it is evaluated. Version v40 is known to be good.",
+   "Incorrect: An ablation is how the harmful line is found and belongs in the follow-up. Running it first leaves completion at 69% for as long as the study takes. The rollback needs no knowledge of the exact line, because v41 as a whole is the only change.",
+   "Incorrect: A stronger tier is a new, untested change with its own cost and behavior. The timeline ties the drop to a prompt instruction, not to a lack of capability, and the same model reached 78% with v40. It leaves the cause in place.",
+   "Correct: The drop starts 25 minutes after v41 went to 100%, nothing else changed, and v40 is in the registry. Reverting restores the last known good state, and recovery of both metrics confirms the diagnosis. The analysis of v41 can follow without user impact."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "4.1.2-04",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "An on-call engineer at Blue Yonder Airlines leads an incident on the rebooking assistant. After 25 minutes the facts are:\n\n```\nconfirmed  31% of chat sessions in the EU region time out; other regions are normal\nconfirmed  rebooking through the website and the call center is unaffected\nunknown    cause; two hypotheses (regional gateway, upstream API) are not yet tested\n```\n\nSupport managers ask what to tell customers and agents. Which status update should the engineer publish?",
+  "choices": [
+   "State that the upstream model provider has an outage in the EU region, because customers accept a delay more readily when the cause lies with a third party.",
+   "State the confirmed scope and what is unaffected, say that the cause is under investigation, and ask for failed session IDs, because those help to isolate the fault.",
+   "Publish nothing until the root cause is confirmed, because an update that lacks a cause produces more questions from customers than it is able to answer.",
+   "State that the assistant may be degraded in every region and on every channel, because a broad warning is safer than a scope that later proves too narrow."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Incident communication reports what is confirmed, separately from what is only suspected. While the cause is unknown, a useful update gives the confirmed scope, what still works, and that the investigation continues. Anthropic's postmortems separate confirmed from possible impact in the same way and note that user reports with specific examples helped to isolate the issues.",
+  "rationale": [
+   "Incorrect: Naming a cause fits an update after the cause is verified. The upstream API is one of two untested hypotheses, and the regional pattern fits the gateway just as well. A wrong attribution has to be retracted and costs the trust of customers and support staff.",
+   "Correct: The update reports what is confirmed: 31% of EU chat sessions, with other regions and channels unaffected. It keeps the untested hypotheses apart from the facts and gathers session IDs, because specific failing examples help to isolate a fault. Support can redirect customers at once.",
+   "Incorrect: Silence suits a blip that resolved before anyone noticed. Here nearly a third of EU sessions fail and support needs guidance now. The working alternatives, the website and the call center, are already known and can be shared before the cause is.",
+   "Incorrect: A broad warning fits an incident whose scope is still unknown. Other regions are confirmed normal, so a notice for every region is inaccurate, sends unaffected customers to the call center, and hides the regional pattern that matters for the diagnosis."
+  ],
+  "ref": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues"
+ },
+ {
+  "id": "4.1.2-05",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Lamna Healthcare Company closed an incident in which its scheduling agent booked 212 appointments in the wrong time zone for clinics in a second region. The fix was a change to a tool description. The review notes:\n\n```\nfailing production transcripts saved:   37\nregression suite before the incident:   64 tasks, 100% pass, 0 tasks with a second time zone\nregression suite after the fix:         unchanged\n```\n\nWhat should the team do to keep the failure from returning unnoticed?",
+  "choices": [
+   "Add the saved failures to the capability suite with a low starting pass rate, because new tasks give the team a hill to climb over the next releases.",
+   "Add an alert on the thumbs-down rate of the second region, because a rise in negative feedback shows that the time zone failure has come back.",
+   "Turn the saved failures into regression tasks with clear pass criteria, because that suite should stay near 100% and runs on each prompt, tool or model change.",
+   "Add a manual check of ten bookings in the second region to the release checklist, because a human review ahead of each release catches the failure."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "An incident is not closed until its failures are part of the automated suite. Failures reported from production are converted into tasks with unambiguous success criteria. Tasks for behavior that now works belong in the regression suite, which is expected to pass near 100% and signals a break when it drops; capability suites are for behavior the agent cannot do yet.",
+  "rationale": [
+   "Incorrect: A capability suite holds tasks the agent still fails, so a low pass rate is normal there and a drop raises no alarm. The time zone behavior is fixed and must stay fixed, which is what a regression suite at about 100% protects.",
+   "Incorrect: Feedback monitoring catches problems that evaluations miss, but it is sparse and reactive: it fires after patients were booked wrongly again. The suite had no second time zone task, and an alert does not close that gap before release.",
+   "Correct: The suite passed at 100% because it had no task with a second time zone. The 37 transcripts are ready-made cases; as regression tasks with clear pass criteria they run on every change and fail before a release repeats the incident.",
+   "Incorrect: A manual check builds intuition and suits behavior that is hard to grade automatically. Ten bookings per release is a small sample that depends on someone remembering it, while a time zone result can be checked by code on every change."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.2-06",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Humongous Insurance runs a claims assistant. Answer accuracy in the daily graded sample fell this week. The change log and the accuracy per cohort:\n\n```\nTue 09:00  model ID changed for 100% of traffic\nWed 10:00  description of MCP tool lookup_policy edited (\"also use for coverage questions\")\nThu 02:00  retrieval index rebuilt\n\naccuracy              Mon   Tue   Wed after 10:00   Thu   Fri\ncalls lookup_policy   91%   91%   75%               74%   74%\nno tool call          93%   93%   93%               93%   92%\n```\n\nWhat should the on-call engineer do first?",
+  "choices": [
+   "Restore the previous description of lookup_policy and check that the tool cohort recovers, because the drop starts with that edit and is limited to tool calls.",
+   "Restore the previous model ID for the whole service, because a model change for 100% of traffic is the largest change of the week and touches each request.",
+   "Rebuild the retrieval index from the last known good snapshot, because a rebuild can drop or reorder the passages that the assistant depends on.",
+   "Raise the effort level for requests that call lookup_policy, because deeper reasoning offsets the lower accuracy that the tool cohort now shows."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Triage asks what changed, when, and for whom. Align the onset of the regression with the change log and split the metric by cohort; the change that matches both in time and in scope is the first rollback candidate. A tool description is part of the prompt the model sees, so a small edit can change tool behavior markedly and should be versioned and reversible like a prompt.",
+  "rationale": [
+   "Correct: Accuracy for requests that call lookup_policy falls from 91% to 75% at the time of the description edit, while requests with no tool call stay at 93%. Small changes to a tool description can change agent behavior sharply, so that edit is reverted first.",
+   "Incorrect: A model rollback fits a drop that begins with the model change and affects all request types. Accuracy on Tuesday was unchanged in both cohorts after the change at 09:00. Reverting it adds a second variable and leaves the description edit live.",
+   "Incorrect: An index rollback fits a drop that begins after the rebuild and shows in retrieval-backed answers. The rebuild ran on Thursday at 02:00, 16 hours after the drop began, and accuracy did not move further that day.",
+   "Incorrect: More effort can help a model reason through hard inputs, but it treats the symptom and adds cost and latency. The cohort was at 91% with the same effort until Wednesday 10:00. The edit that changed when the tool is called is still in place."
+  ],
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+ },
+ {
+  "id": "4.1.2-07",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Woodgrove Bank extracts fields from loan documents and has an accuracy SLO of 95% on a daily audited sample. Three days ago the team changed the model ID in the pipeline configuration to a newer model of the same tier and did not run the evaluation suite. Prompt and tools did not change.\n\n```\naudited field accuracy   previous model ID 96.8%   new model ID 91.2% (date fields 71%)\nprevious model           status Active on the model deprecations page\n```\n\nAn engineer suggests asking the provider whether the new model was changed after its release. What should the incident lead do?",
+  "choices": [
+   "Keep the new model ID and add stricter date instructions to the production prompt, because the previous model will be retired at some point in any case.",
+   "Open a support case and wait for the provider to confirm a change, because the behavior behind one model ID can shift from day to day without a notice.",
+   "Keep the new model and route date fields to a model tier with stronger reasoning, because the errors are concentrated in one type of field.",
+   "Set the configuration back to the previous model ID and evaluate the new model ahead of a gradual migration, because the previous ID is active and met the SLO."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A model ID is a pinned snapshot with fixed weights, so a regression that starts when the team changes the configured ID points to the migration, not to a change behind the ID. While the previous model is still active, reverting the pin is the rollback. A migration is a release: test the application on the new model with the evaluation suite well before the old model retires, adjust prompts, and roll out gradually.",
+  "rationale": [
+   "Incorrect: A prompt edit is how a migration is completed, after evaluation. Applied in production, it is an untested change while the SLO is breached, and it may move other fields. The previous model is Active, so retirement does not force the decision today.",
+   "Incorrect: A support case with a request ID suits an API error that persists. The weights behind a model ID are fixed, and the drop of 5.6 points began with the team's own switch to another model. Waiting for an answer keeps accuracy below the 95% SLO while the known good ID is available.",
+   "Incorrect: Routing by field type can be a valid design once it is measured. During the incident it adds a second untested model and new routing logic, and the remaining fields on the new model are still unverified. The known good configuration is one setting away.",
+   "Correct: The previous ID gave 96.8% and is still Active, so pinning it again restores the 95% SLO at once. The migration skipped evaluation; running the suite on the new model and adjusting the prompt before a gradual rollout is the documented way to migrate."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+ },
+ {
+  "id": "4.1.2-08",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Tailspin Toys found that 4% of the answers of its product-safety assistant were blank for nine hours. No alert fired. The service alerts on the 5xx rate and on p95 latency. The incident review shows:\n\n```\nblank answers:   HTTP 200, stop_reason = refusal\nlatency:         blank answers completed faster than the average request\nfollow-up:       a fallback model is now configured for refused requests\n```\n\nWhich two monitoring additions should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Emit an event for each response with stop_reason refusal and alert on the refusal rate, because a refusal is an HTTP 200 that error-rate monitoring does not see.",
+   "Lower the alert threshold on the 5xx rate from 1% to 0.2%, because a more sensitive error alert would have fired at some point during the nine hours.",
+   "Emit an event for each response that the fallback model served and alert on the gap to the refusal count, because that gap is the refusals that reach users.",
+   "Add an alert on a rise of p95 latency for the assistant, because requests that end without an answer take longer to complete than normal requests.",
+   "Add a synthetic probe that sends a fixed greeting each minute and alerts on a blank reply, because a probe detects blank answers without user traffic."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Monitoring coverage after an incident should make the failure class visible as its own signal. A refusal is a successful HTTP 200, so monitoring built on error rates or 5xx responses never sees it. The documented pattern is one event per refusal and one per fallback-served response, with an alert on the difference, which is the share of refusals that users actually received.",
+  "rationale": [
+   "Correct: The blank answers were HTTP 200 responses with stop_reason refusal, which is why the 5xx alert stayed silent for nine hours. Counting refusals as their own signal and alerting on the rate makes a rise visible within minutes.",
+   "Incorrect: A lower threshold makes an alert more sensitive to the failures it already counts. Refusals are HTTP 200 and add nothing to the 5xx rate, so no threshold would have fired. This fits when real 5xx errors stay below the current threshold.",
+   "Correct: With a fallback model configured, most refusals should be recovered. Counting the fallback-served responses and alerting on the gap to the refusal count shows the refusals that were not recovered, which is the part users see as blank answers.",
+   "Incorrect: A latency alert catches slow or hanging requests. The review shows the blank answers completed faster than average, so p95 latency did not rise and would not rise again. It fits timeouts and overload, not refusals.",
+   "Incorrect: A synthetic probe detects outages that affect every request, with or without traffic. A fixed greeting is not content that a safety classifier declines, so the probe stays green while 4% of real answers are refused. The signal has to come from production responses."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "id": "4.1.2-09",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Adatum Corporation resolved a quality regression in its contract-review assistant. The data collected for the postmortem:\n\n```\npre-release evaluation suite:  98% pass, run against the staging gateway\nproduction gateway setting:    context truncated at 8,000 tokens (enabled by mistake 12 days ago)\nstaging gateway setting:       no truncation\ndetection:                     customer complaint on day 11\n```\n\nDuring the incident the suite was run against staging again and passed. Which action item should the postmortem adopt to detect this class of failure earlier?",
+  "choices": [
+   "Double the number of tasks in the pre-release suite, because a larger suite on staging covers more of the contract types that customers submit.",
+   "Run the quality evaluations on a schedule against the production path, because the suite passed on a configuration that differs from production.",
+   "Require a second reviewer for each prompt change, because a second pair of eyes catches the changes that lower answer quality ahead of a release.",
+   "Page the on-call engineer when a customer complaint about answer quality arrives, because a complaint was the first signal of this regression."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Evaluations only describe the system they run against. A suite that passes in a test environment says nothing about a production path that is configured differently, such as another gateway setting or routing rule. Running quality evaluations continuously on the true production system closes that blind spot and detects infrastructure-level regressions that pre-release runs cannot see.",
+  "rationale": [
+   "Incorrect: A larger suite improves coverage of task types when the gap is in the tasks. Here the tasks passed at 98% twice because staging does not truncate context. More tasks against the same staging gateway would pass again and miss the same fault.",
+   "Correct: The fault lived in the production gateway and the suite ran on staging, so it passed before and during the incident. Scheduled evaluations against the path that serves users would have failed within a day and not after 11 days.",
+   "Incorrect: A second review suits changes that pass through the prompt workflow. This regression came from a gateway setting, not from a prompt, so prompt review would not have seen it. It fits when an unreviewed prompt edit is the cause.",
+   "Incorrect: User feedback surfaces problems that other layers miss, but it is sparse and late: the first complaint came on day 11. Paging on single complaints is noisy and still relies on customers to detect the fault. It complements a proactive check and cannot replace one."
+  ],
+  "ref": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues"
+ },
+ {
+  "id": "4.1.2-10",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. resolved a six-day quality regression in its document assistant for financial-services customers. The confirmed facts:\n\n```\nwindow   3 Nov 08:10 to 9 Nov 14:40 UTC\nscope    11% of requests of tenants on the EU gateway; other gateways unaffected\ncause    gateway configuration error at Proseware; model and prompts unchanged\nfix      configuration restored on 9 Nov and verified with production evaluations\n```\n\nCustomers must assess whether documents that were processed in the window need a review. Which customer statement should the incident lead approve?",
+  "choices": [
+   "State the window, the affected gateway and share, the cause, what was unaffected, the fix and the follow-up changes, because customers must judge their own exposure.",
+   "State that some customers may have seen lower answer quality for a short period and that the issue is resolved, because more detail could be misread.",
+   "State that normal variation in model output caused the lower quality and that responses differ between runs, because that is true of any language model.",
+   "Send the full statement to the customers who filed a complaint and to no others, because a notice about a resolved issue draws new attention to it."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A statement after a quality incident should let customers judge their own exposure: when it happened, which traffic was affected and how much, what was not affected, the cause at system level, the fix, and what will change. Anthropic's own postmortems follow that pattern, with dates, affected share per platform and follow-up actions. Vague or deflecting statements leave customers unable to act.",
+  "rationale": [
+   "Correct: The customers need the window and the scope to decide which documents to review, and both are confirmed. Naming the cause at Proseware, what was unaffected, the fix and the prevention measures gives an accurate account they can act on.",
+   "Incorrect: A brief notice suits a minor issue with no customer action. Here regulated customers must decide which documents to review, and \"a short period\" hides a six-day window and an 11% share on one gateway. Without those facts they cannot assess their exposure.",
+   "Incorrect: Output variation is real, but it is not what happened: the cause is a confirmed configuration error at the gateway, with model and prompts unchanged. Attributing the regression to the model is inaccurate and tells customers nothing about the affected window.",
+   "Incorrect: A reply to the reporters alone suits a fault that touched only their requests. Here 11% of EU-gateway requests were affected for six days whether or not a tenant complained, and customers cannot review documents from an incident they were never told about."
+  ],
+  "ref": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues"
+ },
+ {
+  "id": "4.1.2-11",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "City Power & Light runs an outage-reporting assistant. During an incident the on-call engineer sees the following and drafts a request for a higher rate limit:\n\n```\n10:02  upstream HTTP 529 rate rises from 0% to 9%; user traffic flat at 40 requests/s\n10:04  requests sent to the API rise from 40/s to 72/s\n10:05  HTTP 429 rate 41%; the error message names the requests-per-minute limit\nretry layers: SDK max_retries=2; gateway retries=3 and job worker retries=3, both immediate, retry-after ignored\n```\n\nWhat should the engineer do?",
+  "choices": [
+   "Submit the request for a higher rate limit, because 72 requests per second are more than the requests-per-minute limit of the organization allows.",
+   "Raise max_retries in the SDK from 2 to 5, because more attempts give each user request a better chance to get through while the API is overloaded.",
+   "Add prompt caching to the system prompt, because cached input tokens do not count toward the limit, which frees capacity for the retried requests.",
+   "Reduce the retries to one layer with backoff, a retry limit and the retry-after header, because the 429 errors come from retries of the service itself."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Retries multiply when several layers each retry the same failure. A modest rate of upstream overload errors can then turn into a self-inflicted rate-limit incident. The SDK already retries failed requests; any other layer should follow x-should-retry and retry-after, use backoff and have a retry limit. Compare request volume with user traffic before asking for more quota.",
+  "rationale": [
+   "Incorrect: A higher limit fits organic traffic that outgrows the quota. User traffic is flat at 40 requests per second; the other 32 are retries from three stacked layers. More quota would let the retry storm grow and add load to an API that is already overloaded.",
+   "Incorrect: More SDK retries help with rare transient errors when one layer retries. Here three layers multiply each failure, two of them with no wait, and volume is already 1.8 times the user traffic. A higher max_retries value raises the multiplier and the 429 rate.",
+   "Incorrect: Cache reads do not count toward the input-token limit, so caching helps when ITPM is the limit that binds. The 429 message names requests per minute, which caching does not reduce. The request count is inflated by retries.",
+   "Correct: A 9% rate of 529 errors became a 41% rate of 429 errors because three layers retry and two of them ignore retry-after, which raised volume from 40 to 72 requests per second at flat user traffic. One retry layer with backoff and a limit removes the amplification."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "4.1.2-12",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A platform team at Contoso, Ltd. runs a coding-agent service. The weekly resolution rate fell from 81% to 69% over three weeks, and user reports are inconsistent. The lead engineer proposes to revert the most recent change and close the incident. The change log and the resolution rate per cohort:\n\n```\nday 3   default effort lowered from high to medium (configuration)\nday 12  harness change: context clearing for sessions that resume after idle\nday 20  system prompt: brevity instruction added\n\nresolution rate      day 1   day 10   day 19   day 22\nnew sessions          82%     76%      76%      73%\nresumed after idle    79%     74%      63%      60%\n```\n\nThe model ID did not change. Which approach should the incident lead take?",
+  "choices": [
+   "Revert the brevity instruction of day 20 and close the incident once the rate improves, because the most recent change is the most likely cause of a decline.",
+   "Move the service to an earlier model ID, because a decline that is inconsistent across users over three weeks points to drift in the model behind the ID.",
+   "Treat the changes as separate regressions, revert each of them and verify recovery in the cohort that it affected, because the drops begin at three dates.",
+   "Raise the default effort to high for each session and keep the other changes, because deeper reasoning compensates for lost context and shorter responses."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Several changes that land on different schedules and affect different slices of traffic look, in aggregate, like broad and inconsistent degradation. Splitting the metric by cohort and aligning each drop with the change log separates them. Each change is then reverted and its recovery verified in its own cohort, so that every part of the regression is accounted for and none is hidden by the recovery of another.",
+  "rationale": [
+   "Incorrect: Reverting the latest change fits a single drop that starts with it. The table shows a drop for both cohorts by day 10 and a further drop of 11 points for resumed sessions by day 19, both before day 20. This would recover about 3 points and leave the rest.",
+   "Incorrect: The model ID did not change and the weights behind an ID are fixed, so a model update is not an explanation. Each step in the table follows one of the team's own changes. The reports are inconsistent because the changes hit different cohorts at different times.",
+   "Correct: Both cohorts drop after day 3, resumed sessions drop again after day 12, and both drop after day 20. Three changes cause three regressions in different slices, so each is reverted and verified in its own cohort; one revert cannot restore 81%.",
+   "Incorrect: Restoring high effort reverses the change of day 3 and should recover that share. It does not restore the context that the harness clears for resumed sessions, and it leaves the brevity instruction in place. It treats three causes as one."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "4.1.2-13",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Northwind Traders reviews a draft postmortem for a 31-hour quality regression in its order assistant for Dutch-language customers. The draft states:\n\n```\nRoot cause:    User1 deployed prompt v52 without sufficient care.\nDetection:     customer escalation after 31 hours.\nAction items:  (1) remind the team to be careful with prompt edits\n               (2) User1 repeats the onboarding course\n```\n\nThe investigation established three facts: the deployment pipeline sends prompt changes to 100% of traffic with no evaluation gate; the evaluation suite has no Dutch-language tasks; the thumbs-down rate of Dutch sessions tripled within two hours and no alert exists on it. The API error rate and latency stayed normal for the whole period. Which three revisions should the reviewer require? Each correct answer presents part of the solution.",
+  "choices": [
+   "Restate the root cause as a property of the system, because any prompt change could reach 100% of traffic with no evaluation gate and no gradual rollout.",
+   "Add the names of the reviewers who approved prompt v52, because the record must show each person who was in a position to stop the change.",
+   "Add the contributing factors, because the missing evaluation tasks for the affected language and the missing alert on the feedback signal explain the 31 hours.",
+   "Add an action item that freezes prompt changes for the next quarter, because the absence of prompt changes removes the risk of a repeat.",
+   "Add an action item for an alert on the 5xx rate and p95 latency of Dutch sessions, because an alert on service health shortens the time to detection.",
+   "Replace the action items with an evaluation run for each prompt change, a gradual rollout and tasks built from the incident, because those changes can be verified."
+  ],
+  "answer": [
+   0,
+   2,
+   5
+  ],
+  "explanation": "A useful postmortem is blameless and specific: it names the system conditions that let the failure happen and go undetected, and its action items change those conditions. Anthropic's postmortems are examples: they list why evaluations and review missed the issue and commit to concrete changes, such as evaluations for every system prompt change, gradual rollouts and soak periods. A reminder to be careful changes nothing in the system.",
+  "rationale": [
+   "Correct: Any engineer could have shipped v52, because the pipeline sends prompt changes to all traffic with no evaluation gate. Stating the root cause as that system property points to a fix that holds no matter who makes the next change.",
+   "Incorrect: Recording who was involved can help to reconstruct a timeline. As a finding it shifts the review toward blame, which makes people report less, and it explains nothing about why the pipeline allowed the change. The causes established here are properties of the system.",
+   "Correct: The root cause explains why the regression shipped; the 31 hours to detection have their own causes. No Dutch-language tasks and no alert on a feedback signal that tripled within two hours are contributing factors that need their own action items.",
+   "Incorrect: A change freeze suits a short stabilization period during an incident. For a quarter it blocks improvements and fixes, and the missing gate, tasks and alert are still missing when changes resume. It avoids the risk for a while and does not remove it.",
+   "Incorrect: Error-rate and latency alerts catch outages and slow requests. Both stayed normal for the 31 hours, so these alerts would not have fired. The signal that moved was the thumbs-down rate of Dutch sessions, which tripled within two hours.",
+   "Correct: Reminders and retraining cannot be verified and leave the pipeline unchanged. An evaluation run for each prompt change, a gradual rollout and regression tasks built from the incident can be checked when done and address the causes that were established."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "4.1.2-14",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Fabrikam, Inc. had an incident in which its support agent failed to escalate account-takeover reports to a human. The same input reproduced the failure in about one of five runs. The team wrote 40 regression tasks from the failed transcripts, each of the form \"this conversation must be escalated\", and changed the prompt. The results after the fix:\n\n```\nregression suite (40 tasks, 1 trial each):   100% pass\nproduction escalation rate:                  6% before the fix, 31% after the fix\nhuman review of 200 new escalations:         148 did not need an escalation\n```\n\nWhich two changes should the team make to the regression evaluation? Each correct answer presents part of the solution.",
+  "choices": [
+   "Grade each task on the exact sequence of tool calls in the original transcripts, because a fixed path makes the result reproducible between runs.",
+   "Add tasks in which the agent must not escalate, because a suite that tests one direction rewards a prompt that escalates far too often.",
+   "Remove the 40 tasks now that they pass at 100%, because a saturated suite gives no further signal about the escalation behavior of the agent.",
+   "Replace the code-based escalation check with a model-based grader, because a rubric judges the tone of an escalation message better than code.",
+   "Run several trials for each task and require that every trial passes, because a failure that appears in one of five runs can pass a single trial by chance."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Regression tasks built from an incident need two properties to be trustworthy. They must be balanced, with cases where the behavior should occur and cases where it should not, because one-sided evaluations create one-sided optimization. And they must account for non-determinism: run several trials and, where consistency matters, require all of them to pass.",
+  "rationale": [
+   "Incorrect: Checking a fixed tool-call sequence is brittle, because agents reach correct outcomes by different valid paths. The outcome that matters here is whether the conversation was escalated. Path grading would fail good runs and still not detect over-escalation.",
+   "Correct: Every one of the 40 tasks rewards escalating, and production moved from 6% to 31% with 148 of 200 reviewed escalations unneeded. Cases in which the agent must not escalate make the suite penalize the overcorrection that the fix introduced.",
+   "Incorrect: Saturation is a concern for capability suites, which need room to improve. A regression suite is meant to stay near 100% and to signal when it drops. Removing the tasks would let the original failure return without detection.",
+   "Incorrect: A model-based grader suits open-ended qualities such as tone. Whether an escalation happened is a fact in the final state that code checks reliably and cheaply. The suite's gaps are balance and the number of trials, not the grader type.",
+   "Correct: The failure appeared in about one of five runs, so one trial passes about 80% of the time even when the fault is present. Several trials per task with every trial required to pass measure the consistency that a customer-facing agent needs."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.2-15",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Relecloud runs a multi-agent operations system in which a run takes about 40 minutes and writes a checkpoint after each phase. Orchestrator prompt v8 went live one hour ago. The incident data:\n\n```\nruns by type             share   error rate on v7   error rate on v8\ninvoice reconciliation    12%          2%                38%\nother types               88%          2%                 2%\nin-flight runs on v8:     310, of which 37 are invoice reconciliation\nrestart cost:             a run that restarts from scratch repeats up to 40 minutes of paid work\n```\n\nWhich rollback approach should the incident lead choose?",
+  "choices": [
+   "Stop the workers and restart the 310 in-flight runs from scratch on v7, because a single version in production is the fastest way to end the incident.",
+   "Start new runs on v7 while v8 keeps running, let unaffected v8 runs finish and resume the 37 affected runs on v7 from a checkpoint, because healthy runs stay undisturbed.",
+   "Swap the prompt of the 310 in-flight runs to v7 in the middle of their current phase, because each run then continues with corrected instructions.",
+   "Keep v8 until the 310 in-flight runs have drained and switch to v7 after that, because a version change in the middle of a run can break running agents."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Agents are stateful and often in the middle of a run when a rollback is needed, so a version cannot simply be swapped everywhere at once. The documented pattern is to shift traffic between versions while both keep running, so that running agents are not disrupted, and to resume from the point of failure or a checkpoint instead of restarting from the beginning.",
+  "rationale": [
+   "Incorrect: A hard restart suits short, stateless requests. Here it discards the progress of 273 healthy runs along with the 37 affected ones, and each restart repeats up to 40 minutes of paid work. Restarting long-running agents from the beginning is the costly option.",
+   "Correct: Routing new runs to v7 stops new failures at once. The 273 runs of other types have a 2% error rate on v8 and can finish undisturbed, and the 37 affected runs resume on v7 from a checkpoint and not from scratch. Both versions run until v8 drains.",
+   "Incorrect: Changing instructions in the middle of a phase can break agents that are in progress, which is why updates are not applied to every running agent at once. For the 273 healthy runs it adds risk with no benefit, since their error rate is the same on both versions.",
+   "Incorrect: Draining first protects the in-flight runs but keeps v8 for new runs. For up to 40 minutes, each new invoice reconciliation run starts with a 38% error rate, and the 37 affected in-flight runs continue on the faulty prompt."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ }
+]
