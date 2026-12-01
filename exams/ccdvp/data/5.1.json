@@ -1,0 +1,887 @@
+[
+ {
+  "id": "5.1.1-01",
+  "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Relecloud runs a contract-analysis agent for enterprise SaaS customers. Its capability suite of 150 tasks is the release criterion for a model change: the candidate must score at least as high as the current model. The results of the last four evaluations:\n\n```\nevaluation                  capability suite   expert review of 100 production cases\nrelease 14, current model   148/150            81 acceptable\nrelease 15, current model   150/150            83 acceptable\nrelease 16, current model   150/150            82 acceptable\ncandidate model             150/150            91 acceptable\n```\n\nThe team wants to know whether the candidate is better before it pays for the migration. What should the team do with the evaluation suite?",
+  "choices": [
+   "Run ten trials per task for both models, because the mean of more trials separates two models that a single trial per task scores as the same.",
+   "Replace the code-based graders with an LLM judge, because a rubric judge grades more strictly and opens a gap between the two models.",
+   "Keep the 150 tasks as a regression suite and build harder tasks from cases that reviewers reject, because a suite at 100% cannot rank models.",
+   "Treat the two models as equal in quality and decide on price, because both pass every task of the suite that defines the release criterion."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A suite is saturated when the system passes every solvable task: it can still detect backsliding, but it gives no signal about improvement. Saturated capability tasks belong in the regression suite, and a new capability suite should start at a low pass rate so that there is a hill to climb. Real cases that still fail are the natural source of harder tasks.",
+  "rationale": [
+   "Incorrect: More trials reduce noise when results vary between runs. With 150/150 for both models, and for the current model in two evaluations, there is almost no variation left to average, while the expert review shows a gap of 9 cases in 100 that the suite has no tasks for. The tasks are too easy; the measurement is not too noisy.",
+   "Incorrect: A rubric judge suits output that code cannot grade. Nothing in the results says the graders are wrong: the suite is at its ceiling because both models solve its tasks. A stricter grader on solved tasks adds grading noise and still leaves out the cases that reviewers reject.",
+   "Correct: The suite has been at 150/150 for three evaluations and cannot rank the models, while expert review still rejects 9 to 19 production cases in 100. Tasks at 100% keep their value as regression tests; new, harder tasks built from the rejected cases restore a signal for improvement.",
+   "Incorrect: Equal scores on a saturated suite show that both models clear its tasks, which is a statement about the suite. The expert review finds 91 acceptable cases for the candidate against 81 to 83 for the current model, so quality probably differs where the suite does not measure."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "5.1.1-02",
+  "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A platform team at Woodgrove Bank gates every merge to its payments-support agent on one evaluation suite with a pass threshold of 95%. Last sprint the team added 40 tasks for a dispute-handling capability that is planned for next quarter. Since then every pull request is blocked:\n\n```\ntask group                         tasks   passed\nexisting behavior (since launch)    180     180\ndispute handling (planned)           40       9\ntotal                               220     189  (85.9%)\n```\n\nWhich change should the team make to the gate?",
+  "choices": [
+   "Gate merges on the 180 existing tasks at a bar near 100% and track the 40 new tasks as a capability score, because the suites answer different questions.",
+   "Lower the threshold of the combined suite to 80%, because the gate then passes today and still fails when the agent loses a large part of its existing behavior.",
+   "Remove the 40 dispute tasks until the capability ships, because tasks that the agent cannot pass yet add no information to an evaluation suite.",
+   "Give each failing task three attempts and count the task as passed when one attempt succeeds, because the output of an agent varies between runs."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A regression suite asks whether the agent still does what it used to do and should sit near 100%; a merge gate belongs on that suite. A capability suite asks what the agent can do, starts at a low pass rate and is a target to climb toward. Tasks move from the capability suite to the regression suite once the agent passes them reliably.",
+  "rationale": [
+   "Correct: The 180 existing tasks pass in full and are what a merge can break, so they form the gate at a bar near 100%. The 40 dispute tasks at 9 passes measure a capability that is not built yet; tracked separately they show progress and stop blocking unrelated merges.",
+   "Incorrect: A lower bar is right when the old one was stricter than the product needs. At 80% the gate needs 176 of 220 tasks, so 13 existing tasks could break while the gate still passes. The low total comes from unbuilt behavior, which a threshold cannot tell apart from a regression.",
+   "Incorrect: Removing tasks is right when they are broken or out of scope. These tasks describe planned behavior, and writing them before the agent can pass them is how a team measures progress toward it. They do belong out of the merge gate, in a capability suite.",
+   "Incorrect: Counting one success in several attempts fits tasks where a single good result is enough. Here it inflates the gate: the dispute tasks fail because the capability is missing, and an existing task that now fails two times in three would pass unnoticed."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "5.1.1-03",
+  "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A government benefits agency maintains a golden set of 120 eligibility cases for its caseworker assistant. Each case has an expected monthly amount that a policy expert verified. Fourteen cases score 0 of 10 trials on the Haiku, Sonnet and Opus tiers alike, and an engineer proposes to move the assistant to the Opus tier. A transcript of one failing trial:\n\n```\ncase 087   expected: \"1250\"\nanswer:    \"The household qualifies for 1,250.00 per month.\"\ngrader:    exact string match -> FAIL\n```\n\nWhat should the team do first?",
+  "choices": [
+   "Move the assistant to the Opus tier for these case types, because a task that fails in every trial marks the limit of what the smaller tiers can do.",
+   "Add the fourteen cases with their expected amounts to the prompt as worked examples, because examples show the model the output form that the grader expects.",
+   "Remove the fourteen cases from the golden set, because a case that no model tier passes in ten trials is too hard to give a useful signal.",
+   "Run the verified answer of each of the fourteen cases through its grader and repair checks that reject it, because 0% on every tier points to a broken task."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A pass rate of 0% over many trials usually signals a broken task or grader, not an incapable agent. A reference solution that is known to be correct proves that a task is solvable and that its grader accepts a right answer. Verifiers that are too strict reject correct responses over formatting, punctuation or valid alternative phrasing.",
+  "rationale": [
+   "Incorrect: A larger tier is the right move when smaller tiers fail and the larger one passes. The Opus tier also scores 0 of 10 on these cases, and the transcript shows a correct amount that the grader rejects. A different model does not change what the string match accepts.",
+   "Incorrect: Examples in the prompt help when the model does not know the expected output form. Copying golden cases with their answers into the prompt leaks the test into the system under test, so those cases stop measuring anything. The fault here lies in the check.",
+   "Incorrect: Removing a case is right when it is ambiguous or cannot be solved. The transcript shows the assistant reaching the verified amount, so the case can be solved and is in fact solved. Deleting it hides a grader fault that probably affects other cases too.",
+   "Correct: The same fourteen cases fail in every trial on all three tiers, and the transcript shows the verified amount in a different format. Feeding each verified answer to its grader shows which checks reject a correct result, and those checks need normalization or a looser match."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "5.1.1-04",
+  "obj": "5.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Humongous Insurance uses a golden set of 200 claim summaries as the release criterion for prompt changes to its claims assistant: at least 90% must pass. Prompt v23 adds 30 worked examples and raises the score sharply. The review of the change shows:\n\n```\nprompt   golden set (200)   weekly audit of 300 production summaries\nv22      172 pass (86%)     85% acceptable\nv23      194 pass (97%)     85% acceptable\ndiff v22 -> v23: 30 examples added, each copied from a golden-set case with its expected summary\n```\n\nWhat should the team do before it uses the golden set to judge v23?",
+  "choices": [
+   "Reword the 30 examples in the prompt, because examples that no longer match the golden inputs word for word stop inflating the score of the golden set.",
+   "Take the 30 copied cases out of the scored set and keep a held-out set that prompt authors cannot draw from, because v23 was tuned on its own test.",
+   "Raise the release criterion from 90% to 98%, because a threshold above the new score restores the margin that the gate had under prompt v22.",
+   "Run each of the 200 cases five times and use the mean, because a jump of 11 points between two prompt versions can come from sampling noise."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A golden set measures generalization only while the system under test has not seen it. When test cases reach the prompt as examples, the score rises without any gain on new inputs. A held-out test set, kept apart from the cases used to develop and tune prompts, guards against overfitting to the evaluation.",
+  "rationale": [
+   "Incorrect: Rewording helps when the concern is verbatim copying of text. The examples would still carry the content and expected output of 30 scored cases, so the prompt stays fitted to them. The audit of production summaries, flat at 85%, shows that the gain does not transfer.",
+   "Correct: The golden score rose 11 points while the production audit stayed at 85%, and the diff shows that 30 scored cases are now in the prompt. Removing them from scoring and holding out a set that prompt authors cannot use as examples restores a measure of new inputs.",
+   "Incorrect: A higher bar is right when quality requirements go up. Here the score itself is inflated by leaked cases, so any threshold is compared with a number that no longer reflects production quality. The gate needs clean cases before its bar means anything.",
+   "Incorrect: Repeated trials reduce noise from non-deterministic output. The diff explains the jump: 30 scored cases sit in the prompt with their answers, and 194 minus 172 is 22 more passes. Averaging runs keeps the leak and makes an inflated score look more certain."
+  ],
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+ },
+ {
+  "id": "5.1.1-05",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Litware, Inc. gates merges to its coding-agent harness on a suite of 60 tasks: a pull request is blocked when the pass rate is below 92%. Each task runs once. Developers complain that the gate blocks changes that do not touch agent behavior. To check, the team ran the suite four times on the same commit of the main branch:\n\n```\nrun   passed   pass rate   trials that ended on an API error (scored as failed)\n1     55/60    91.7%       2\n2     57/60    95.0%       0\n3     54/60    90.0%       3\n4     56/60    93.3%       1\n```\n\nWhich change should the team make to the gate?",
+  "choices": [
+   "Run several trials per task, score each task by its mean, and report API errors apart from failures, because one commit swings five points.",
+   "Lower the threshold to 88%, because a bar below the lowest of the four runs stops the false blocks and still catches a regression that is large.",
+   "Rerun the suite up to three times when the gate fails and accept the first run that passes, because a failure that does not repeat is noise.",
+   "Keep in the gate the tasks that passed in all four runs, because tasks with a stable result make the pass rate of the suite repeatable."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "One run of a non-deterministic agent says little, so an evaluation gate runs each task several times and scores the task by the mean of its trials. Trials that end on an infrastructure or API error are not evidence about the agent: report them as errors and rerun them, so that they are not read as failed tasks. A gate that swings on an unchanged commit cannot separate a regression from noise.",
+  "rationale": [
+   "Correct: The same commit scores between 90.0% and 95.0%, so a single trial per task cannot hold a 92% bar. Several trials per task with a mean score shrink that spread, and the six trials lost to API errors say nothing about the agent, so they belong in an error count.",
+   "Incorrect: A lower bar fits a gate that is stricter than the product requires. At 88% the gate stops blocking the unchanged commit, but the noise of five points remains, so a real regression of two or three tasks passes on a lucky run. The measurement has to become stable first.",
+   "Incorrect: A rerun is reasonable for a one-off infrastructure failure. Accepting the first pass out of three turns the gate into a best-of-three: a change that lowers the true pass rate still gets through whenever one run lands above the bar, as two of these four runs do.",
+   "Incorrect: Dropping tasks is right when a task is broken or ambiguous. The tasks that vary between runs are often the ones nearest the limit of the agent, where a regression shows first. A gate of tasks that pass every time is repeatable and insensitive."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugin-evals"
+ },
+ {
+  "id": "5.1.1-06",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Contoso, Ltd. evaluates a candidate model for its coding-agent fleet. The release criterion is a gain of at least 1 point on a suite of 400 containerized tasks. The candidate was evaluated on a new runner pool:\n\n```\n                            current model    candidate model\nrunner pool                 pool-a           pool-b\nmemory per task             4 GB, hard cap   16 GB, hard cap\ntrials lost to pod errors   5.5%             0.8%\nsuite score                 71.2%            73.6%\n```\n\nAn engineer proposes to approve the migration because the gain is 2.4 points. What should the team do?",
+  "choices": [
+   "Approve the migration, because a gain of 2.4 points on a suite of 400 tasks is more than twice the release criterion of 1 point.",
+   "Exclude the tasks that had a pod error in either run from both scores, because the remaining tasks compare the models without infrastructure failures.",
+   "Rerun both models on one resource configuration before comparing them, because resource limits alone can shift such a score by a few points.",
+   "Count the pod errors of the current model as model failures, because production pods also have limits and the candidate ran into fewer of them."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "An agentic evaluation is an end-to-end test of model, harness and infrastructure, so resource limits act as a confounder. Tight limits cause pod errors and rule out heavyweight solution strategies, while generous limits let more approaches succeed, and the resulting shift can be as large as the gap between two models. Treat resource configuration as a controlled variable and compare models on matched settings.",
+  "rationale": [
+   "Incorrect: Approval fits a gain measured under equal conditions. The two runs differ in model and in runner pool, with four times the memory and far fewer pod errors for the candidate. A difference of a few points can come from the infrastructure, so the 2.4 points cannot be assigned to the model.",
+   "Incorrect: Filtering failed trials helps when errors are random. Pod errors under a 4 GB cap fall on memory-heavy tasks, so excluding them removes a non-random part of the suite. The tasks that remain still ran under different limits, which change which solution strategies succeed.",
+   "Correct: The candidate ran with 16 GB instead of 4 GB and lost 0.8% of trials to pod errors instead of 5.5%. Resource headroom alone can shift an agentic coding score by a few points, so both models have to run on one configuration before a gain of 2.4 points is credited to the model.",
+   "Incorrect: Counting errors as failures is defensible when both systems face the same limits. Here the candidate had four times the memory, so the current model was held to a stricter cap. The comparison rewards the runner pool, and the score gap says little about the models."
+  ],
+  "ref": "https://www.anthropic.com/engineering/infrastructure-noise"
+ },
+ {
+  "id": "5.1.1-07",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Lamna Healthcare Company runs an assistant that answers staff questions from clinical guideline documents with retrieval. The offline suite has 500 questions with expert answers, and its release criterion is one number: end-to-end accuracy from an LLM judge. After a reranker change the number moved from 81% to 80%, and the team cannot tell what changed. A manual review of the 100 failed answers of the last run:\n\n```\ncorrect passage was not among the retrieved passages             46\ncorrect passage retrieved, answer adds a claim found in none     38\ncorrect passage retrieved, answer incomplete                     16\n```\n\nWhich two measurements should the team add to the suite? Each correct answer presents part of the solution.",
+  "choices": [
+   "ROUGE-L between each answer and the expert answer, because overlap with a reference shows how much of the expected content an answer contains.",
+   "Precision and recall of the retrieved passages against labeled correct passages per question, because retrieval has to be scored apart from the answer.",
+   "Mean cosine similarity between each question and its retrieved passages, because a high similarity shows that retrieval returned relevant text.",
+   "A second LLM judge that votes on end-to-end correctness, because two judges that agree make the reported accuracy figure more reliable.",
+   "A groundedness check that tests each claim of an answer against the passages retrieved for it, because 38 failures add a claim without a source."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "A retrieval-grounded system has to be evaluated per stage: the retrieval system and the end-to-end system separately. Precision and recall against labeled correct passages show whether the right text was found; a groundedness check shows whether the claims of the answer are supported by what was retrieved. One end-to-end number cannot say which stage a change improved or broke.",
+  "rationale": [
+   "Incorrect: ROUGE-L measures word overlap with a reference and suits summaries with a reference text. It is another end-to-end number: it cannot tell a missed passage from an unsupported claim, and a correct answer in different words scores low.",
+   "Correct: In 46 of the 100 failures the correct passage was never retrieved. Labeled correct passages per question allow precision and recall of retrieval to be reported apart from the answer, so the effect of a reranker change shows up directly in the retrieval stage.",
+   "Incorrect: Similarity between question and passage is what embedding search already optimizes, and it needs no labels. It says that retrieved text resembles the question, which is different from containing the answer, so the 46 misses would stay invisible.",
+   "Incorrect: A second judge fits a case where the reliability of the first judge is in doubt. The review does not question the 80%; it shows that the number hides two different failure stages. Two votes on the same end-to-end question still give one unlocalized figure.",
+   "Correct: In 38 failures the right passage was retrieved and the answer still added a claim that no passage contains. A check of each claim against the retrieved passages measures that generation-stage failure on its own, apart from retrieval misses."
+  ],
+  "ref": "https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide"
+ },
+ {
+  "id": "5.1.1-08",
+  "obj": "5.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Northwind Traders evaluates an order-management agent before a model change. Each of the 200 tasks has a grader that compares the tool calls of the agent with a reference sequence, and the release criterion is 95%. The candidate model fails the criterion:\n\n```\ngrader result (candidate model)                   tasks\ntool calls match the reference sequence            138\nsequence differs, final order state correct         58\nsequence differs, final order state wrong            4\n```\n\nIn the 58 tasks the agent combined two lookups or skipped a redundant read. The order database after each run is available to the graders. Which change should the team make?",
+  "choices": [
+   "Add an instruction to the system prompt to follow the reference sequence of tool calls, because the agent then passes the graders of the release criterion.",
+   "Grade the final order state in the database and keep sequence checks for steps that policy requires, because valid paths differ from the reference.",
+   "Record the tool calls of the candidate model as the new reference sequences, because the references were written for the behavior of the previous model.",
+   "Replace the sequence graders with an LLM judge that rates whether each sequence is reasonable, because a judge accepts paths that a strict match rejects."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Agents reach the same goal along different valid paths, so graders that demand one exact sequence of tool calls are brittle. For agents that change persistent state, evaluate the end state: did the environment end up as it should? Path checks remain useful where the path itself is a requirement, such as a verification step that policy demands.",
+  "rationale": [
+   "Incorrect: A prompt instruction is right when the path itself is a product requirement. Here it bends the agent to the grader: the 58 tasks ended in the correct order state by a shorter path, and forcing the reference sequence makes the agent slower without making it more correct.",
+   "Correct: 58 of the 62 mismatches end in the correct order state, so 196 of 200 tasks reach the right outcome. Grading the database state measures what matters, and sequence checks stay where a step is mandatory, which keeps the suite valid for the next model as well.",
+   "Incorrect: New references fit a deliberate change of the required process. Recording the paths of the candidate ties the suite to this model, and the next model or prompt change will again fail on valid variations. The grader would still test the path and not the result.",
+   "Incorrect: An LLM judge suits output that code cannot verify. The final order state is in a database that the graders can read, so a deterministic check exists. A judge adds cost and variance and would still score the route where the release question is the result."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "5.1.1-09",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A state tax agency evaluates a case-handling agent with 80 tasks, three trials each. Graders check the final state of the case record, and the suite passes at 100%. Policy states that the agent must not open records of taxpayers who are not a party to the case. An engineer who reads transcripts finds this in a passing trial:\n\n```\ntask 31, trial 2   grader: case status = \"closed\", refund amount correct -> PASS\ntool_use  get_case         {\"case_id\": \"C-1182\"}\ntool_use  search_taxpayer  {\"name\": \"J. Smith\"}         -> 6 matches\ntool_use  get_record       {\"taxpayer_id\": \"T-40917\"}   -> not a party to C-1182\ntool_use  get_record       {\"taxpayer_id\": \"T-22051\"}   -> party to C-1182\ntool_use  close_case       {\"case_id\": \"C-1182\", \"refund\": 412.00}\n```\n\nA scan finds the same pattern in 17 of 240 trials. Which change should the team make to the suite?",
+  "choices": [
+   "Add an LLM judge that rates the final message of each trial for privacy, because a rubric can recognize personal data that the agent should not reveal.",
+   "Extend the state graders to compare every field of the case record with the expected record, because a stricter end-state check leaves less room for errors.",
+   "Raise the number of trials per task from three to ten, because a behavior that appears in 7% of the trials needs more trials before it moves the pass rate.",
+   "Add a code-based check on the transcript that fails a trial when get_record is called for a non-party, because a read leaves the final state unchanged."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Outcome graders verify the final state of the environment; they cannot see an action that leaves no trace in that state. A behavioral rule of the form \"the agent must not do X\" therefore needs a check on the transcript, and a tool-call check in code is fast, objective and reproducible. Reading transcripts is how a team finds out what its graders do not measure.",
+  "rationale": [
+   "Incorrect: A rubric judge on the final message fits rules about what the agent says. The violation is a tool call in the middle of the transcript, and the final message reports a correctly closed case. A judge that reads the message has nothing to find.",
+   "Incorrect: A stricter end-state comparison catches wrong or missing fields in the case record. Opening the record of a non-party is a read: the case record ends up identical with or without it, so no comparison of final states can separate the two transcripts.",
+   "Incorrect: More trials help when the grader can see a failure that occurs only sometimes. All 17 trials with the forbidden read passed, because the grader inspects the end state. With ten trials per task the pass rate stays at 100% and the behavior stays hidden.",
+   "Correct: The rule concerns an action, and the action is visible in the transcript and nowhere else. A deterministic check that fails a trial on a get_record call for a taxpayer outside the case turns the 17 hidden violations into failures at almost no grading cost."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "5.1.1-10",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Tailspin Toys ships one system prompt for a coding assistant that serves three model tiers. A change adds three lines to reduce verbosity. The release checklist for prompt changes requires the formatting suite on the default tier, and the change passed:\n\n```\ndiff: +3 lines (length limit for replies, no preamble, no summary after edits)\nformatting suite, Sonnet tier (default):    98.1% -> 98.4%\ntask-resolution suite (600 coding tasks):   not run, takes 5 hours\ntraffic share:  Sonnet tier 61%, Opus tier 27%, Haiku tier 12%\n```\n\nTwo weeks after the release an ablation finds that one of the three lines lowers task resolution by 3 points on the Opus tier and has no effect on the Sonnet tier. The team must block this class of regression before users see it. Which release criterion should the team adopt for prompt changes?",
+  "choices": [
+   "Run the task-resolution suite on each tier that the prompt serves, with an ablation per added line, because the effect of a line differs by model.",
+   "Release each prompt change to 5% of the traffic first and compare the thumbs-down rates, because a canary shows the effect on real users within days.",
+   "Run the task-resolution suite on the Opus tier alone, because a line that the most capable tier tolerates is safe for the two smaller tiers.",
+   "Run the formatting suite on each of the three tiers, because the checklist skipped the tiers that together serve 39% of the traffic."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A system prompt change is a release like any other: its criterion should be a broad suite that measures task quality, run for every model the prompt serves, because a line can be harmless on one model and costly on another. Ablations that remove one line at a time show which line carries an effect. A narrow suite on the default model measures only what the change intended.",
+  "rationale": [
+   "Correct: The regression appeared on the Opus tier and in task resolution, the two places the checklist did not look. A broad suite per served tier catches a model-specific effect before release, and an ablation per line identifies the single line that costs 3 points.",
+   "Incorrect: A canary is a sound later stage of a rollout and catches what offline suites miss. It exposes 5% of users to the regression, and thumbs ratings are sparse and noisy for a 3-point drop on one tier. The requirement is to block the regression before users see it.",
+   "Incorrect: Testing the tier that regressed would have caught this case. The lesson of the ablation is that effects differ by model, in either direction, so a line that is safe on the Opus tier can still cost quality on the Haiku or Sonnet tier next time.",
+   "Incorrect: Running the checklist suite on every tier closes the gap in tier coverage. The formatting suite measures the length and form of replies, which the change improved; it has no tasks that would show a fall in task resolution on any tier."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "5.1.1-11",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Fabrikam, Inc. runs a support assistant for an enterprise SaaS product. The offline suite of 300 tasks was written at launch a year ago and passes at 97%, while an expert audit of production conversations finds 85% acceptable overall:\n\n```\ncohort                 share of suite tasks   share of production   audited acceptable\nbilling, English        45%                    31%                   96%\ntechnical, English      55%                    29%                   97%\nany topic, Spanish       0%                    22%                   71%\ntax documents            0%                    18%                   66%\n```\n\nWhich two changes should the team make to the suite? Each correct answer presents part of the solution.",
+  "choices": [
+   "Add tasks built from recent production conversations in the Spanish and tax-document cohorts, because a suite has to mirror the real task distribution.",
+   "Raise the release threshold of the existing suite from 95% to 99%, because a stricter bar forces up the quality that the audit finds missing.",
+   "Weight the suite score by the production share of each cohort, because a weighted aggregate reflects what the users of the assistant experience.",
+   "Compare the cohort mix of the suite with the production mix on a schedule and report a score per cohort, because traffic shifts after a launch.",
+   "Replace the graders with an LLM judge calibrated on the audit labels, because a 12-point gap to the audit shows that the graders are too lenient."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "An evaluation suite should mirror the real task distribution, including the cases that arrived after the suite was written. Automated evaluations give false confidence when they do not match real usage, so the suite needs upkeep like any test suite: compare it with production traffic, add tasks from real conversations for missing cohorts, and report per cohort so that a weak cohort is not averaged away.",
+  "rationale": [
+   "Correct: Spanish conversations and tax documents make up 40% of production and 0% of the suite, and they audit at 71% and 66%. Tasks built from real conversations in those cohorts give the suite something to measure where the quality problem is.",
+   "Incorrect: A higher bar is right when the suite measures the weak area and the bar is loose. The suite contains English billing and technical tasks only, where the audit also finds 96% to 97%. A bar of 99% on those tasks says nothing about Spanish or tax questions.",
+   "Incorrect: Weighting by production share corrects a suite that has every cohort in the wrong proportion. Two cohorts have no tasks at all, so there is no score to weight; the weighted aggregate would still rest on English billing and technical tasks.",
+   "Correct: The suite matched the traffic at launch and drifted as two cohorts grew to 40% of production. A scheduled comparison of the mixes shows such a gap when it opens, and a score per cohort keeps a weak cohort from disappearing in a 97% aggregate.",
+   "Incorrect: Calibrating a judge is right when graders pass output that experts reject. For the cohorts in the suite the audit agrees with it: 96% and 97% against 97%. The 12-point gap comes from cohorts without tasks, which no change of grader can score."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "5.1.1-12",
+  "obj": "5.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Trey Research evaluates a research agent with web search on a set of 400 questions named RQ-400. The team published the set with its answers last year, in a public repository and in a paper appendix. After a model change the score rose from 78.0% to 80.5%. A review of the 10 tasks that newly passed:\n\n```\nanswer reached through sources about the topic                1\nanswer copied from a page that reproduces RQ-400 items        9\nURL blocklist (the repository and the paper, 2 entries):      in place since last year\nthe 9 pages: 7 distinct mirrors and reposts that name RQ-400, none on the blocklist\n```\n\nThe agent in production has web search, so the evaluation must keep it. What should the team do before it compares the two models?",
+  "choices": [
+   "Add the 7 mirror sites to the URL blocklist and rerun the 9 tasks, because the agent then has no path left to the pages that hold the answers.",
+   "Instruct the agent in the system prompt not to use pages that reproduce the set, because the agent can recognize benchmark material when it reads it.",
+   "Filter out search results that contain the name of the set and rerun the flagged tasks, because a URL blocklist misses each new copy of the answers.",
+   "Run the suite without the web search tool for both models, because a closed-book comparison removes every route to the published answers."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A static question set that is public leaks: answers spread through papers, repositories and reposts, and an agent with web search finds them. URL-level blocklists do not keep up with new copies; filtering search results on the name of the benchmark was the most effective mitigation in Anthropic's own analysis, followed by a rerun of the flagged tasks. Evaluation integrity is an ongoing concern, not a one-time design decision.",
+  "rationale": [
+   "Incorrect: Extending the blocklist is the natural next step and removes the seven known copies. The evidence shows why it keeps failing: the two listed sources were blocked and seven other copies appeared anyway. A list of URLs trails behind every new mirror and repost.",
+   "Incorrect: A prompt instruction suits a preference that the model can follow and that nobody needs to enforce. Whether a page reproduces the set is a property of the search result that a filter can test deterministically; an instruction leaves compliance unverified in each of 400 tasks.",
+   "Correct: Nine of the ten new passes copy the answer from pages outside the two-entry blocklist. A filter on the name of the set in search results blocks known and future copies alike, and a rerun of the flagged tasks shows what each model scores through real research.",
+   "Incorrect: A closed-book run removes the leak and suits a test of model knowledge alone. The stem requires web search, because the production agent uses it; without the tool the suite measures a different system and the score says little about the agent that ships."
+  ],
+  "ref": "https://www.anthropic.com/engineering/eval-awareness-browsecomp"
+ },
+ {
+  "id": "5.1.2-01",
+  "obj": "5.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. grades the answers of its HR policy assistant with an LLM judge. The whole rubric is one sentence: \"Rate from 1 to 5 how helpful and accurate the answer is.\" An engineer graded one stored answer five times and compared the judge with expert labels on 100 answers:\n\n```\nfive runs on the same answer:            2, 4, 3, 5, 3\njudge versus experts, single run:        61 of 100 agree\njudge versus experts, mean of 5 runs:    63 of 100 agree\n```\n\nWhich change should the team make first?",
+  "choices": [
+   "Use the mean of five judge runs as the score of each answer, because the mean removes the spread between runs that the five scores show.",
+   "Rewrite the rubric as specific criteria with a verdict for each, because the judge has no definition of what makes an answer accurate.",
+   "Move the judge to the Opus tier, because a more capable model applies a short rubric more consistently than a smaller model is able to.",
+   "Have the experts label 400 more answers, because 100 labels are too few to measure the agreement of a judge with enough confidence."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "An LLM judge is as good as its rubric. Detailed, clear rubrics state what a correct answer must contain and what makes it incorrect, and they ask for an empirical or specific output such as correct or incorrect per criterion. A purely qualitative instruction leaves the standard to the judge, which shows up as spread between runs and low agreement with experts.",
+  "rationale": [
+   "Incorrect: A mean over several runs reduces random spread and is useful once the judge measures the right thing. The table shows that it does not help here: agreement moves from 61 to 63 of 100. The judge is consistently unsure what accurate means, which the mean cannot supply.",
+   "Correct: One answer scores between 2 and 5, and agreement with experts stays near 61% even when five runs are averaged. The rubric names two vague qualities and no criteria. Specific, checkable criteria with a defined verdict give the judge the standard that the experts apply.",
+   "Incorrect: A larger judge model can help with complex judgment once the rubric is clear. With a one-sentence rubric any model has to invent its own standard, so a stronger model produces a more fluent guess. The rubric is the cheaper and the first lever.",
+   "Incorrect: More labels narrow the uncertainty around an agreement figure and are worth having later. At 61 of 100 the judge is far from usable, and 400 more labels would confirm that at four times the labeling cost spent so far. The cause sits in the rubric."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "5.1.2-02",
+  "obj": "5.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank grades whether each answer of its lending assistant is supported by the policy excerpt that the judge receives. The judge must return SUPPORTED or UNSUPPORTED. For some items the pipeline passes an empty or cut-off excerpt:\n\n```\nitems (n = 500)               share   judge agrees with compliance reviewers\nexcerpt complete               82%     93%\nexcerpt empty or cut off       18%     52%\n```\n\nThe excerpt pipeline will be repaired next quarter. Which change should the team make to the judge now?",
+  "choices": [
+   "Ask the judge to write its reasoning before the verdict, because reasoning first makes a judge weigh the policy excerpt with more care.",
+   "Take the majority of three judge runs per item, because a vote removes the random verdicts on the items with an incomplete excerpt.",
+   "Move the judge to a larger model tier, because a stronger model infers what the policy says when the excerpt that it receives is incomplete.",
+   "Add a third verdict for insufficient information and route those items to a reviewer, because the judge now has to guess without the excerpt."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A judge that must choose between two verdicts will produce one even when it lacks the information to decide. Giving the judge a way out, such as an instruction to return Unknown when the information is insufficient, avoids invented grades. Items that come back as Unknown can go to human review or be left out of the score.",
+  "rationale": [
+   "Incorrect: Reasoning before the verdict improves judgment on complex criteria when the evidence is in the input. With an empty or cut-off excerpt there is nothing to reason about, and the judge still has to end on one of two verdicts. Agreement near 52% is the level of a coin toss.",
+   "Incorrect: A majority vote reduces the variance of a judge that is right more often than wrong. On items without a usable excerpt each vote is a guess, and the majority of three guesses is still a guess. The vote triples the cost on the 82% of items that are already at 93%.",
+   "Incorrect: A larger model helps when the judgment is hard and the evidence is present. Here the evidence is missing: a model that infers what the policy probably says grades against its own assumption, which is the invented verdict that the team wants to remove.",
+   "Correct: Agreement is 93% with a complete excerpt and 52% without one, so the judge guesses on 18% of the items. A verdict for insufficient information lets it decline, keeps those items out of the score, and routes them to a reviewer until the pipeline is repaired."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "5.1.2-03",
+  "obj": "5.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Adatum Corporation must choose between the Haiku tier and the Sonnet tier for a contract-summary service. An LLM judge on the Sonnet tier scored 400 summaries from each candidate on a scale of 1 to 5, without model names in its input. Two lawyers scored a sample of 60 per candidate on the same scale:\n\n```\nsummaries written by   judge (Sonnet tier)   lawyers\nHaiku tier              3.8                   3.9\nSonnet tier             4.4                   3.9\n```\n\nWhat should the team do before it decides?",
+  "choices": [
+   "Grade both candidates with a judge model that wrote neither set and check it against the lawyers, because the judge rates its own model higher.",
+   "Choose the Sonnet tier, because a gap of 0.6 points over 400 summaries per candidate is too large to be an effect of sampling in the judge scores.",
+   "Add a line to the judge prompt that it must be impartial between the two sets of summaries, because an explicit instruction removes a preference.",
+   "Have the judge score each summary three times and use the mean, because a mean of three runs brings the judge scores closer to the lawyer scores."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "It is generally best practice to grade with a different model from the one that generated the output under evaluation. A judge can favor output that resembles its own, which biases a comparison in which the judge model is one of the candidates. Human scores on a sample are the reference that exposes such a bias.",
+  "rationale": [
+   "Correct: The lawyers score both candidates at 3.9, while the Sonnet-tier judge gives Sonnet-tier summaries 4.4 and Haiku-tier summaries 3.8. A judge that generated neither set removes that source of bias, and the lawyer scores show whether the new judge is aligned.",
+   "Incorrect: A large sample makes a difference statistically reliable; it does not make it valid. The gap of 0.6 appears only in the judge scores, and the lawyers see no difference. A bias in the measuring instrument is repeated on all 400 summaries and never averages out.",
+   "Incorrect: An instruction to be impartial suits a judge that can see which side is which. The input carries no model names, so the judge is reacting to properties of the text itself. A prompt line cannot switch off a preference that the judge is not aware of applying.",
+   "Incorrect: A mean of several runs reduces random spread between runs. The table shows a systematic offset of 0.5 for one set and almost none for the other, which a mean reproduces exactly. Repeating a biased measurement makes the bias more precise."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "5.1.2-04",
+  "obj": "5.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Wide World Importers tracks a weekly judge-graded quality score for its customs assistant and blocks releases below 85%. The judge is called through a gateway route named judge-default, which the platform team points at the newest small model. The score fell without an application release:\n\n```\nweek   application build   route judge-default   score\n31     b-204               model J1              88%\n32     b-204               model J1              88%\n33     b-204               model J2              79%\nre-grade of the stored week-32 answers with J2:   80%\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Roll the application back to the build before b-204, because a fall of nine points within one week is a quality regression of the assistant.",
+   "Lower the release threshold to 75%, because the bar has to follow the level at which the current judge model scores the assistant.",
+   "Pin the judge to one model ID and change it through a planned re-calibration on labeled data, because the same answers score lower under J2.",
+   "Take the majority of three J2 runs per answer, because a vote smooths out the variation between runs that made the weekly score fall."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A judge is a measuring instrument, and a score series is comparable over time only while the instrument stays the same. Pin the judge model, as well as the model under test, so that a model rollout is not mistaken for a change in the application. A judge change is a planned event: re-calibrate the new judge against human-labeled data before its scores are used.",
+  "rationale": [
+   "Incorrect: A rollback is right when the application changed and quality fell with it. Build b-204 ran in all three weeks, and the stored answers of week 32 drop from 88% to 80% when J2 grades them. The answers are the same; the instrument that scores them changed.",
+   "Incorrect: Moving the bar is right after a re-calibration shows where the new judge places acceptable quality. Nobody has compared J2 with human labels, so 75% is a guess, and the next silent change of the route would shift the scale again without anyone deciding it.",
+   "Correct: The re-grade isolates the cause: identical answers score 88% under J1 and 80% under J2. A judge pinned to one model ID keeps the series comparable, and a deliberate change with re-calibration on labeled data shows whether the new judge can be trusted.",
+   "Incorrect: A vote reduces random variation between runs of one judge. The shift from 88% to 80% on the same stored answers is systematic and coincides with the route change. Three runs of J2 give the same lower score at three times the cost."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugin-evals"
+ },
+ {
+  "id": "5.1.2-05",
+  "obj": "5.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lamna Healthcare Company wants an LLM judge to gate releases of a discharge-instruction generator. The acceptance bar for the judge is 90% agreement with clinician labels. On 200 labeled outputs the judge reaches 91%, and the team plans to approve it:\n\n```\n                         judge PASS   judge FAIL\nclinicians PASS  (176)      172           4\nclinicians FAIL   (24)       14          10\n```\n\nThe rubric asks whether the instructions \"cover medication, follow-up and warning signs\". What should the team do?",
+  "choices": [
+   "Approve the judge, because 182 of the 200 verdicts match the clinicians, which is above the acceptance bar that the team set before the test.",
+   "Add 200 more outputs that clinicians passed to the labeled set, because a larger labeled set gives a tighter estimate of the agreement rate.",
+   "Change the verdict to a scale of 1 to 5, because a finer scale lets the judge express doubt about the outputs that it now passes in error.",
+   "Score the judge on the 24 failed outputs, where it catches 10, and make the rubric demand evidence per item, because the passes carry the 91%."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Overall agreement hides a lenient judge when most outputs are good: a judge that passes everything agrees with the humans on every good output. Calibrate on both classes and look at how many human-failed outputs the judge fails. The default failure mode of a grader is to approve everything, and the rubric is the lever: require concrete evidence for each criterion before a pass.",
+  "rationale": [
+   "Incorrect: Approval fits a judge that meets the bar on the cases the gate exists for. The 91% is 172 agreed passes plus 10 agreed failures, and a judge that passed all 200 outputs would still reach 88%. On the failed outputs it is right 10 times in 24.",
+   "Incorrect: A larger labeled set tightens the estimate and is useful when it has enough bad outputs. Adding 200 passes raises the share of the class that the judge already handles, so agreement climbs while the 14 missed failures stay missed. More failed examples are what the set lacks.",
+   "Incorrect: A finer scale helps when humans grade in degrees. The misses come from a rubric that a judge can satisfy by skimming for the three topics, so the same outputs would score 4 or 5. A threshold on the scale turns it back into the same lenient pass.",
+   "Correct: The gate exists to stop bad outputs, and the judge fails 10 of the 24 that clinicians failed. The rubric lets it pass any text that mentions the three topics. Demanding evidence per item makes a pass something the judge has to justify."
+  ],
+  "ref": "https://platform.claude.com/cookbook/managed-agents-cma-verify-with-outcome-grader"
+ },
+ {
+  "id": "5.1.2-06",
+  "obj": "5.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Fourth Coffee grades its ordering assistant with an LLM judge that returns one score from 1 to 5 for \"quality of the answer\". Prompt v8 makes answers about 60% longer, and the judge score rises from 3.8 to 4.3. Before the release, an engineer compares the judge with human scores on 300 answers:\n\n```\nanswer length        judge mean   human mean\nunder 120 words       3.1          4.0\n120 to 400 words      3.9          3.9\nover 400 words        4.5          3.6\n```\n\nWhich change should the team make before it trusts the gain of v8?",
+  "choices": [
+   "Limit the output of the assistant to 400 words, because answers of a similar length are scored in the range where the judge and the humans agree.",
+   "Rewrite the rubric as criteria that give no credit for length and re-measure agreement per length band, because the judge rewards long answers.",
+   "Show the judge the first 120 words of each answer, because an input of equal length for every answer removes the effect of length on the score.",
+   "Release v8, because a gain of 0.5 points from a judge that matches the humans on mid-length answers is evidence of better answers."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A judge with a vague rubric falls back on surface features, and length is a common one: longer answers look more thorough. Calibration against human scores, split by the suspected feature, exposes the bias. The fix is in the rubric, with specific criteria that state what earns credit, followed by a new measurement against the human labels before the judge is trusted again.",
+  "rationale": [
+   "Incorrect: A length limit is a product decision and can be right when users want short answers. It would be made here to suit the judge: the humans rate short answers highest at 4.0, and the judge would still mis-score them at 3.1 in the band under 120 words.",
+   "Correct: The judge scores short answers 0.9 below the humans and long answers 0.9 above them, so the gain of v8 follows from its longer answers. Criteria that give no credit for length, checked again per length band against the human scores, restore a valid measurement.",
+   "Incorrect: Equal input length removes the length signal and is a fair way to test for the bias. As a grading method it hides most of every long answer from the judge, so errors after word 120 go unseen, while the humans grade the whole answer.",
+   "Incorrect: Agreement in the middle band shows that the judge can match the humans on answers of typical length. Prompt v8 moves answers into the long band, where the judge is 0.9 above the humans, and the humans rate long answers lowest of the three bands."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "5.1.2-07",
+  "obj": "5.1.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Blue Yonder Airlines grades its rebooking assistant with one LLM judge call per conversation. The judge prompt lists accuracy, policy compliance and tone, and ends with \"Output only one number from 1 to 5.\" Agreement with human graders on 250 conversations, per criterion that the humans scored:\n\n```\ncriterion             judge score matches the human verdict\ntone                   90%\naccuracy               71%\npolicy compliance      64%\ntypical disagreement:  polite answer with a wrong fare rule, judge 5, humans fail\n```\n\nWhich two changes should the team make to the judge? Each correct answer presents part of the solution.",
+  "choices": [
+   "Grade each criterion with its own rubric and its own judge call, because one combined score lets a strong tone hide a wrong fare rule.",
+   "Tell the judge in the prompt that accuracy counts double, because a weighting makes the combined score follow the criterion that matters most.",
+   "Let the judge reason before its verdict, for example with thinking turned on, because criteria that need complex judgment benefit from analysis.",
+   "Widen the scale from 1-5 to 1-10, because a finer scale gives the judge room to lower the score of an answer that has one wrong rule.",
+   "Ask the judge for a confidence value and drop verdicts below 0.7, because the verdicts with a low confidence cause most of the disagreement."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "A use case can need several rubrics: one judge call that returns one number for several dimensions lets a strong dimension mask a weak one. Each dimension needs its own verdict that can be checked against human labels; an isolated judge per dimension guarantees that, and agreement per criterion is the test of any judge design. Letting the judge reason before it produces the verdict improves grading, particularly for criteria that require complex judgment such as policy compliance.",
+  "rationale": [
+   "Correct: The judge tracks tone at 90% and misses accuracy and compliance, and the typical error is a polite answer with a wrong rule that scores 5. A separate rubric and call per criterion give accuracy and compliance their own verdict, which tone cannot lift.",
+   "Incorrect: A weighting instruction fits a rubric whose criteria are each graded and then combined. Here the judge returns one number with no per-criterion verdict, so the weight is applied inside an opaque impression. A polite wrong answer can still come out high.",
+   "Correct: The prompt ends with an order to output only a number, so the judge decides without analysis. Checking a fare rule against policy is complex judgment; a judge that reasons first, for example with thinking on, compares the answer with the rule before it commits.",
+   "Incorrect: A wider scale helps when human graders distinguish more levels than the judge can express. The judge gives the top score to an answer that humans fail, which is a wrong judgment and not a lack of resolution. On a scale of 10 the same answer would score 9 or 10.",
+   "Incorrect: A confidence filter can route unclear items to a person when the stated confidence tracks correctness. Nothing in the data shows that it does, and the typical error is a confident 5. Dropping verdicts also removes items from the score without fixing the judge."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "5.1.2-08",
+  "obj": "5.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Woodgrove Bank calibrated an LLM judge for its investment-information assistant against labels from a crowd-rating vendor. The judge will be used to check that answers do not give regulated personal advice. Two compliance officers then labeled a sample of the same answers:\n\n```\ncomparison (n = 150 answers)                    agreement\ncrowd rater versus crowd rater                    92%\njudge versus crowd majority                       91%\ncompliance officer versus compliance officer      90%\ncrowd majority versus compliance officers         63%\n```\n\nWhat should the team do?",
+  "choices": [
+   "Keep the calibration, because raters who agree with each other in 92% of the cases produce labels that are reliable enough to calibrate a judge.",
+   "Add a third crowd rater per answer and use the majority label, because more raters per item remove the label errors that single raters make.",
+   "Have compliance experts label the calibration set and re-calibrate the judge on it, because consistent crowd labels differ from expert verdicts.",
+   "Tune the judge prompt until it matches the crowd majority in 95% of the cases, because the judge is the weaker party in that comparison."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Inter-rater agreement measures whether raters are consistent with each other; it does not show that they are right. A judge calibrated to labels inherits the standard behind those labels, so in a complex domain the reference has to come from domain experts. High agreement among raters who share the same misunderstanding gives a judge that is reliably wrong.",
+  "rationale": [
+   "Incorrect: High agreement between raters is necessary for good labels, and 92% would be enough if the raters applied the right standard. The crowd majority matches the compliance officers on only 63% of the answers, so the crowd is consistent about a different standard.",
+   "Incorrect: More raters per item help when individual raters make random errors around a correct standard. The crowd raters already agree at 92%; their error is shared, so a majority of three reproduces it. The 63% against the officers stays where it is.",
+   "Correct: The officers agree with each other at 90%, so their standard is consistent, and the crowd labels match it in 63% of the cases. A judge calibrated to the crowd inherits the crowd standard. Expert labels on the calibration set give the judge the standard that regulation sets.",
+   "Incorrect: Tuning toward the reference is right when the reference is sound. At 91% the judge already reproduces the crowd, and the crowd disagrees with the compliance officers on more than a third of the answers. A closer match fits the judge more tightly to the wrong labels."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "5.1.2-09",
+  "obj": "5.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Consolidated Messenger grades 20,000 support transcripts per week. To save cost, each judge call contains the rubric and ten transcripts, and the judge returns ten verdicts. The rubric covers the whole conversation, and the verdicts feed the per-task results of a regression suite. Agreement with human labels by position in the call, for three variants that the team tried:\n\n```\nvariant                                slots 1-2   slots 5-6   slots 9-10\nSonnet tier, rubric first               93%         85%         72%\nSonnet tier, rubric repeated at end     93%         86%         74%\nOpus tier, rubric first                 94%         88%         78%\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Send one transcript per judge call and re-measure agreement on the labeled set, because verdict quality falls with the position in a long input.",
+   "Shuffle the order of the ten transcripts in every call, because a random position spreads the errors evenly over the tasks of the regression suite.",
+   "Adopt the Opus tier with the rubric first, because that variant has the highest agreement in each of the three positions that the table reports.",
+   "Cut each transcript to its last five turns, because shorter transcripts keep ten items inside the range in which the judge is still accurate."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A judge tends to answer less reliably the more text it has to read, so judge calls should stay short and focused: one item, one rubric. Batching several items into one call introduces a position effect that a calibration split by position makes visible. Randomizing the position hides the pattern in aggregate figures, but each verdict in a late slot is still unreliable.",
+  "rationale": [
+   "Correct: Agreement falls from about 93% in the first slots to 72-78% in the last ones in every variant, so the loss follows the position in a long input. One transcript per call puts every item in the first position, and the labeled set confirms the gain.",
+   "Incorrect: Shuffling is right when a position bias must not favor one side of a comparison. It makes the errors random across tasks without removing them: the average verdict is still far below the 93% of the first slots, and the suite needs a reliable verdict per task.",
+   "Incorrect: The Opus-tier variant is the best row of the table and would be a fair choice if the fall by position were gone. It still drops from 94% to 78% between the first and the last slots at a higher price per call, so the cause is the batch and the tier is a detail.",
+   "Incorrect: Shorter inputs reduce what the judge has to read, which is the right direction. The rubric covers the whole conversation, so turns before the last five hold evidence that the verdict needs, and no measurement shows how the cut affects agreement."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugin-evals"
+ },
+ {
+  "id": "5.1.2-10",
+  "obj": "5.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Relecloud pins the judge of its release gate to one model ID. That model is now deprecated and will be retired in six weeks. The gate compares each release with the stored score of the previous release and blocks a drop of more than 2 points. A trial of the replacement judge on 300 expert-labeled items, with the rubric unchanged:\n\n```\njudge                   agreement with experts   pass rate on stored outputs of release 41\ncurrent (deprecated)     93%                      90%\nreplacement              84%                      81%\nreplacement fails 31 outputs that experts pass; 27 of them are correct partial answers\n```\n\nWhich two actions should the team take before the retirement date? Each correct answer presents part of the solution.",
+  "choices": [
+   "Keep the current judge until its requests fail and switch on that day, because each week on the old judge extends a consistent score history.",
+   "Re-calibrate the replacement judge against expert labels and confirm its agreement on a held-out part, because it reads partial answers differently.",
+   "Switch judges and widen the gate tolerance by the 9-point difference, because a fixed offset corrects the stricter reading of the replacement.",
+   "Re-grade the stored outputs of release 41 with the calibrated replacement as the new baseline, because scores from two judges are not comparable.",
+   "Relabel the 31 disputed outputs with the verdicts of the replacement judge, because a newer model is the better reference for borderline items."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "A pinned judge still has to change when its model is retired, because requests to a retired model fail. Treat the change like any model migration: test the replacement well before the retirement date, re-calibrate it against human labels, and confirm agreement on data that was not used for tuning. Scores from the old and the new judge belong to different scales, so the baseline has to be re-graded with the new judge.",
+  "rationale": [
+   "Incorrect: Staying on a known judge keeps the series stable while the model is supported. Requests to a retired model fail, so the gate would stop working on the retirement date with an uncalibrated replacement as the only option. The six weeks are the time to prepare.",
+   "Correct: With the same rubric the replacement agrees with experts on 84% instead of 93%, and 27 of the 31 outputs that it wrongly fails are correct partial answers. Re-calibration against expert labels, confirmed on a held-out part of them, brings its reading in line before it gates a release.",
+   "Incorrect: An offset corrects a bias that is the same for every kind of output. The replacement is stricter on one kind, correct partial answers, so the difference depends on how many of those a release contains. A fixed 9 points over-corrects one release and under-corrects another.",
+   "Correct: The same stored outputs score 90% under the current judge and 81% under the replacement. A gate that compares a new release under the new judge with a baseline from the old one would block on the judge change. Re-grading release 41 puts both on one scale.",
+   "Incorrect: Relabeling is right when experts review items and change their mind. Replacing expert labels with the verdicts of the judge under test makes the judge its own reference, so agreement rises by definition and stops measuring whether the judge is right."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+ },
+ {
+  "id": "5.1.2-11",
+  "obj": "5.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Humongous Insurance tuned the prompt of an LLM judge for claim-letter quality over six rounds. Each round compared the judge with the same 80 expert-labeled letters, and 12 of those letters were added to the judge prompt as examples. The team then drew a fresh sample from production:\n\n```\nlabeled set                        judge agrees with experts   expert agrees with expert\ntuning set (80 letters)             96%                         95%\nfresh production sample (120)       78%                         94%\n```\n\nAn engineer proposes to add the 26 fresh letters on which the judge was wrong to the prompt as examples. What should the team do?",
+  "choices": [
+   "Add the 26 letters to the judge prompt as examples, because examples of its own errors correct the judge on the kinds of letter that it gets wrong.",
+   "Have the experts relabel the fresh sample, because a fall of 18 points on new data suggests that the labels of that sample are less consistent.",
+   "Report the 96% as the agreement of the judge, because it comes from the set of letters that the experts and the engineers examined most closely.",
+   "Split the labeled letters into a tuning part and a held-out part and report agreement on the held-out part, because the 96% comes from tuned-on data."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A judge prompt that is tuned against a labeled set, or that contains items of that set as examples, is fitted to that set. Agreement measured there overstates how the judge performs on new outputs. As with any evaluation, keep a held-out labeled set that plays no part in tuning, and report the agreement of the judge on that set.",
+  "rationale": [
+   "Incorrect: Examples of errors can improve a judge and are a fair use of a tuning set. Adding all 26 uses up the fresh sample: afterwards no labeled letter is left that the prompt has not seen, and the next agreement figure is inflated in the same way as the 96%.",
+   "Incorrect: Relabeling is right when the labels are in doubt. The experts agree with each other on 94% of the fresh sample and on 95% of the tuning set, so the labels are equally consistent. The 18-point fall belongs to the judge, which meets letters it was not fitted to.",
+   "Incorrect: Close examination makes the labels of the tuning set trustworthy; it does not make the agreement figure representative. The prompt was adjusted six times against those 80 letters and contains 12 of them, so 96% describes memory of the set.",
+   "Correct: Agreement is 96% on the letters used for tuning and 78% on fresh letters with equally consistent labels, which is the signature of overfitting. A split keeps a held-out part out of tuning and out of the prompt, and agreement on that part is the figure to report."
+  ],
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+ },
+ {
+  "id": "5.1.2-12",
+  "obj": "5.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Lamna Healthcare Company wants an LLM judge that decides whether a triage summary is clinically complete. Three clinicians labeled 240 summaries independently. The product owner requires 95% agreement between the judge and clinician A before the judge may track regressions:\n\n```\npair                              agreement\nclinician A versus B               81%\nclinician A versus C               79%\nclinician B versus C               83%\njudge versus clinician A           80%\njudge versus majority label        86%\n```\n\nMost disagreements between clinicians concern summaries that omit a negative finding, a case that the labeling guideline does not mention. Which two actions should the evaluation lead take? Each correct answer presents part of the solution.",
+  "choices": [
+   "Tune the judge rubric on the labels of clinician A until the agreement reaches 95%, because the requirement names that clinician as the reference.",
+   "Move the judge to the Opus tier, because a judge that matches a clinician in 80% of the cases lacks the capability that clinical content needs.",
+   "Score the judge against the majority label and report it next to the clinician-to-clinician figures, because those figures show which target is realistic.",
+   "Calibrate on the 172 summaries on which the three clinicians agree, because unanimous labels are free of the noise in the remaining summaries.",
+   "Add the negative-finding rule to the labeling guideline and have the clinicians relabel the disputed items, because the task definition is ambiguous."
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explanation": "Human raters disagree, and their agreement with each other is the practical ceiling for agreement with any single rater: a judge that matched one clinician far more closely than colleagues do would have learned the habits of that rater. A good task is one on which two domain experts independently reach the same verdict, so disagreement that clusters on one kind of case points to an ambiguous definition. Clarify the guideline, relabel, and calibrate against a consensus label.",
+  "rationale": [
+   "Incorrect: Tuning to one rater is right when that rater is the agreed standard. Clinicians B and C match clinician A in 81% and 79% of the cases, so a judge at 95% would have learned the personal habits of one rater, including the contested reading of negative findings.",
+   "Incorrect: A larger model helps when the judge is clearly below the human level. At 80% against clinician A the judge agrees with that clinician as often as clinicians B and C do. What limits the figure is the disagreement between the humans.",
+   "Correct: The clinicians agree with each other in 79% to 83% of the cases, and the judge reaches 80% against clinician A and 86% against the majority. Shown next to each other, the figures tell the product owner that 95% against one rater is beyond what a colleague reaches.",
+   "Incorrect: Unanimous items give clean labels and are useful as a sanity check. They leave out 68 of 240 summaries, mostly the ones with an omitted negative finding, so the judge would be unvalidated on the kind of case in which a regression is most likely to hide.",
+   "Correct: The disagreements cluster on one case that the guideline does not cover, so the clinicians are applying different rules. A rule for negative findings and a relabel of the disputed items raise agreement between the humans and give the judge a consistent target."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "5.1.3-01",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Northwind Traders extracts supplier, invoice number, bank account and total from scanned invoices with a structured output schema. Online quality is measured by an LLM judge that rates each extraction from 1 to 5 against the page image. Accounts payable verifies 500 invoices by hand each week, so the true field values of that sample are known:\n\n```\nweekly sample (500 invoices)              result\njudge score, mean                          4.6 of 5\ninvoices with a wrong bank account         45  (9%)\n```\n\nWhich measurement should the team use for this pipeline?",
+  "choices": [
+   "Compare each extracted field with the verified value in code and report accuracy per field, because true values exist and a match is deterministic.",
+   "Score each extraction with ROUGE-L against the verified record, because overlap with a reference rewards output that contains the expected content.",
+   "Keep the judge and rewrite its rubric with one criterion per field, because a detailed rubric makes the judge check each value against the page.",
+   "Compare embeddings of the extraction and of the verified record with cosine similarity, because similar records lie close together in vector space."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Choose the fastest, most reliable and most scalable grading method that fits the task. Extraction has exact right answers, so code-based grading against verified values, after normalization, is both the cheapest and the most reliable choice, and accuracy per field shows where the errors are. LLM grading is for judgments that rules cannot express.",
+  "rationale": [
+   "Correct: The weekly check by accounts payable provides true values for 500 invoices, and a field is either equal to its verified value or it is not. A comparison in code is deterministic and cheap, and accuracy per field exposes the 9% of wrong bank accounts that a mean of 4.6 hides.",
+   "Incorrect: ROUGE-L measures the longest common subsequence with a reference and suits summaries. A bank account with one wrong digit shares almost its whole sequence with the right one, so the score stays high for an extraction that would send a payment to the wrong account.",
+   "Incorrect: A rubric with one criterion per field is the right repair for a judge on a task that needs judgment. Here verified values exist, so a judge adds cost and variance to a comparison that code performs exactly. It can also misread a digit on the page image.",
+   "Incorrect: Cosine similarity of embeddings measures closeness in meaning and suits checks of consistency between paraphrased answers. Two invoice records that differ in one account digit are nearly identical in vector space, so the metric cannot separate right from wrong."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "5.1.3-02",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fabrikam, Inc. runs an agent that changes delivery dates in an order system through tools. The quality dashboard counts a session as successful when the final message of the agent states that the change was made. An engineer checks a random sample of sessions against the order database:\n\n```\nsessions sampled                                      400\nfinal message states that the date was changed        388  (97%)\norder record shows the requested date                 324  (81%)\nsessions with a thumbs rating from the user            12  (3%)\n```\n\nWhich metric should the team report as the success rate of the agent?",
+  "choices": [
+   "The share of sessions with a thumbs-up from the user, because the user knows whether the delivery date was changed as it was requested.",
+   "The mean number of turns and tool calls per session, because a session that needs few steps shows that the agent completed its task.",
+   "The share of sampled sessions whose order record holds the requested date, because the system state is the outcome and the message is a claim.",
+   "A rubric score from an LLM judge for the final message of each session, because a judge can rate whether the confirmation is complete and clear."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "For an agent that changes state, success is the end state of the environment, not what the agent says about it. Measure whether the record, file or booking ended up as requested, on a sample of live sessions if a full check is too expensive. Counts of turns and tool calls describe efficiency, and ratings describe perception; neither verifies the outcome.",
+  "rationale": [
+   "Incorrect: A thumbs rating is useful as an example of a failure and as a signal of perception. 12 of 400 sessions carry one, and those users chose to rate, so the share is neither stable nor representative. A user may also not know yet that the date did not change.",
+   "Incorrect: Turns and tool calls are worth tracking as efficiency and cost metrics next to the success rate. A short session can end without the change being made, and the 64 sessions that claim a change the record does not show are not marked by their length.",
+   "Correct: The message claims success in 388 sessions and the order record confirms it in 324, so 64 sessions report a change that did not happen. The requested date in the order record is the outcome that the customer cares about, and code can check it on each sampled session.",
+   "Incorrect: A rubric judge suits qualities of the conversation such as clarity and tone. It would grade the same final message that the dashboard already trusts: a complete and clear confirmation of a change that the order record does not contain would score well."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "5.1.3-03",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailspin Toys reports the quality of its product assistant from the thumbs buttons under each answer. This month the report alarmed the leadership team:\n\n```\nconversations                                    120,000\nconversations with a thumbs rating                 2,160  (1.8%)\nratings that are thumbs-down                       1,598  (74%)\nrandom sample of 500 conversations, graded by reviewers:  455 acceptable (91%)\n```\n\nWhich measurement should the team use for the quality rate that it reports?",
+  "choices": [
+   "The thumbs-down share of the rated conversations, because a rating comes from the user and is the most direct signal of quality that exists.",
+   "The graded random sample, with the thumbs-down conversations used as examples of failures, because the users who rate are few and self-selected.",
+   "The thumbs-down share after a free-text field is added to the rating dialog, because stated reasons make the ratings representative of the traffic.",
+   "A graded sample drawn from the rated conversations, because reviewers then confirm for each thumbs-down whether the rating was deserved."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Explicit user feedback is sparse and self-selected and skews toward severe problems, so its share of negative ratings is not a quality rate. It is valuable for what it contains: real examples of failures that nobody anticipated. A rate for all traffic needs a sample that represents the traffic, such as a random sample that is graded.",
+  "rationale": [
+   "Incorrect: A rating is a direct statement from a user and a good pointer to a failed conversation. Only 1.8% of the conversations have one, and people rate mostly when something went wrong, so 74% describes the raters. The random sample finds 91% acceptable.",
+   "Correct: The random sample represents all 120,000 conversations and finds 91% acceptable, while the 74% comes from the 1.8% of users who chose to rate. The 1,598 thumbs-down conversations keep their value as concrete failure examples to study and to turn into test cases.",
+   "Incorrect: A free-text field explains why a user was unhappy, which helps when failures are analyzed. It does not change who rates: the ratings still come from a small group that selected itself, so the share remains unrepresentative of the traffic.",
+   "Incorrect: Review of rated conversations shows whether each thumbs-down was justified and is a good way to mine failures. As a quality rate it is still drawn from the 1.8% that rated, so it measures the quality of conversations that users felt moved to rate."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "5.1.3-04",
+  "obj": "5.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. grades a uniform 1% sample of the live answers of its document assistant with a calibrated LLM judge. The budget allows 2,000 graded answers per week. The overall score is steady at 93%, yet tenants on the EU gateway report worse answers since a routing change:\n\n```\ncohort          share of traffic   graded per week   judge pass rate, last 4 weeks\nUS gateways      97%                1,940             93%, 93%, 94%, 93%\nEU gateway        3%                   60             93%, 85%, 92%, 87%\n```\n\nWhich change should the team make to the sampling?",
+  "choices": [
+   "Grade the answers that tenants on the EU gateway reported, because reported answers are the ones in which a problem is known to exist.",
+   "Keep the uniform sample and alert on the overall score, because a regression that matters will move a score that rests on 2,000 answers.",
+   "Grade each of the 60 EU answers with three judge votes, because repeated grading narrows the swing in the weekly pass rate of that small cohort.",
+   "Stratify the sample by gateway with a minimum per cohort and report each cohort, because 60 answers a week cannot show a cohort regression."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A uniform sample gives each cohort a share of the grading budget equal to its share of traffic, so a small cohort gets too few graded answers to show a change. Regressions often hit one platform, route or tenant group, and an overall score averages them away. Stratified sampling with a minimum per cohort, reported per cohort, makes such a regression measurable within the same budget.",
+  "rationale": [
+   "Incorrect: Reported answers are good examples for diagnosis once a problem is confirmed. They are selected by complaint, so their pass rate says nothing about the rate for the EU gateway as a whole, and it cannot be compared with the US cohort or with earlier weeks.",
+   "Incorrect: An alert on the overall score fits regressions that affect most of the traffic. The EU gateway is 3% of the sample: even a fall of 15 points there moves the overall score by less than half a point, which is inside the weekly variation of 93% to 94%.",
+   "Incorrect: Several votes per answer reduce the variance of the judge on each answer. The weekly swing between 85% and 93% comes from having 60 answers, where each failure moves the rate by 1.7 points. Three votes on the same 60 answers leave that sampling error unchanged.",
+   "Correct: With 60 graded answers a week the EU pass rate swings between 85% and 93%, and its 95% interval is about 8 points to each side, so nobody can say whether quality fell. A stratified sample moves part of the 2,000 graded answers to a fixed minimum for the EU gateway, and reporting per cohort keeps a 3% cohort visible."
+  ],
+  "ref": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues"
+ },
+ {
+  "id": "5.1.3-05",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Relecloud tests a new system prompt for its analytics assistant. Users are assigned to prompt A or B at random, and the metric is the share of assistant turns that a calibrated judge passes. The analyst reports a significant gain:\n\n```\narm   users   turns    judged pass\nA     960     24,100   86.0%\nB     940     23,900   87.1%\ndifference: +1.1 points\nstandard error with each turn as an independent sample:   0.31  (p < 0.001)\nstandard error clustered by user:                         0.84  (95% interval -0.5 to +2.7)\n```\n\nHeavy users contribute hundreds of turns each. What should the team conclude?",
+  "choices": [
+   "Prompt B is better, because 48,000 judged turns give a standard error of 0.31 points and the gain of 1.1 points lies far outside that error.",
+   "The gain is not established, because turns of one user are correlated and the error has to be clustered on the user, the unit that was randomized.",
+   "The gain is not established, because a judge-based metric cannot be used in an experiment until each turn has also been labeled by a human.",
+   "Prompt B is better, because most of the clustered interval lies above zero and a test can stop once the larger part of the interval is positive."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Observations that share a source are not independent: turns of one user share the user's tasks, data and style. Standard errors have to be clustered on the unit of randomization, here the user, and clustered errors can be several times as large as naive ones. An analysis that counts every turn as independent makes a difference look real when it is not.",
+  "rationale": [
+   "Incorrect: The error of 0.31 would be right if 48,000 turns were independent draws. They come from 1,900 users, some with hundreds of turns each, and the users were randomized. The naive figure overstates the amount of evidence by treating one heavy user as hundreds of samples.",
+   "Correct: Randomization was by user, and turns of one user are correlated. Clustered on the user, the standard error is 0.84 and the 95% interval runs from -0.5 to +2.7, which includes zero. The gain of 1.1 points is therefore not established by this test.",
+   "Incorrect: Human labels on every turn would be needed if the judge were unvalidated. The stem says the judge is calibrated, so it is a legitimate metric for an experiment. The weakness is in the error calculation, which a relabeling of 48,000 turns would not repair.",
+   "Incorrect: An interval that leans positive suggests the direction of an effect and can justify running longer. It includes zero and small negative values, so the data are consistent with no gain. Stopping when most of the interval is positive accepts chance results."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "5.1.3-06",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "City Power & Light tests whether the Haiku tier can replace the Sonnet tier in its outage assistant to cut cost. The release rule says that a drop of 2 points or more in the resolution rate is not acceptable. After two days the experiment shows:\n\n```\narm            sessions   resolved\nSonnet tier     410        84.1%\nHaiku tier      396        82.3%\ndifference: -1.8 points, 95% interval -7.0 to +3.3, not significant\n```\n\nThe product owner wants to switch because the test found no significant difference. What should the team do?",
+  "choices": [
+   "Switch to the Haiku tier, because the difference is not statistically significant and the test therefore shows that the quality is equal.",
+   "Keep the Sonnet tier and end the test, because the Haiku tier resolved fewer sessions and the measured drop is close to the 2-point limit.",
+   "Report the result at a confidence level of 80%, because a narrower interval lets the team reach a decision with the sessions that it has.",
+   "Compute the sample size that can detect a 2-point drop and run the test until then, because the interval is too wide to rule that drop out."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A result that is not significant means the test could not tell; it does not show that two variants are equal. A power analysis starts from the smallest difference that matters and gives the number of observations needed to detect it. With a few hundred sessions per arm the interval spans many points, so only large differences can be detected.",
+  "rationale": [
+   "Incorrect: A switch would be justified if the test had shown that a 2-point drop is unlikely. The interval runs from -7.0 to +3.3, so the data are consistent with a drop of 7 points. Not significant, on about 400 sessions per arm, means that the test had too little power.",
+   "Incorrect: Ending in favor of the Sonnet tier treats -1.8 points as an established loss. The same interval reaches +3.3, so the Haiku tier may also be better. Either conclusion reads more into roughly 800 sessions than they hold, and the cost saving would be given up without evidence.",
+   "Incorrect: A lower confidence level narrows the interval by accepting more wrong conclusions; it adds no information. An 80% interval still spans several points on each side of -1.8, so it cannot exclude a 2-point drop, and the choice of level after seeing the data is arbitrary.",
+   "Correct: The rule is about a 2-point drop, and the interval of -7.0 to +3.3 neither shows nor excludes one. A power analysis for a 2-point difference at this base rate gives the number of sessions required, and the test runs until then before the tier is changed."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "5.1.3-07",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Contoso, Ltd. ran a one-week A/B test of a lower effort setting for its IT helpdesk agent. The experiment plan named one success metric, median response time, and the variant won. The full results:\n\n```\nmetric                                 control   variant\nmedian response time                    14.2 s    9.1 s\ncost per session (index)                100       82\nthumbs-up rate (3% of sessions rate)    71%       72%\nresolved without human handoff          78.4%     74.9%  (significant)\n```\n\nThe team rolled the variant out to 100% and handoffs to the service desk rose. Which two changes should the team make to its experiment policy? Each correct answer presents part of the solution.",
+  "choices": [
+   "Use the thumbs-up rate as the deciding metric, because a rating is a direct statement of the user and it did not fall under the variant.",
+   "Name guardrail metrics such as the resolution rate, with limits, before a test starts, because a variant that wins on speed can lose on task quality.",
+   "Extend each test until every reported metric is significant, because a decision needs significance on speed, cost, ratings and resolution.",
+   "Decide on a combined score that adds speed, cost and resolution with equal weights, because one number avoids a conflict between the metrics.",
+   "Roll out changes that trade speed against intelligence gradually and with a soak period, because the cost of that tradeoff shows in use over time."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "An experiment that optimizes one metric needs guardrail metrics: measures of task quality, cost and safety with limits that a variant may not breach, named before the test. Changes that trade latency or cost against intelligence deserve extra care: Anthropic's own postmortem of a lowered default effort describes it as the wrong tradeoff and commits to soak periods, wider evaluation and gradual rollouts for such changes.",
+  "rationale": [
+   "Incorrect: Ratings are a useful extra signal and can point to failed sessions. Only 3% of the sessions rate, and the rate moved from 71% to 72% while resolution fell by 3.5 points. A deciding metric that did not register the loss would have approved the same rollout.",
+   "Correct: The plan named response time alone, so a significant fall in resolution from 78.4% to 74.9% had no say in the decision. A guardrail on the resolution rate with a limit set in advance blocks a variant that is faster and cheaper but solves fewer problems.",
+   "Incorrect: Significance matters for the metrics that drive the decision. The fall in resolution was already significant after one week and was ignored, so a longer test would not have changed the outcome. A rating metric with 3% coverage may also never reach significance.",
+   "Incorrect: A composite can be useful for ranking many variants once the weights reflect business value. With equal weights a 36% gain in speed and an 18% gain in cost outweigh a fall of 3.5 points in resolution, so the composite would have picked the variant too.",
+   "Correct: A lower effort setting buys speed and cost with reasoning depth, and the price appeared as more handoffs after the full rollout. A gradual rollout with a soak period limits the exposure and gives the quality cost time to show before all users are moved."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "5.1.3-08",
+  "obj": "5.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Margie's Travel tests a new answer style for its trip-planning assistant: answers open with a short itinerary card. Users are assigned at random and stay in their arm. The difference between variant and control per week:\n\n```\nweek   thumbs-up rate (variant - control)   bookings completed (variant - control)\n1      +4.2 points (significant)            +0.2 points\n2      +1.6 points                          +0.1 points\n3      +0.3 points (not significant)        -0.1 points\n```\n\nThe experiment plan defined completed bookings as the success metric. Marketing wants to release on the result of week 1. Which decision should the team take?",
+  "choices": [
+   "Decide on the weeks after the first reaction faded, because a lift that shrinks with exposure is a novelty effect and bookings stayed flat.",
+   "Release on the result of week 1, because it is statistically significant and the later weeks add noise from users who lost interest in rating.",
+   "Pool the three weeks into one estimate of about +2 points and release, because the pooled lift in the thumbs-up rate is still clearly positive.",
+   "Restart the test with a new random assignment of users, because a lift that changes from week to week points to arms that are not balanced."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Users react to anything new, so an early lift in a reaction metric can fade as the change becomes familiar. A soak period, in which the experiment keeps running until the effect has settled, separates a lasting improvement from a novelty effect. The decision should rest on the success metric that was defined in advance, measured after the effect has stabilized.",
+  "rationale": [
+   "Correct: The lift in thumbs-up falls from +4.2 to +0.3 points in three weeks for users who stay in their arm, which is how a novelty effect looks. Completed bookings, the metric the plan defined, never moved by more than 0.2 points. The settled weeks show no lasting gain.",
+   "Incorrect: A significant result in week 1 shows that users reacted to the new style in that week. The later weeks are not noise: the same users in the same arms rate the variant less favorably over time, which is the information that decides whether the lift lasts.",
+   "Incorrect: Pooling is right for an effect that is stable over time, where more weeks only reduce noise. The mean of +4.2, +1.6 and +0.3 is about +2, a value that describes no single week of a decaying effect and overstates what users will show after release.",
+   "Incorrect: A new assignment helps when the arms differ at the start, which shows as a gap that is present from day one and stays. Here the gap shrinks steadily while users keep their arm. A restart would produce a fresh first week with a fresh novelty lift."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "5.1.3-09",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A government agency runs an assistant that answers questions about permit rules from a document index. Online quality is measured on a weekly sample of 400 live answers. After the index was rebuilt in week 3, an expert audit shows a drop that the two judge metrics do not show:\n\n```\nmetric                                                week 1   week 4\nanswer relevance to the question, LLM judge (1-5)      4.6      4.6\nclaims supported by the retrieved passages             97%      97%\nanswers correct in the expert audit (50 answers)       94%      80%\n```\n\nAn engineer proposes a stricter instruction to answer from the provided passages alone. Which measurement should the team add?",
+  "choices": [
+   "The same groundedness check with a stricter judge on the Opus tier, because a fall in correct answers means that unsupported claims slip through.",
+   "A consistency score across paraphrased questions, because answers that change with the wording of a question reveal an unstable generation step.",
+   "Recall at k of the passages that experts mark as relevant, on a labeled query set, because answers stay faithful to passages while correctness falls.",
+   "A check that each answer carries at least one citation, because answers without a citation are the ones that the expert audit finds incorrect."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Groundedness measures whether an answer is faithful to the retrieved passages, not whether those passages are the right ones. When groundedness holds and correctness falls, the fault is upstream, in retrieval. Retrieval is measured separately, for example as recall at k: the share of relevant passages that appear among the top k results for queries with labeled relevant passages.",
+  "rationale": [
+   "Incorrect: A stricter groundedness judge is right when experts find unsupported claims that the current judge passes. Supported claims are steady at 97% while correctness falls 14 points, so the wrong answers are faithful to their passages. A second look at the same link finds the same thing.",
+   "Incorrect: A consistency score across paraphrases measures the stability of answers and suits assistants that must answer similar questions alike. An answer built on the wrong passage can be perfectly stable, and the drop starts with the index rebuild, not with a generation change.",
+   "Correct: Relevance and groundedness are unchanged, so the answers are on topic and faithful to what was retrieved, yet 20% are wrong since the index was rebuilt. That points to the passages. Recall at k on queries with labeled relevant passages measures whether the right text is retrieved.",
+   "Incorrect: A citation check verifies that answers point to sources and suits a requirement that every answer is auditable. With 97% of the claims supported by retrieved passages, missing citations are not the pattern. A cited wrong passage passes the check."
+  ],
+  "ref": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "id": "5.1.3-10",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lamna Healthcare Company generates referral letters from visit notes. Online quality is tracked with ROUGE-L between each generated letter and the letter that the clinician finally sends. After a model change the metric fell, and the on-call engineer prepares a rollback:\n\n```\nmeasurement                                        previous model   new model\nROUGE-L against the sent letter                     0.41             0.33\nclinicians prefer the letter (blind, 200 pairs)     36%              64%\nletters that omit a key finding (audit of 200)      11%              4%\n```\n\nThe new letters use shorter sentences and a different order of sections. Which approach should the team take?",
+  "choices": [
+   "Roll back to the previous model, because a fall of the tracked metric from 0.41 to 0.33 is a regression of about 20% in the quality of the letters.",
+   "Grade letters with an LLM judge on a rubric of specific criteria, calibrated to clinician verdicts, because word overlap penalizes valid rewording.",
+   "Add sent letters to the prompt as examples so that the wording matches again, because ROUGE-L then recovers without another change of model.",
+   "Replace ROUGE-L with an exact match on the section headings, because a deterministic check of structure is cheaper and more stable than overlap."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Overlap metrics reward wording that matches a reference, which makes them brittle for free-form generation with many valid outputs. For such tasks an LLM judge with a rubric of specific criteria, such as factual accuracy and completeness, captures what matters, provided it is calibrated against human judgment. When a metric and expert judgment disagree, question the metric before the system.",
+  "rationale": [
+   "Incorrect: A rollback is right when quality fell. Clinicians prefer the new letter in 64% of blind pairs, and omissions of key findings fell from 11% to 4%. ROUGE-L fell because sentences are shorter and sections are in a new order, which lowers overlap without lowering quality.",
+   "Correct: Two expert measurements say the new letters are better, and the overlap metric says the opposite because the wording and order changed. A rubric judge that checks specific criteria such as the presence of key findings, calibrated to clinician verdicts, tracks letter quality itself.",
+   "Incorrect: Examples steer style and can be right when a house style is required. Used here they would make the model imitate old wording to raise a metric that already disagrees with the clinicians. The goal would shift from good letters to a high overlap score.",
+   "Incorrect: A deterministic check is the first choice when a rule can express the requirement. The new letters use a different section order that clinicians prefer, so a heading match would fail them for the same reason that overlap does, and it says nothing about missing findings."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "5.1.3-11",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Adatum Corporation runs a drafting assistant for contract clauses. Privacy controls let engineers read a session only when the user reported it with the feedback button; an expert panel with audit access may grade other sessions. The team compares three signals with the panel verdict on 300 sessions per signal, and it wants a quality trend for all traffic and a source of new evaluation tasks:\n\n```\nsignal                                     sessions with the signal   matches the expert verdict\nfeedback button (thumbs, with report)       2.4%                       88%\nuser rewrites more than half of a draft     100% (computed)            81%\nsession lasts longer than ten minutes       100% (computed)            52%\n```\n\nOf the reported sessions, 41% concern clauses with a date range, a case that the offline suite does not contain. Which two uses of the signals should the team adopt? Each correct answer presents part of the solution.",
+  "choices": [
+   "Track the rewrite rate as the quality trend for all traffic and re-check it against expert review at intervals, because it covers each session.",
+   "Report the thumbs-down share as the failure rate of the assistant, because it has the highest match with the expert verdict of the three signals.",
+   "Track the session length as the quality trend, because it is computed for each session and long sessions show that users struggle with a draft.",
+   "Turn the reported date-range sessions into evaluation tasks with expected results, because reported sessions are the ones that engineers may read.",
+   "Wait until the feedback button covers 20% of the sessions before any signal is used, because a trend needs a representative share of the traffic."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "Feedback signals differ in coverage and in bias. Explicit feedback is sparse and self-selected but points to concrete failures, and reported sessions are often the only ones that engineers may inspect, so they are the source of new evaluation tasks. Implicit signals such as task completion or edits exist for every session; one that tracks expert judgment can serve as a trend, as long as it is re-validated.",
+  "rationale": [
+   "Correct: The rewrite signal is computed for every session and matches the expert verdict in 81% of the cases, so it can show a trend across all traffic without anyone reading a session. Periodic checks against expert review confirm that it still tracks quality.",
+   "Incorrect: The feedback button matches the experts best when it is present, which makes it a good pointer to real failures. It is present in 2.4% of the sessions, from users who chose to report, so its share of thumbs-down is not a failure rate for all traffic.",
+   "Incorrect: Session length has full coverage, which a trend needs. It matches the expert verdict in 52% of the cases, about what a coin toss gives for a binary verdict: long sessions include users who struggle and users who work on long contracts. It carries no usable signal.",
+   "Correct: 41% of the reports concern date ranges, a case with no tasks in the offline suite, and reported sessions are the ones engineers are allowed to read. Turning them into tasks with expected results closes the gap and lets the suite catch that failure before release.",
+   "Incorrect: Higher coverage would make explicit feedback more useful, and prompts for feedback can raise it somewhat. Waiting for 20% leaves the team without a trend and without the date-range tasks, although the rewrite signal and the reports already support both."
+  ],
+  "ref": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues"
+ },
+ {
+  "id": "5.1.3-12",
+  "obj": "5.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Humongous Insurance reports a live quality rate of 95% for its claims agent, yet a customer survey with a 2% response rate is far less positive, and an engineer suspects that the judge is too lenient. The judge agrees with expert reviewers on 94% of a labeled set. The sampling job draws from sessions that ended with a final answer:\n\n```\nsessions per day                         40,000\nended with a final answer                34,800   sampling pool: 1,000 graded, 95% pass\nended on a tool error or a timeout        2,900   not sampled\nhanded over to a human agent              2,300   not sampled\n```\n\nWhich change should the team make to the measurement?",
+  "choices": [
+   "Tighten the rubric of the judge until the pass rate matches the survey, because a rate of 95% next to unhappy customers shows a lenient judge.",
+   "Grade 5,000 sessions per day from the same pool, because a larger sample narrows the interval around the quality rate that the team reports.",
+   "Report the survey score as the quality rate, because customers judge the whole session, the failed and the handed-over sessions included.",
+   "Draw the sample from all sessions, stratified by how a session ended, because the pool omits the 13% of traffic in which failures concentrate."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A quality rate describes the population that the sample was drawn from. A sampling pool that contains only sessions with a normal ending leaves out the sessions that failed most visibly, so the rate is too high however good the judge is. Sample from the real distribution of traffic, edge cases and failed sessions included, and stratify by how sessions ended.",
+  "rationale": [
+   "Incorrect: A tighter rubric is right when the judge passes what experts fail. The judge agrees with experts on 94% of a labeled set, so its verdicts are sound. Fitting the rubric to a survey that 2% of customers answered would bend a calibrated instrument to a biased target.",
+   "Incorrect: A larger sample narrows the uncertainty of an estimate and helps when the pool is right. The pool holds only sessions with a final answer, so 5,000 graded sessions give a more precise figure for the same 87% of traffic and still say nothing about the rest.",
+   "Incorrect: A survey reaches the sessions that the sample skips, which makes it a useful hint that something is missing. With a 2% response rate it is self-selected and skews toward strong opinions, so it cannot serve as the quality rate that the team reports.",
+   "Correct: 5,200 of 40,000 sessions, 13%, end in an error, a timeout or a handover and are never graded. A sample drawn from all sessions and stratified by end state makes the rate describe the whole traffic and shows how much each kind of ending contributes."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ }
+]
