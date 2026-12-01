@@ -1,0 +1,956 @@
+[
+ {
+  "id": "2.1.1-01",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso, Ltd. is adding a live chat widget to its retail website. Before a human agent joins, Claude must label each incoming message with one of 14 intents so that the chat is routed to the right queue. The widget team set a p95 latency ceiling of 800 ms for the label, and the routing accuracy floor is 95 percent. The team ran the same 2,000-message eval set on each tier at its default settings:\n\n```\ntier     intent_accuracy   p95_latency\nHaiku    96.4%             520 ms\nSonnet   97.9%             1,350 ms\nOpus     98.3%             2,900 ms\n```\n\nAn effort sweep did not bring Sonnet or Opus below 1 second.\n\nWhich model tier should the architect select for the intent labeling step?",
+  "choices": [
+   "Opus at low effort, because lowering effort cuts latency while keeping the highest-scoring tier",
+   "Opus, because the highest accuracy minimizes misroutes, which outweighs latency for routing",
+   "Haiku, because it clears the 95 percent floor and is the one tier that meets the 800 ms ceiling",
+   "Sonnet, because its higher accuracy reduces misroutes and its p95 latency is fairly close to the ceiling"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Tier selection starts from the binding constraints: a tier that misses any one of them is out, however well it scores elsewhere. The docs describe Haiku as the fastest, lowest-cost tier for high-volume, latency-sensitive tasks such as classification, extraction, and routing, with Sonnet and Opus trading latency for capability. Effort is often a better lever than switching models, so check an effort sweep before rejecting a tier on latency.",
+  "rationale": [
+   "Incorrect: lowering effort is often a better lever than switching tiers, but the stem states that the effort sweep left Sonnet and Opus above 1 second. Try effort first when a larger tier is close to a latency target and the sweep shows it can get there.",
+   "Incorrect: Opus has the best accuracy but the slowest p95 at 2,900 ms, more than three times the ceiling. Opus is the right pick when quality is the binding constraint and latency is loose, such as offline analysis, not a pre-routing step in live chat.",
+   "Correct: Haiku is the tier the docs position for high-volume, latency-sensitive classification and routing. Here it exceeds the 95 percent floor with a 520 ms p95, while both larger tiers miss the 800 ms ceiling, so it is the one tier that satisfies every binding constraint.",
+   "Incorrect: Sonnet adds about 1.5 points of accuracy, but its 1,350 ms p95 breaks the 800 ms ceiling, and surplus quality does not offset a missed constraint. Sonnet fits when the latency budget is a second or more and the extra accuracy matters."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "id": "2.1.1-02",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. runs an overnight Claude agent that migrates a large monorepo away from a deprecated logging library. Each task is one long chain of dependent edits across tightly coupled modules, and the agent works on it for several hours without human input. Results are needed by the next morning, so latency is not a constraint, and the platform budget covers any of the three tiers. The release gate requires that at least 80 percent of migration tasks pass the full test suite. The team ran an effort sweep on its migration eval set:\n\n```\nconfiguration                           tasks_passing\nHaiku, high effort                      44%\nSonnet, high effort                     69%\nSonnet, xhigh effort                    74%\nOpus, high effort                       84%\nOpus orchestrator with Haiku workers    71%\n```\n\nWhich configuration should the architect choose for the migration agent?",
+  "choices": [
+   "Opus at high effort as a single agent, because it is the one configuration that clears the 80 percent gate",
+   "Sonnet at xhigh effort, because tuning effort is often a better lever than moving up to a larger tier",
+   "An Opus orchestrator with Haiku workers, because most tokens are then billed at the lower Haiku rate",
+   "Sonnet at high effort, because it offers the best combination of speed and intelligence for agentic coding work"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Choose the tier from measured results against the binding constraint, after an effort sweep, because effort is often a better lever than switching models. Multimodel patterns help when work fans out across independent pieces; for one dependent chain, a single capable model usually wins. Opus targets long-running autonomous coding and knowledge work where accuracy outweighs cost and latency.",
+  "rationale": [
+   "Correct: the task is a long dependent chain run unattended, which matches the Opus use cases of multihour autonomous coding and large-scale refactoring. Opus at high effort is the one configuration above the 80 percent gate, and neither latency nor budget is binding, so nothing rules it out.",
+   "Incorrect: the docs do recommend sweeping effort before switching tiers, and the team did. Sonnet at xhigh reached 74 percent, still below the 80 percent gate. Sonnet at a higher effort is the right call when the sweep shows it clearing the quality bar at lower cost.",
+   "Incorrect: an orchestrator with lower-cost workers suits work that fans out across independent files or cases. For one dependent chain, Anthropic measured the orchestrator's model alone at lower effort coming out ahead, and this eval shows 71 percent, below the gate.",
+   "Incorrect: Sonnet is the tier for everyday coding and agent work that needs both speed and capability, but at high effort it passes 69 percent of tasks. Speed has no value in an overnight run, so the 80 percent quality gate decides the tier."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "id": "2.1.1-03",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lucerne Publishing is adding a writing coach to its online learning platform for secondary-school students. When a student clicks Review, Claude streams feedback on the argument structure of an essay draft. User research shows that students abandon the panel if the first words take longer than 2 seconds to appear, and the editorial team requires a score of at least 85 percent on its feedback-quality rubric. Cost is within budget for every tier. Pilot results:\n\n```\ntier     rubric_score   p95_time_to_first_token\nHaiku    74%            0.6 s\nSonnet   89%            1.4 s\nOpus     93%            3.1 s\n```\n\nWhich approach should the architect recommend?",
+  "choices": [
+   "Opus for every review, because it has the highest rubric score and its cost is still within the platform budget",
+   "Haiku to triage each draft, sending the harder drafts to Opus for the feedback itself",
+   "Haiku for every review, because it streams fastest and students value immediate feedback most",
+   "Sonnet for every review, since it is the one tier that meets both the rubric floor and the 2-second limit"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Each binding constraint eliminates tiers independently: here the quality floor removes Haiku and the latency ceiling removes Opus. The docs list comparative latency as fastest for Haiku, fast for Sonnet, and moderate for Opus, but the decision should rest on measured results for the actual workload. A routing design inherits the constraints of every tier it routes to.",
+  "rationale": [
+   "Incorrect: Opus has the best rubric score and the budget allows it, but its 3.1 s p95 time to first token exceeds the 2-second limit, so students would abandon the panel. Opus fits when quality is binding and users can wait, such as feedback emailed after submission.",
+   "Incorrect: a small model for triage and a larger one for hard cases is a sound tiering pattern, but every draft routed to Opus would breach the 2-second limit, and the hardest drafts are where students most need the coach. Use it when the escalation tier also meets the latency limit.",
+   "Incorrect: Haiku is the fastest tier, but its 74 percent rubric score is below the 85 percent floor, so the feedback does not meet the editorial bar. Haiku fits high-volume, latency-sensitive work where its measured quality clears the bar.",
+   "Correct: Sonnet scores 89 percent, above the 85 percent floor, with a 1.4 s p95 time to first token under the 2-second limit. Haiku fails the rubric and Opus fails the latency limit, so Sonnet, described as the best combination of speed and intelligence, is the tier that satisfies both."
+  ],
+  "ref": "https://platform.claude.com/docs/en/models/overview"
+ },
+ {
+  "id": "2.1.1-04",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Margie's Travel handles about 1.2 million customer messages a month. A labeled sample shows that 85 percent are simple requests (booking status, baggage rules, seat changes) and 15 percent require multi-constraint itinerary replanning after disruptions. The architect must keep the average model cost below $2.00 per 1,000 messages and must reach at least 90 percent task success on replanning cases. Pilot results:\n\n```\ntier     simple_success   replan_success   cost_per_1k_messages\nHaiku    97%              58%              $0.40\nSonnet   98%              81%              $3.10\nOpus     98%              93%              $6.20\n\nclassification pass (simple vs. replan), cost per 1,000 messages:\nHaiku  98.5% accurate, catches 99.0% of replan cases   $0.15\nOpus   99.2% accurate, catches 99.6% of replan cases   $2.40\n```\n\nWhich two design decisions should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Run every message on Sonnet, which handles both request types with a single model",
+   "Send the messages labeled as replanning cases to Sonnet, which keeps the blended cost lowest",
+   "Use Opus to classify every message so that misrouted replanning cases become rare",
+   "Send the messages labeled as replanning cases to Opus for the full replanning task",
+   "Use Haiku to classify every message and to answer the messages it labels as simple requests"
+  ],
+  "answer": [
+   3,
+   4
+  ],
+  "explanation": "Tiering pairs a low-cost model for high-volume work with a stronger model for the hard minority, so most tokens are billed at the lower rate while quality holds where it matters. The design works when the small model triages accurately and every route meets its own constraint. Compute the blended cost from the traffic mix and confirm each route's quality on its own eval slice.",
+  "rationale": [
+   "Incorrect: one model is simpler to operate, but Sonnet costs $3.10 per 1,000 messages and reaches 81 percent on replanning, so it breaks both the cost ceiling and the quality floor. A single mid tier fits when traffic is uniform in difficulty.",
+   "Incorrect: Sonnet would cut the blended cost to about $0.96 per 1,000 messages, but its 81 percent replanning success is below the 90 percent floor. Escalating to Sonnet fits when the hard cases are within its measured capability, which the pilot shows they are not.",
+   "Incorrect: a stronger classifier slightly reduces misroutes, but an Opus pass over every message costs $2.40 per 1,000 on its own, above the whole $2.00 budget, and Haiku already catches 99 percent of replan cases. A larger router fits when the small one misroutes too often.",
+   "Correct: Opus is the one tier above the 90 percent replanning floor, at 93 percent, and with 99 percent of replan cases caught the routed rate stays near 92.7 percent. Because 15 percent of traffic reaches it, it adds about $0.93 per 1,000 messages, for a total near $1.42, under the $2.00 ceiling.",
+   "Correct: Haiku classifies at 98.5 percent, catches 99 percent of replan cases, and handles simple requests at 97 percent success. Putting the 85 percent simple share on the lowest-cost tier is what makes the budget work: the classification pass plus simple handling costs about $0.49 per 1,000 messages overall."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "id": "2.1.1-05",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Graphic Design Institute is starting a project in which a Claude agent reviews hundreds of course syllabi and drafts a curriculum-mapping analysis against new accreditation standards. The analysis requires nuanced judgment across many documents, it runs a few times a year, and the provost states that accuracy matters far more than cost or turnaround time. The team has a small evaluation set but has not yet tested any model.\n\nWhich approach should the architect take to choose a starting model?",
+  "choices": [
+   "Start with Haiku, test thoroughly, and upgrade to a larger tier where evals reveal specific capability gaps",
+   "Start with Opus, tune the prompts, and consider lower effort or a smaller tier later if evals show quality holds",
+   "Start with Haiku for each document, then send the syllabi it flags as unclear to Opus for review",
+   "Start with Sonnet as the middle tier, then move up or down to another tier depending on what the first evals show"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The docs describe two ways to pick a starting model. Efficiency-first starts with Haiku and upgrades only for proven capability gaps, which suits prototypes, tight latency, cost-sensitive, and high-volume straightforward tasks. Capability-first starts with Opus for complex reasoning or accuracy-critical work, then optimizes downward with lower effort or smaller tiers as evals allow.",
+  "rationale": [
+   "Incorrect: efficiency-first, starting with Haiku and upgrading only for proven gaps, is what the docs recommend for prototypes, tight latency, cost-sensitive work, and high-volume straightforward tasks. This low-volume, judgment-heavy analysis with accuracy as the priority fits none of those.",
+   "Correct: the docs describe a capability-first approach for complex reasoning, nuanced understanding, and cases where accuracy outweighs cost: implement with Opus as the strongest starting point for the task, optimize prompts, then lower effort or downgrade where evals show it is safe. All three conditions hold here.",
+   "Incorrect: Haiku triage with Opus escalation suits high-volume traffic under a cost ceiling, but here every syllabus feeds a judgment-heavy analysis and cost is not binding. Splitting the corpus also risks inconsistent mapping across documents that must be judged to one standard.",
+   "Incorrect: starting in the middle sounds balanced, but the docs frame two starting points, efficiency-first for cost- or latency-bound volume work and capability-first when accuracy is paramount. Sonnet fits everyday work that needs both speed and capability, which are not priorities here."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "id": "2.1.1-06",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Woodgrove Bank's fraud analysts open an alert and wait for Claude to draft an explanation that cites the transactions behind it. Analysts are blocked until the draft arrives, so operations set a p95 latency ceiling of 4 seconds. Compliance requires at least 95 percent on a factual-consistency rubric, and finance capped projected spend at $18,000 per month. The team swept effort for each tier and recorded the most relevant settings:\n\n```\ntier     effort   rubric   p95_latency   projected_cost_per_month\nHaiku    high     92.4%    2.0 s         $3,100\nSonnet   medium   96.2%    2.8 s         $14,500\nOpus     low      96.0%    4.6 s         $16,800\nOpus     medium   97.1%    5.9 s         $29,000\n```\n\nWhich recommendation, including the reason each other tier is rejected, should the architect give?",
+  "choices": [
+   "Opus at low effort; it meets the rubric floor and the spend cap, and its latency is close to the 4-second ceiling",
+   "Sonnet at medium effort; Haiku misses the rubric floor, and Opus misses the latency ceiling at each effort tested",
+   "Sonnet at medium effort; Haiku misses the latency ceiling, and Opus misses the spend cap at each effort tested",
+   "Haiku at high effort; it meets latency and spend by wide margins, and a 2.6-point rubric gap is tolerable"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A defensible tier recommendation names the tier that meets every binding constraint and states the specific constraint each rejected tier fails. Effort is often a better lever than switching tiers, so compare each tier at its best tested effort before rejecting it. Accurate rejection reasons matter, because they tell stakeholders which constraint would have to move to change the decision.",
+  "rationale": [
+   "Incorrect: Opus at low effort meets the rubric and the spend cap, but 4.6 s exceeds the 4-second p95 ceiling, and a binding ceiling is not met by being close. Lowering Opus effort is the right move when the sweep brings it under the latency limit.",
+   "Correct: Sonnet at medium effort clears all three constraints with 96.2 percent, a 2.8 s p95, and $14,500 a month. Haiku is out on the rubric, not speed, and Opus is out on latency, since even low effort gives 4.6 s, while its low-effort spend is under the cap.",
+   "Incorrect: Sonnet is the right tier, but both rejection reasons are wrong. Haiku's 2.0 s p95 is well inside the ceiling; its 92.4 percent rubric is what fails. Opus at low effort projects $16,800, inside the cap; its latency is what fails. Accurate reasons matter when constraints later change.",
+   "Incorrect: Haiku at high effort is fast and cheap, but 92.4 percent is below the 95 percent compliance floor, and a compliance requirement leaves no room for a tolerable gap. Haiku would fit this step if prompt or retrieval changes lifted its rubric score above the floor."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ },
+ {
+  "id": "2.1.1-07",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs an Opus orchestrator that plans the processing of incoming discharge summaries and delegates field extraction to subagents. Each subagent call extracts 22 fields into a fixed JSON schema, and a deterministic validator checks every result against the source document. Volume is about 60,000 documents a day, and the extraction budget is $900 a day. Results on the extraction eval set:\n\n```\nsubagent configuration    field_accuracy   cost_per_day\nHaiku, low effort         98.2%            $310\nHaiku, medium effort      99.1%            $420\nSonnet, medium effort     99.3%            $2,050\nOpus, low effort          99.4%            $3,900\nrequired field accuracy: 99.0%\n```\n\nWhich configuration should the architect use for the extraction subagents?",
+  "choices": [
+   "Opus at low effort, because running the orchestrator's own tier at lower effort avoids operating a second model",
+   "Sonnet at medium effort, because the extra accuracy margin protects the validator from more failures",
+   "Haiku at low effort, because the cheapest and fastest level suits simple, high-volume extraction",
+   "Haiku at medium effort, because checkable extraction fits the tier and it stays within the daily budget"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Subagents that do bounded, checkable work at high volume fit the smallest tier that clears the quality floor, while the orchestrator keeps a stronger model for planning. Compare the small tier with a larger tier at lower effort, and compare effort levels within the small tier, before you commit. The cheapest configuration that passes every constraint wins.",
+  "rationale": [
+   "Incorrect: comparing a stronger model at lower effort with a smaller model is a step Anthropic recommends, and the team measured it: Opus at low effort costs $3,900 a day, over four times the budget. It fits when the budget allows and one model simplifies operations.",
+   "Incorrect: Sonnet adds 0.2 points of accuracy, but $2,050 a day is more than twice the $900 budget, and the deterministic validator already catches extraction errors. Sonnet fits extraction that needs more judgment than a fixed schema, where Haiku misses the floor.",
+   "Incorrect: low effort is the suggested level for simple, high-volume requests, but its measured 98.2 percent falls below the 99.0 percent floor. Low effort fits when the eval shows quality holds, which it does not here, so medium is the cheapest setting that passes.",
+   "Correct: Anthropic positions Haiku for high-volume extraction and subagent work with outputs you can check. At medium effort it clears the 99.0 percent floor at $420 a day, the one configuration that meets both the accuracy floor and the $900 daily budget."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "id": "2.1.2-01",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. deployed an internal IT help assistant for its employees. The system prompt is:\n\n```\nYou are a helpful IT assistant. Answer employee questions about laptops,\nVPN access, printers, and accounts.\n```\n\nReviewers sampled three answers:\n\n```\nQ: My VPN client froze. -> A 650-word reply with five headed sections.\nQ: The printer on floor 3 will not print. -> \"Restart the printer.\"\nQ: I am locked out of my account. -> \"Open PowerShell as Administrator and run\n   Set-ADAccountPassword -Identity <your user name> -Reset\"\n```\n\nEmployees do not have administrator rights on managed laptops. Some approved fixes do ask employees to run the self-service VPN reset tool.\n\nWhich revision to the system prompt should the architect recommend?",
+  "choices": [
+   "Name non-technical staff on managed laptops as readers, ask for up to five numbered steps, and route admin-rights fixes to a ticket",
+   "Append a closing line that asks for concise, professional answers suited to every employee, whatever their role or experience",
+   "Add three example answers in example tags, each a short two-sentence reply to a VPN connection question",
+   "Add a rule that bans commands, scripts, and tool instructions of any kind from every answer the assistant gives to any employee who asks"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Inconsistent length and technical level usually trace to a prompt that never states who the reader is or what the output should look like. The docs advise being explicit about audience, format, and constraints, and the colleague test helps: someone with no context should be able to follow the prompt. A good revision adds those specifics and an edge-case path without banning answers that are sometimes valid.",
+  "rationale": [
+   "Correct: the prompt lacks an audience and an output format, which explains the swings in length and the admin-only commands. Naming the readers, bounding the format, and giving the admin-rights case a path fixes all three samples while still allowing the self-service VPN reset step.",
+   "Incorrect: a generic request for concision is vague guidance that gives no concrete signal; it does not say who the readers are or what to do when a fix needs administrator rights. A brief style line helps when the audience and format are already defined.",
+   "Incorrect: examples steer format reliably, but the docs ask for diverse examples; three short VPN replies would teach Claude to answer every topic in two sentences, including multi-step fixes. Use examples that vary by topic and length once the audience is defined.",
+   "Incorrect: a blanket ban on commands over-constrains the assistant, because approved fixes ask employees to run the self-service VPN reset tool. A narrow ban fits when a whole category of content is never valid, which is not true here."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.2-02",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Margie's Travel uses Claude to write the replies that its phone line reads to callers through a text-to-speech engine. The current system prompt includes:\n\n```\nRules:\n- NEVER use bullet points.\n- NEVER use emojis.\n- NEVER use ellipses.\n- NEVER use the ampersand symbol.\n```\n\nThe listed items no longer appear, but call recordings show the engine reading other text badly, for example \"Flight MT-118 departs 14:05 -> gate B7\", \"approx. 2 hrs\", and \"50% off (members)\". The product owner wants a fix that also covers formats that nobody has listed yet.\n\nWhich revision should the architect make?",
+  "choices": [
+   "Return each reply through structured outputs with a schema field named spoken_text instead of free text",
+   "Move the rules into a block headed CRITICAL at the top of the prompt so that Claude treats each one as absolute",
+   "Add a line explaining that replies are read aloud by a text-to-speech engine, so every word must be written as it is spoken",
+   "Extend the rule list with one more prohibition for each symbol, abbreviation, and number format found in the call recordings"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Rules without a reason force Claude to guess at their scope, so it follows the letter and misses the intent. The docs recommend giving the motivation behind an instruction, for example that output is read aloud, because Claude can generalize from the explanation to cases the list never named. This beats both ever-longer lists and louder emphasis.",
+  "rationale": [
+   "Incorrect: structured outputs guarantee that a response matches a schema, but a field name does not change how the text inside it is written, so arrows and abbreviations would still appear. Use structured outputs when a downstream parser needs a fixed shape.",
+   "Incorrect: louder absolutes still do not tell Claude what the rules are for, so unlisted formats keep slipping through, and recent models are more responsive to the system prompt and can overtrigger on aggressive emphasis. Plain wording with the reason works better.",
+   "Correct: the rules give no reason, so Claude cannot generalize beyond the four listed items. The docs show that explaining why a rule exists, such as text-to-speech output, lets Claude apply it to unlisted cases like arrows, abbreviations, and percent signs, which is what the product owner asked for.",
+   "Incorrect: adding a line per observed symbol fixes the current recordings but leaves the next unlisted format uncovered, and a growing list of edge cases is what context engineering guidance warns against. A list fits a small, closed set of forbidden items."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.2-03",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lucerne Publishing runs an editorial assistant with a check_rights_database tool that looks up licensing terms for third-party material. Its system prompt contains:\n\n```\nCRITICAL: You MUST ALWAYS call check_rights_database BEFORE answering ANY question.\n```\n\nThe line was added when an earlier model sometimes skipped the tool on licensing questions. After the move to a newer model, traces show the tool being called for questions such as \"Which dash does our house style use for number ranges?\", adding latency and cost to most turns. Complex rights questions still need the deep analysis that the current effort setting provides.\n\nWhich change should the architect make?",
+  "choices": [
+   "Keep the line and add a second line beneath it, also in capitals, that forbids calling the tool for any house style question",
+   "Lower the deployment's effort setting so that Claude makes fewer and terser tool calls on every turn",
+   "Set tool_choice to none on every request and let editors ask for a rights lookup explicitly in the chat when they need one",
+   "Replace it with plain wording that says to use the tool when a request involves quoting or licensing third-party material"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Prompts tuned to push an older model into using a tool can overcorrect on recent models, which are more responsive to the system prompt. The docs recommend replacing emphatic absolutes such as CRITICAL or MUST with normal instructions that describe when the tool is useful, and using lower effort as a fallback. Stating the trigger condition keeps the behavior where it is needed without forcing it everywhere.",
+  "rationale": [
+   "Incorrect: stacking a second absolute on the first leaves two conflicting commands in capitals and covers just one class of question, so other non-licensing questions still trigger lookups. Plain conditional wording describes the trigger without an exception list.",
+   "Incorrect: lower effort does reduce tool calls, and the docs call it a fallback for an overeager model, but the stem requires keeping the current effort for complex rights analysis. Lower effort is the lever when depth is not needed or when softer wording alone does not fix triggering.",
+   "Incorrect: tool_choice none stops Claude from calling any tool, so licensing questions would lose the automatic lookups the line was meant to protect. It fits steps where a tool must not run at all, such as a final formatting pass.",
+   "Correct: the docs note that recent models are more responsive to the system prompt, so aggressive language added to fix undertriggering now causes overtriggering. Their fix is to soften lines like CRITICAL: You MUST use this tool into normal wording that states when the tool applies, which keeps lookups for licensing questions."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.2-04",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Contoso, Ltd. runs a banking chat assistant inside its mobile app. The chat view truncates replies after about 100 words. Compliance requires that whenever a fee is mentioned, the reply states the exact amount that applies and links the official fee schedule. The system prompt includes:\n\n```\n- Give the customer a complete answer in a single message.\n- Keep every reply under 80 words.\n- When fees come up, include the full fee schedule so the customer has everything.\n```\n\nThe fee schedule is about 220 words. Logged replies to fee questions vary: some paste the schedule and are cut off mid-table in the app, and others stay under 80 words but omit the amount that applies.\n\nWhich revision should the architect make?",
+  "choices": [
+   "Mark the fee rule as CRITICAL so that Claude resolves the conflict in favor of including the full fee schedule",
+   "Keep the three rules and add two example replies that each paste the full fee schedule after a short answer",
+   "Keep the 80-word limit and say that for fee questions Claude states the exact fee that applies and links the official schedule",
+   "Remove the 80-word limit so that Claude can give complete answers that include the full 220-word fee schedule when fees come up"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Conflicting instructions are a common source of inconsistent output, because Claude has to guess which rule wins on each request. The fix is to state the priority and the intended behavior for the case where rules collide, grounded in the real constraints, here the display limit and the compliance requirement. Emphasis or examples cannot resolve a contradiction that the instructions themselves contain.",
+  "rationale": [
+   "Incorrect: emphasis picks a winner without fixing the clash, and the winner here still pastes a 220-word schedule that the app truncates. Recent models are also more responsive to the system prompt, so capitals can make the rule overtrigger on any mention of fees.",
+   "Incorrect: examples that paste the schedule contradict the 80-word rule, so the prompt and its examples disagree and outputs stay inconsistent. Examples help once the instructions agree, and they should model the behavior you actually want.",
+   "Correct: the three rules conflict, so Claude picks a different winner each time. The revision resolves the conflict explicitly: the word limit stays because the app truncates, and the fee rule becomes the exact amount plus a link, which meets the compliance requirement within the limit.",
+   "Incorrect: dropping the word limit removes the conflict, but replies with the 220-word schedule exceed the roughly 100 words the app shows, so customers lose the end of the reply, often the amount that applies. Removing a limit fits when the display has no length constraint."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.2-05",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Lamna Healthcare Company runs a patient portal assistant with this system prompt:\n\n```\nYou are the patient portal assistant for Lamna Healthcare Company. Help\npatients with appointments, billing, and clinic locations. Do not give\nmedical advice.\n```\n\nThree logged conversations show the problem:\n\n```\nPatient: Is it normal to feel dizzy on my new blood pressure medicine?\nAssistant: Dizziness is a common side effect of many blood pressure medicines...\n\nPatient: What should I bring to my cardiology appointment on Friday?\nAssistant: I am sorry, but I cannot give medical advice.\n\nPatient: I have crushing chest pain right now.\nAssistant: Our clinics are open 8 AM to 6 PM. Would you like to book a visit?\n```\n\nWhich two changes to the system prompt should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Add an urgent-symptoms rule: when a patient describes symptoms such as chest pain, tell them to call emergency services now, before anything else",
+   "Change the role line to a registered nurse who supports the clinic's patients, so that answers sound clinical",
+   "Replace the last sentence with a ban on discussing health, medicines, symptoms, or treatment in any form",
+   "Add five example conversations about booking and billing so that Claude stays on the portal's core topics",
+   "Define the boundary and the alternative: symptom and medicine questions get an offer to message the care team, while visit preparation and logistics are in scope"
+  ],
+  "answer": [
+   0,
+   4
+  ],
+  "explanation": "A bare prohibition leaves Claude to guess where the boundary sits, which produces violations on one side and over-refusals on the other. A strong revision defines the out-of-scope class, says what to do instead, confirms what remains in scope, and adds explicit handling for high-stakes edge cases. Broadening the ban or changing the persona does not supply those missing specifications.",
+  "rationale": [
+   "Correct: the prompt has no path for emergencies, so the chest-pain message got clinic hours. An explicit rule for urgent symptoms, placed ahead of normal handling, covers the highest-stakes edge case. The docs advise telling Claude what to do, not just what to avoid.",
+   "Incorrect: a role focuses tone and behavior, which is why a nurse role would push the assistant toward clinical answers, the opposite of the scope the clinic wants. Use the role line to set the portal's administrative function.",
+   "Incorrect: a broader ban over-constrains the assistant: questions such as what to bring to a cardiology visit mention health but are legitimate, so refusals would rise. It also still gives no instruction for an emergency message.",
+   "Incorrect: examples steer format and tone, but booking and billing examples do not tell Claude where the medical boundary sits or how to handle an emergency, and narrow examples can increase refusals on adjacent topics. Diverse examples help once the boundaries are defined.",
+   "Correct: the prompt says what not to do but not where the line is or what to do instead, which produces both the dizziness answer and the over-refusal on visit preparation. Naming the out-of-scope class with a handoff, and stating that logistics questions are in scope, fixes both directions."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.2-06",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Graphic Design Institute launched an admissions chatbot with this system prompt:\n\n```\nYou are the Graphic Design Institute admissions assistant. Be friendly and\nhelpful to prospective students.\n```\n\nWithin a week, the admissions office found replies such as these:\n\n```\n\"Your portfolio looks strong, so you will very likely be admitted this fall!\"\n\"Our tuition is lower than at most other design schools, and our studios are better.\"\n```\n\nA faculty committee makes every admission decision, and the office handles questions about other schools by referring applicants to those schools.\n\nWhich revision should the architect recommend?",
+  "choices": [
+   "Add example replies in which the assistant greets applicants warmly, praises their interest in design, and encourages them to submit an application",
+   "List in-scope topics, send portfolio ratings and admission odds to the office because a committee decides, and refer other schools' questions to them",
+   "Add a sentence that limits the assistant to questions about Graphic Design Institute, its degree programs, its admissions process, and its campus",
+   "Add a rule that the assistant declines any question it cannot answer with complete certainty from content on the public website"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A role and a tone are not a scope. A system prompt for a public-facing assistant should say which requests are in scope, which are not, why the boundary exists, and what to do with excluded requests, so that Claude can generalize to similar cases. Topic limits, certainty rules, and tone examples each leave the actual boundary undefined.",
+  "rationale": [
+   "Incorrect: warm example replies reinforce tone, but they say nothing about which requests are out of scope, and encouragement can make predictions about admission more likely. Examples help after the scope and the handling of excluded requests are defined.",
+   "Correct: the prompt has no scope, so friendliness led to portfolio ratings and comparisons the office does not make. Listing in-scope topics, giving the reason that a faculty committee decides, and stating where each excluded request goes constrains behavior while leaving normal admissions questions open.",
+   "Incorrect: a topic limit sounds like scope, but portfolio ratings and admission odds are questions about Graphic Design Institute, so this sentence still allows them. Scope needs the excluded request types and what to do with them, not just a subject boundary.",
+   "Incorrect: a certainty rule over-constrains the assistant: many valid questions need a reasonable answer that is not verbatim on the website, so refusals would rise, while the portfolio ratings came from judgment, not uncertainty. Precise exclusions work better."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.2-07",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wide World Importers runs a product-questions assistant on its online store. After the assistant once quoted a competitor's lower price, the team added this line to the system prompt:\n\n```\nNever mention any brand name other than Wide World Importers.\n```\n\nSince then, customers who ask whether a charger, case, or cable works with a phone made by another manufacturer get replies such as \"I cannot discuss other brands,\" and compatibility questions have the lowest satisfaction score on the site. Legal confirms that naming the devices a product works with is allowed; the actual concern is price comparisons and recommending products sold elsewhere.\n\nWhich revision should the architect make?",
+  "choices": [
+   "Replace it with a rule against comparing prices with other retailers or recommending products sold elsewhere, and allow naming compatible devices",
+   "Keep the line and add several few-shot examples of compatibility answers that name the device manufacturer the customer asked about",
+   "Keep the line and add an approved list of phone, tablet, and laptop manufacturers that the assistant may name when answering compatibility questions",
+   "Remove the line, because a newer model can judge what customers need and rarely mentions competitors without a good reason to do so"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A ban written broader than the risk it addresses blocks legitimate answers and degrades quality on a whole class of requests. The better revision states the specific behavior that is not allowed, ideally with the reason, and says what remains permitted. Allowlists and contradicting examples patch symptoms while leaving the over-constraint in place.",
+  "rationale": [
+   "Correct: the ban was broader than the real concern, so it blocked valid compatibility answers. Rewriting it to target the actual risk, price comparisons and recommending products sold elsewhere, and stating what remains allowed constrains behavior without suppressing legitimate variation.",
+   "Incorrect: examples that name other manufacturers contradict the instruction that forbids it, so Claude receives conflicting signals and behavior stays inconsistent. Examples should demonstrate a rule, not override it; fix the rule first.",
+   "Incorrect: an allowlist of manufacturers unblocks the listed names but is brittle: any unlisted device still gets a refusal, and the list needs constant upkeep. It also keeps the broad ban instead of stating the actual concern.",
+   "Incorrect: removing the line restores compatibility answers but also drops the guard against quoting competitor prices, the incident that prompted the rule. Remove a rule when the risk it addresses no longer applies, not when it is merely written too broadly."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.3-01",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Litware, Inc. uses Claude to turn merged pull request descriptions into entries for its public release notes. The facts in each entry are correct, but the voice varies: some entries use past tense and others present tense, some start with the component name and others with a verb, and the level of detail ranges from one clause to a short paragraph. Entries are pasted directly into the Markdown release notes, and the editor wants them to read as if one person wrote them.\n\nWhich prompting technique should the team apply?",
+  "choices": [
+   "Step-by-step reasoning requested in the prompt, with the final entry returned inside answer tags so it can be extracted",
+   "Structured outputs with a JSON schema that defines component, change, and impact fields for each entry",
+   "Few-shot prompting with three to five diverse example entries, wrapped in example tags, that show the house voice",
+   "Native thinking at a higher effort level, so that Claude reasons about the release-note style before writing"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Match the technique to the failure: examples for format, tone, and style; thinking or step-by-step prompting for reasoning errors; structured outputs for machine-readable shape. The docs call few-shot examples one of the most reliable ways to steer output format, tone, and structure, and recommend three to five relevant, diverse examples wrapped in example tags.",
+  "rationale": [
+   "Incorrect: prompted step-by-step reasoning is a fallback for reasoning-heavy tasks when thinking is off, and it adds output tokens. The style problem is not a reasoning failure, so writing out reasoning would not make the voice consistent.",
+   "Incorrect: a schema guarantees fields and types, but the entries go straight into Markdown prose, and a schema cannot express tense, verb choice, or phrasing. Structured outputs fit when a downstream parser needs a fixed shape.",
+   "Correct: the content is right and the failure is voice, tense, and level of detail, which the docs say examples steer most reliably. Three to five relevant, diverse examples in example tags show the house style without changing what Claude reasons about, at the cost of a few hundred input tokens.",
+   "Incorrect: thinking helps with multistep reasoning such as math, coding, and analysis, but the entries are already factually correct, so more reasoning does not fix inconsistent voice, and it adds billed output tokens and latency. Use it when the failure is in the reasoning itself."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.3-02",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A. Datum Corporation uses Claude to check loan covenants. Each request supplies a borrower's quarterly statements, and Claude must compute four ratios and report whether each covenant passes. Errors cluster in multi-step calculations such as debt service coverage, where Claude answers directly from the figures. Thinking is currently turned off for this path. The application stores the response text verbatim in the borrower's file, which relationship managers share with borrowers, so reasoning must not appear in that text.\n\nWhich change should the team make?",
+  "choices": [
+   "Turn on adaptive thinking with a suitable effort level, so the reasoning happens in thinking blocks apart from the response text",
+   "Add an instruction to think through each ratio step by step before answering, so that the full working is shown ahead of each result",
+   "Add a reasoning field ahead of the result fields in a structured output schema, so each calculation is captured",
+   "Add five few-shot examples that pair sample statements with the correct final ratios and pass or fail results"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When errors come from skipped intermediate reasoning, give Claude room to reason. Native thinking does that in separate thinking blocks, billed as output tokens and steered by effort, while prompted step-by-step reasoning writes the work into the response text. Choose prompted reasoning when thinking is off and visible reasoning is acceptable; on models that decline prompts asking for written-out reasoning, rely on thinking instead.",
+  "rationale": [
+   "Correct: thinking lets Claude work through intermediate calculations before answering, which the docs say improves math and analysis tasks. The reasoning arrives in thinking blocks, separate from the text the application stores, and effort sets how much Claude thinks, so the stored text stays clean.",
+   "Incorrect: prompted step-by-step reasoning is the documented fallback when thinking is off, but the working lands in the response text, which is stored verbatim and shared with borrowers, and some current models decline prompts that ask them to write out their reasoning. It fits when thinking is unavailable and visible work is acceptable.",
+   "Incorrect: a reasoning field puts the calculations into the stored output, and the docs warn that a property asking for step-by-step reasoning might lead to a reasoning_extraction refusal. Ask for a short explanation field when a schema needs a justification.",
+   "Incorrect: examples of final answers teach format, not the intermediate calculation, so multi-step errors persist. The docs note that worked examples showing the method can shape Claude's own thinking, which helps once thinking is on."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "id": "2.1.3-03",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "City Power & Light extracts outage details from field crew reports into JSON for its incident system. The prompt describes the fields and asks for JSON. About 2 percent of responses fail parsing because of text before the JSON or a missing required field, and each failure triggers a retry that adds a full second call. No tools are defined in this pipeline, the schema uses objects, strings, arrays, and enum values, and the incident system rejects any record that does not match the schema.\n\nWhich change should the team make?",
+  "choices": [
+   "Move the format instruction to the top of the prompt in capitals and forbid any text outside the JSON object",
+   "Add a second Claude call that repairs any response that fails validation before it reaches the incident system",
+   "Add five few-shot examples of correct JSON records, so that Claude copies the exact structure more reliably",
+   "Use structured outputs with the JSON schema in output_config.format, so responses are constrained to the schema"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Prompting and examples make valid JSON likely; structured outputs constrain decoding to a schema, so responses parse and contain required fields. Use JSON outputs for the shape of Claude's response and strict tool use for tool inputs. A refusal or a max_tokens cutoff can still yield non-matching output, so keep checking stop_reason, and compare enum values case-insensitively because their capitalization is not guaranteed.",
+  "rationale": [
+   "Incorrect: emphatic formatting instructions can lower the failure rate, but prompting alone does not guarantee schema compliance, and capitals can make newer models overreact elsewhere. Pair plain instructions with a schema-level guarantee when parsing must not fail.",
+   "Incorrect: a repair call fixes failures after the fact but still pays for a second call on every failure, the cost the team wants to remove, and it can introduce errors of its own. Constraining the first response is cheaper and deterministic.",
+   "Incorrect: examples improve format consistency, but they reduce failures rather than eliminate them, and the incident system rejects every non-matching record. Examples fit when a near-perfect rate is acceptable or when a schema cannot express the format.",
+   "Correct: structured outputs use constrained decoding, so responses parse and include required fields with the right types, removing schema-violation retries. The schema uses supported types, and since no tools are involved, JSON outputs rather than strict tool use is the fit."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "2.1.3-04",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailspin Toys uses Claude to translate short user-interface strings for its mobile game into nine languages, one string per call. Native-speaker review rates the translations as good, but about 3 percent of outputs alter placeholders, for example by translating {player_name} or reordering %d, which crashes the game. A contractor proposes adding 30 translated example strings to every call. A test with those examples showed the same placeholder errors and raised input tokens per call about twelvefold.\n\nWhich change should the team make?",
+  "choices": [
+   "Adopt the contractor's examples but trim them to the five strings that contain the most placeholders",
+   "Keep the zero-shot prompt and add an explicit instruction, with its reason, to copy placeholders unchanged",
+   "Use native thinking at a higher effort level so that Claude reasons about each placeholder before translating",
+   "Ask Claude to explain its translation choices step by step and then give the final string in answer tags"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Not every failure needs a heavier technique. When a simple task fails because a requirement was never stated, a clear zero-shot instruction with its reason is usually the cheapest fix, since Claude responds well to explicit instructions and can generalize from an explanation. Add examples or reasoning when the failure pattern calls for them and a test shows a gain.",
+  "rationale": [
+   "Incorrect: five examples cost less than 30, but the team's test showed that examples did not fix the placeholder errors, and examples mainly steer format and tone. Use examples when the failure is stylistic and a test shows a gain.",
+   "Correct: translation quality is already good, so the failure is one unstated rule. A clear, explicit instruction with its reason, that altered placeholders crash the game, lets Claude generalize to every placeholder style at almost no token cost, whereas examples were tested and did not help.",
+   "Incorrect: thinking helps with multistep reasoning, but copying placeholders is a rule to follow, not a reasoning problem, and thinking adds billed output tokens and latency to every short string. Reserve it for strings where translation requires real reasoning.",
+   "Incorrect: prompted reasoning adds output tokens to every one-line string and requires extracting the answer, while the failure is an unstated rule. Step-by-step prompting fits reasoning-heavy tasks when native thinking is off."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.3-05",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Humongous Insurance routes incoming claim emails into 40 categories with Claude. Structured outputs already constrain each answer to a 40-value category enum, and the prompt describes each category in one line. An error analysis of 1,000 misrouted emails shows:\n\n```\nerror pattern                                          share_of_errors\nwater damage (sudden) vs. water damage (gradual)       41%\ntheft from vehicle vs. vehicle break-in damage         33%\nother confusions spread across 30+ category pairs      26%\n```\n\nThe routing step must stay under 1.5 seconds. In a test, raising effort cut errors by 4 percent while increasing latency to 2.4 seconds.\n\nWhich change should the team make?",
+  "choices": [
+   "Raise the effort level for the routing step so that Claude reasons more carefully about the confusable categories before labeling",
+   "Add clear definitions for the confusable categories and a few diverse example emails on each side of those two boundaries",
+   "Add one example email for each of the 40 categories so that Claude sees every label at least once in the prompt",
+   "Replace the 40-value enum with free text and map Claude's answer to a category with keyword rules afterward"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Read the error distribution before picking a technique. When errors concentrate on specific boundaries, clearer definitions and targeted, diverse examples usually fix them more cheaply than more reasoning. Structured outputs constrain the label to the allowed set but cannot make it the right one, and effort trades latency for depth that may not address the cause.",
+  "rationale": [
+   "Incorrect: the test showed that higher effort cut errors by just 4 percent while pushing latency to 2.4 seconds, above the 1.5-second limit. More reasoning cannot recover a boundary the prompt never defines. Raise effort when errors stem from reasoning depth and latency allows.",
+   "Correct: 74 percent of errors come from two boundaries, and one-line descriptions do not say where those boundaries lie. Definitions plus diverse, canonical examples on each side target the failure directly, add modest input tokens, and leave latency well under the limit.",
+   "Incorrect: one example per category spreads 40 examples across labels that are mostly not the problem, adding tokens without explaining the two boundaries that cause most errors. The guidance favors diverse, canonical examples over a laundry list.",
+   "Incorrect: dropping the enum gives up the schema constraint on the label and moves classification into brittle keyword rules, which separate the confusable pairs worst of all. The docs suggest an enum or structured outputs for classification."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.3-06",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Lucerne Publishing runs a reader-support assistant. Most requests are simple lookups such as order status or ebook download links, and about 10 percent are complex questions about licensing terms that need multistep reasoning. To improve the complex answers, the team added \"Before answering, think through the problem step by step in detail.\" to the system prompt. Accuracy on complex questions improved, but output tokens per request tripled, latency on simple lookups doubled, and many responses now open with long reasoning that readers see. Thinking is turned off for this assistant, and the model supports adaptive thinking.\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Add examples that show short direct answers to lookups and full written reasoning for licensing questions",
+   "Remove the blanket step-by-step instruction from the system prompt",
+   "Use adaptive thinking with an effort level chosen from evals, so Claude reasons where a request needs it",
+   "Keep the instruction and ask for the reasoning inside tags so that the application strips it before display",
+   "Route every request to a larger tier so that complex answers stay accurate without prompted reasoning"
+  ],
+  "answer": [
+   1,
+   2
+  ],
+  "explanation": "Prompted step-by-step reasoning applies to every request and writes the reasoning into the visible answer, so it is a poor fit for mixed workloads. Adaptive thinking lets Claude decide per request whether reasoning helps, keeps that reasoning in separate thinking blocks, and uses effort as the dial for depth and cost. Keep manual chain of thought as a fallback for when thinking is off.",
+  "rationale": [
+   "Incorrect: mixed examples might shorten simple answers, but licensing answers would still show reasoning to readers, and the examples add input tokens to every request. Worked examples help most combined with native thinking, where they shape the reasoning inside thinking blocks.",
+   "Correct: a blanket instruction forces visible reasoning on every request, including the 90 percent of simple lookups that do not benefit, which explains the token, latency, and display regressions. Removing it is the first half of the fix.",
+   "Correct: the docs describe adaptive thinking as a strong fit for workloads that mix trivial and complex requests, because Claude decides per request whether to think and effort sets the default depth. Reasoning stays in thinking blocks, so readers do not see it, while complex questions still get it.",
+   "Incorrect: tags make the reasoning removable from what readers see, but every request still generates it, so the token and latency cost on simple lookups remains. Some models also decline prompts that ask them to write out their reasoning; the docs say to rely on thinking there.",
+   "Incorrect: a larger tier may answer complex questions without prompted reasoning, but it raises the cost of every simple lookup too. A tier change fits when a capability gap remains after technique and effort are tuned, which the stem does not show."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost"
+ },
+ {
+  "id": "2.1.3-07",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Bellows College uses Claude to write short feedback comments on student lab reports. To set the style, the prompt includes four example comments in example tags. All four examples happen to be about chemistry labs, each is exactly three sentences, and each ends with \"Great effort overall!\" Faculty report that comments on physics and biology reports now mention chemical techniques the students never used, that every comment is three sentences even when a report has six distinct problems, and that comments on failing reports also end with \"Great effort overall!\"\n\nWhich change should the team make?",
+  "choices": [
+   "Keep the examples and use native thinking at a higher effort so that Claude reasons about each report before writing",
+   "Keep the examples and add a rule that bans the phrase about great effort from the end of each comment",
+   "Remove the examples and rely on a zero-shot instruction that asks for constructive, specific feedback in a professional tone",
+   "Replace the examples with a set that varies subject, length, and closing, including a failing report with several problems"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude imitates examples closely, including features you did not intend, such as length, topic, or a recurring phrase. The docs recommend examples that are relevant, diverse, cover edge cases, and are wrapped in example tags, usually three to five. When outputs echo an accidental pattern, fix the example set rather than adding rules against each symptom.",
+  "rationale": [
+   "Incorrect: thinking improves reasoning about each report, but the copied subject, length, and closing come from the examples themselves, and thinking adds output tokens to every comment. Thinking fits when feedback quality fails on analysis, not on imitation.",
+   "Incorrect: banning the phrase fixes the closing but leaves the subject leakage and the fixed three-sentence length, and Claude may substitute another stock closing. Fix the example set that produced the patterns rather than patching each symptom.",
+   "Incorrect: dropping the examples removes the unwanted patterns but also the style guidance faculty wanted, and a generic tone instruction gives little concrete signal. Zero-shot fits when a clear instruction alone produces the desired style, which is why the team chose examples.",
+   "Correct: the examples share a subject, a length, and a closing, so Claude copied those unintended patterns. The docs ask for examples that are relevant and diverse enough that Claude does not pick up unintended patterns, and a failing report with several problems covers the key edge case."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1.4-01",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Relecloud runs a support assistant for its streaming service. Each call sends the system prompt, the current session's turns, and, for personalization, every message the customer exchanged with the assistant in the past 90 days, which averages 28,000 tokens. Most sessions are single-question lookups. An evaluation that removed the 90-day history found no change in answer quality, and calls with long histories more often drift into old, unrelated issues.\n\nWhich change should the architect make?",
+  "choices": [
+   "Send the current session's turns and stop sending the 90-day history, which the evaluation shows the task does not use",
+   "Shorten the system prompt so that the 90-day history fits more comfortably within the model's context window",
+   "Compact the 90-day history into a server-side summary before each call, so that the context keeps its key points",
+   "Cache the 90-day history with a breakpoint placed after it, so that the repeated tokens are billed at the lower cache read rate"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Everything sent in a request counts toward the context window, and more context is not automatically better: accuracy and recall degrade as token count grows. Decide what to cut by testing whether each component carries task-relevant information. Caching changes what you pay for tokens, not whether they count or distract.",
+  "rationale": [
+   "Correct: the evaluation shows the history carries no task-relevant information, and long contexts degrade recall, which matches the drifting answers. Removing it cuts about 28,000 tokens per call and improves focus, while the current session still provides the context the task needs.",
+   "Incorrect: trimming the system prompt frees room but removes instructions the task needs and keeps 28,000 irrelevant tokens. Window capacity is not the problem; the content is. Shorten a system prompt when parts of it are redundant or unused.",
+   "Incorrect: compaction keeps a long conversation inside the window by summarizing it, which fits work that depends on earlier turns. Here the history is irrelevant to the task, so summarizing it adds a sampling step and still injects old issues.",
+   "Incorrect: caching would lower the price of the repeated history, but cached tokens still occupy the context window, so the distraction remains, and each new message changes the history. Caching fits stable content that the task actually uses."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "id": "2.1.4-02",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Blue Yonder Airlines runs a baggage-policy assistant. Every call starts with the same 24,000-token prefix of tool definitions, system prompt, and policy text, followed by about 600 tokens of conversation and question. Traffic is steady at about 3,000 calls per hour, around the clock. The model in use bills 5-minute cache writes at 1.25 times the base input price, 1-hour cache writes at 2 times, and cache reads at 0.1 times. The team wants the lowest input cost without changing the content.\n\nWhich configuration should the architect choose?",
+  "choices": [
+   "A breakpoint at the end of the prefix with the 1-hour TTL, because the longer lifetime reduces how many cache writes are billed",
+   "A breakpoint on the final user message with the 5-minute TTL, so that each call caches the entire request",
+   "A breakpoint at the end of the prefix with the 5-minute TTL, for about 3,000 base-token equivalents per call instead of 24,600",
+   "No caching, because each 5-minute write costs 1.25 times base input and offsets most of the savings from reads"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Cache economics depend on how often a stable prefix repeats within the cache lifetime. A 5-minute write costs 1.25 times base input, but each read costs a fraction of base input (0.1 times on this model; some newer models are lower) and refreshes the entry at no charge, so steady traffic pays for the write about once. Choose the 1-hour TTL when reuse gaps exceed 5 minutes but stay within an hour.",
+  "rationale": [
+   "Incorrect: the 1-hour TTL suits prompts reused less often than every 5 minutes. At this cadence the 5-minute entry never expires, so both options write once, and the 1-hour write costs 2 times instead of 1.25 times. The docs advise keeping the 5-minute cache for regular cadence.",
+   "Incorrect: the final message changes on every call, so a breakpoint there writes a new entry each time at 1.25 times and never produces a read, about 30,750 base-token equivalents per call. Place the breakpoint on the last block that stays identical across requests.",
+   "Correct: at about 50 calls a minute, each read refreshes the 5-minute entry at no cost, so the prefix is written once and then read at 0.1 times: 2,400 plus 600 uncached tokens, about 3,000 base-token equivalents versus 24,600 without caching, roughly 88 percent less.",
+   "Incorrect: the write premium is paid once per cache lifetime, not on every call, and reads on this model cost one tenth of base input, so caching a stable 24,000-token prefix at this volume cuts input cost sharply. Skipping caching fits prefixes rarely repeated within the TTL."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "2.1.4-03",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lucerne Publishing's editors use a Claude assistant that loads a 30,000-token house style guide and series bible as a cached prefix. Editors send a request, then spend 8 to 15 minutes revising before the next one, and a typical session lasts two hours with about ten requests. Usage logs show cache_creation_input_tokens near 30,000 and cache_read_input_tokens of 0 on almost every request. The model bills 5-minute cache writes at 1.25 times the base input price, 1-hour writes at 2 times, and reads at 0.1 times.\n\nWhich change should the architect make?",
+  "choices": [
+   "Keep the 5-minute TTL and send a pre-warming request every 4 minutes for each active editor session",
+   "Move the style guide out of the prompt and retrieve the five most relevant sections for each request",
+   "Remove caching from the prefix, because each 5-minute write costs more than simply sending the 30,000 prefix tokens uncached",
+   "Switch the prefix breakpoint to the 1-hour TTL, so each session pays one write at 2 times and then reads at 0.1 times"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Usage fields show whether caching works: cache_creation_input_tokens on every call with no reads means entries expire or the prefix changes between requests. The 5-minute cache suits prompts reused more often than every 5 minutes, because each read refreshes it for free. When reuse gaps fall between 5 minutes and an hour, the 1-hour TTL costs more per write but turns misses into reads.",
+  "rationale": [
+   "Incorrect: pre-warming keeps a 5-minute entry alive, but it adds a billed request every few minutes for every open session, even while editors are idle, and the docs point to the 1-hour cache for longer gaps between user requests. Pre-warm to cut first-request latency.",
+   "Incorrect: retrieving sections reduces tokens per call, but the editors' work depends on the full style guide and series bible, so partial retrieval risks dropping task-relevant rules. The cost problem is cache expiry, which a longer TTL solves without removing content.",
+   "Incorrect: dropping caching beats the current misses, at about 300,000 base-token equivalents for ten requests versus 375,000, but the 1-hour TTL brings the same session to about 87,000. Uncached prefixes fit content reused less often than once an hour.",
+   "Correct: gaps of 8 to 15 minutes outlast the 5-minute TTL, so every request pays a 1.25 times write and never reads. With the 1-hour TTL, refreshed on each use, a ten-request session costs about 60,000 plus 9 times 3,000, or 87,000 base-token equivalents, instead of about 375,000."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "2.1.4-04",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Graphic Design Institute's student-services assistant handles about 50,000 calls a day. After evaluations showed answer quality falling on longer prompts, the team set a budget of 20,000 input tokens per call. A median call today contains:\n\n```\ncomponent                                  tokens\nsystem: role and rules                      1,900\nsystem: policies for all 9 campuses        11,400\ntools: 6 definitions                        2,300\nretrieved chunks: top 8                     6,200\nconversation history: last 10 turns         9,800\nuser message                                  120\ntotal                                      31,720\n```\n\nEach student is enrolled at one campus, and the nine policy sections are about equal in size. Logs show that, on average, 3 of the 8 retrieved chunks are exact duplicates of chunks already present in the history. Students often refer back to earlier turns, and the search team's evaluations show recall drops when fewer than 8 unique chunks are available.\n\nWhich two changes should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Reduce retrieval from the top 8 chunks to the top 3, which frees about 3,900 tokens on a median call",
+   "Trim the conversation history to the last 2 turns, which keeps recent context and frees about 7,800 tokens",
+   "Load the policy section for the student's own campus instead of the sections for every campus",
+   "Add cache breakpoints after the tools and the system block so that repeated tokens bill at the read rate",
+   "Skip retrieved chunks that already appear in the conversation history before adding them to the call"
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explanation": "Context optimization starts with a breakdown of what each call contains and a test of which components carry task-relevant information. Redundant content, such as material for other users or chunks repeated from history, can go without loss, while history and retrieval depth often cannot. Caching reduces cost but not the number of tokens in the window.",
+  "rationale": [
+   "Incorrect: fewer chunks would meet the budget numerically, but the search team's evaluations show recall drops below 8 unique chunks, so answers would lose supporting content. Change retrieval depth when evaluations show that a lower depth holds recall.",
+   "Incorrect: cutting history to 2 turns would meet the budget numerically, but students often refer back to earlier turns, so it removes task-relevant information. Trim history when earlier turns are rarely referenced, or summarize it when they are needed.",
+   "Correct: each student needs one campus section, so the other eight carry nothing task-relevant. Loading one section of about 1,270 tokens instead of 11,400 saves roughly 10,100 tokens and brings the median call to about 21,600, which still needs the second change to reach the budget.",
+   "Incorrect: caching lowers the price of repeated tokens, but cached prefixes still occupy the context window, so the call stays at 31,720 tokens and the quality budget is still exceeded. Caching fits when cost, not prompt length, is the constraint.",
+   "Correct: the 3 duplicate chunks, about 2,300 tokens, repeat content already in the history, so dropping them loses nothing while 8 unique chunks remain available. Combined with the campus change, the median call falls to about 19,300 tokens, under the 20,000 budget."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "id": "2.1.4-05",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Trey Research is preparing to launch a document-review agent on a Claude model that its teams have not used before. The architect must confirm that each request (system prompt, 14 tool definitions, retrieved excerpts, and conversation history) stays under a per-call budget of 60,000 input tokens, and must see which component drives the total. Another team offers per-component token counts that it measured for a similar agent on an older Claude model with a different tokenizer.\n\nWhich approach should the architect use?",
+  "choices": [
+   "Estimate each component from its character count at about four characters per token and then add a safety margin",
+   "Send each variant as a live request with cache_control set and compare the cache_read_input_tokens values that each one returns",
+   "Call the token counting endpoint with the target model for the full request and for variants that each omit one component",
+   "Reuse the other team's per-component counts, because the same text produces the same token count on every Claude model"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Analyzing context composition starts with accurate counts per component under the tokenizer of the target model. The token counting endpoint accepts system prompts, tools, images, and PDFs, returns an estimate of input tokens, is free to use within its rate limits, and does not apply caching. Recount whenever the model changes, because tokenizers can differ between models.",
+  "rationale": [
+   "Incorrect: a character heuristic ignores how the tokenizer treats code, JSON tool schemas, and other languages, and it misses tokenizer differences between models. It can give a rough early estimate, but not a reliable check against a hard budget.",
+   "Incorrect: live requests cost money, and cache_read_input_tokens reports the part of a prompt read from cache, so it does not isolate each component, and a first request writes rather than reads. Use usage fields to observe production calls, not to plan composition.",
+   "Correct: the token counting endpoint accepts the same inputs as a message, including system prompts and tools, counts under the tokenizer of the model you pass, and is free to use within its rate limits. Counting the full request and per-component variants shows both the fit and the main driver.",
+   "Incorrect: the docs warn that newer Claude models can use a tokenizer that produces substantially more tokens for the same text, and advise recounting against the model you plan to use. Shared counts fit when the model and tokenizer are the same."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/token-counting"
+ },
+ {
+  "id": "2.1.4-06",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Northwind Traders runs a pricing-audit agent. For each task it calls get_sku_record about 12 times and then compares the records in a final step. Each call returns the full 46-column warehouse record, about 7,500 tokens, and traces show that the agent reads six fields: sku, list_price, cost, promo_price, promo_end, and region. Tool results now make up about 90,000 of the 104,000 input tokens on the final calls, and accuracy on the final comparison has dropped as tasks grew. The final step needs all 12 records side by side.\n\nWhich change should the architect make?",
+  "choices": [
+   "Add a cache breakpoint after each tool result so that the growing history is read from cache on later calls",
+   "Change get_sku_record to return the six fields the agent uses by default, with an option to request the full record",
+   "Turn on server-side compaction so that the history is summarized when input tokens near a configured threshold",
+   "Turn on tool result clearing so that older get_sku_record results are cleared once more than three remain in context"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Tool results are often the largest and least curated part of an agent's context. Shaping what a tool returns, for example by filtering fields, paginating, or offering concise and detailed modes, removes tokens at the source without losing what the task needs. Clearing, compaction, and caching act after the fact and either drop information or leave the window just as full.",
+  "rationale": [
+   "Incorrect: caching makes the growing history cheaper to resend, but cached tokens still fill the context window, so the final calls stay near 104,000 tokens and the accuracy problem remains. Cache stable prefixes when cost, not context size, is the issue.",
+   "Correct: about 40 of the 46 columns carry nothing the agent uses, so returning six fields cuts each result from about 7,500 tokens to roughly 1,000 while keeping every value the comparison needs. Anthropic's tool guidance recommends high-signal, token-efficient responses with sensible defaults.",
+   "Incorrect: compaction keeps long conversations inside the window by summarizing older turns, but a summary can drop or round the exact prices the final comparison needs. It fits back-and-forth work where a summary preserves what later turns depend on.",
+   "Incorrect: tool result clearing is a light way to drop stale tool output in long agent runs, but the final step compares all 12 records, so clearing older ones removes information the task needs. Use it when processed results are not needed again."
+  ],
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+ },
+ {
+  "id": "2.1.5-01",
+  "obj": "2.1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso, Ltd. sends this request shape on every call to its contract-summary service:\n\n```python\nsystem = [\n    {\"type\": \"text\", \"text\": INSTRUCTIONS},        # 6,000 tokens, never changes\n    {\"type\": \"text\", \"text\": REFERENCE_CLAUSES},   # 9,000 tokens, never changes\n    {\"type\": \"text\", \"text\": f\"Request time: {now_iso()}\",\n     \"cache_control\": {\"type\": \"ephemeral\"}},\n]\nmessages = [{\"role\": \"user\", \"content\": contract_text}]\n```\n\nCalls arrive every few seconds. Usage shows about 15,000 cache_creation_input_tokens on every call and cache_read_input_tokens of 0.\n\nWhich change should the team make?",
+  "choices": [
+   "Move cache_control to the REFERENCE_CLAUSES block, the last block that is identical across requests",
+   "Add a top-level cache_control field for automatic caching and remove the block-level marker",
+   "Change the cache_control on the request-time block to the 1-hour TTL so the entry outlives each call",
+   "Add a second breakpoint on the user message so that the contract text is cached along with the system"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Cache hits require an identical prefix up to the breakpoint, and writes happen at the breakpoint itself. Put stable content first and place cache_control on the last block that stays the same, with timestamps, user input, and other per-request content after it. A breakpoint on a varying block pays the write premium on every call and never reads.",
+  "rationale": [
+   "Correct: the breakpoint sits on a block that changes every call, so each request writes a new entry and none is ever read. The docs say to place cache_control on the last block whose prefix is identical across requests; moving it to REFERENCE_CLAUSES caches the 15,000 static tokens for reuse.",
+   "Incorrect: automatic caching places the breakpoint on the last cacheable block, here the per-request contract text, so each call writes at a varying block and the lookback finds no earlier entry. It suits multi-turn conversations whose prefix grows from turn to turn.",
+   "Incorrect: the TTL controls how long an entry lives, but the timestamp makes every prefix different, so a longer-lived entry is never matched by a later request. The 1-hour TTL helps when an identical prefix is reused at gaps longer than 5 minutes.",
+   "Incorrect: a breakpoint on the contract text caches content that differs on every call, and the timestamp block before it still varies, so neither entry is reused. Breakpoints on dynamic content add write cost without producing reads."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "2.1.5-02",
+  "obj": "2.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. runs an agent service on several worker processes. Each request is built like this:\n\n```python\nenabled = load_enabled_tool_names(tenant)    # same names for a tenant all month\ntools = [TOOL_SPECS[name] for name in set(enabled)]\nsystem = [{\"type\": \"text\", \"text\": SYSTEM_PROMPT,    # 18,000 tokens, static\n           \"cache_control\": {\"type\": \"ephemeral\"}}]\n```\n\nFor a given tenant, requests that land on the same worker read the cache, but requests that move to another worker usually write a new 21,000-token entry. Prompt text and tool specifications are identical on every worker.\n\nWhich change should the team make?",
+  "choices": [
+   "Move the cache_control marker from the system block to the last tool definition so the tools are cached separately",
+   "Place the tool definitions after the system prompt so that tool changes no longer affect the cached system text",
+   "Build the tools list in a deterministic order, such as sorted(enabled), so each worker sends an identical tools array",
+   "Switch the system breakpoint to the 1-hour TTL so that cached entries last long enough for every worker process to reuse them"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Prompt caching matches exact prefixes in the order tools, then system, then messages, and a change in tool definitions invalidates every level after it. Anything that makes the early sections vary between requests, such as nondeterministic ordering or per-request text, defeats caching for everything that follows. Keep stable content identical and first.",
+  "rationale": [
+   "Incorrect: a breakpoint after the tools still caches a prefix that depends on tool order, so a worker with a different order misses on both the tools entry and the system entry. Separate breakpoints help when sections change at different rates, not when one section is unstable.",
+   "Incorrect: the cache prefix follows a fixed hierarchy of tools, then system, then messages, so tool definitions always precede the system prompt in the prefix. The fix is to keep the tools section stable rather than try to reorder the sections.",
+   "Correct: iteration order of a set of strings can differ between Python processes, so workers send the same tools in a different order. Tools come first in the cache prefix, and a change there invalidates the tools, system, and messages caches. A deterministic order makes the prefix identical everywhere.",
+   "Incorrect: a longer TTL keeps an entry alive, but a worker that sends a different tool order builds a different prefix and never matches it. The 1-hour TTL helps when identical prefixes are reused at gaps longer than 5 minutes."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "2.1.5-03",
+  "obj": "2.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "First Up Consultants runs an advisory assistant for client teams. Each request contains, in order: tool definitions (2,500 tokens, changed quarterly), a system prompt with firm guidance (14,000 tokens, changed monthly), a client briefing pack (20,000 tokens, refreshed each morning per client), and the conversation. Consultants often pause 10 to 40 minutes between questions. The team wants cached content to survive those pauses, wants the conversation itself written at the lower 5-minute write price, and wants the firm guidance still read from cache after a client's briefing pack is refreshed.\n\nWhich breakpoint plan should the architect use?",
+  "choices": [
+   "1-hour breakpoints at the end of the system prompt and of the briefing pack, plus a 5-minute breakpoint on the latest message",
+   "Breakpoints at the end of the tools, the system prompt, and the briefing pack, plus one on each consultant message",
+   "One 1-hour breakpoint on the latest message, because the lookback finds earlier content and caches the whole prefix",
+   "5-minute breakpoints at the end of the system prompt and of the briefing pack, plus a 1-hour breakpoint on the latest message"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Use up to 4 breakpoints to give sections that change at different rates their own cache entries, so a change in a later section does not force rewriting earlier ones. The default lifetime is 5 minutes, refreshed on each use, with a 1-hour option at a higher write price for longer gaps. When mixing TTLs, 1-hour entries must come before 5-minute entries.",
+  "rationale": [
+   "Correct: separate breakpoints give the guidance and the briefing pack their own entries, so a morning pack refresh still reads the guidance from cache. The 1-hour TTL covers 10 to 40 minute pauses, and placing it before the 5-minute breakpoint follows the rule that longer TTLs come first.",
+   "Incorrect: the API allows up to 4 cache breakpoints per request, and three section breakpoints plus one on each consultant message exceed that limit as the conversation grows. Multiple breakpoints fit sections that change at different rates, within the limit.",
+   "Incorrect: a single breakpoint writes one entry for the whole prefix, so a refreshed briefing pack forces a rewrite of the guidance too, and the conversation is written at the 1-hour price. The lookback reads entries earlier requests wrote; it does not create entries for content behind the breakpoint.",
+   "Incorrect: 5-minute entries for the guidance and the pack expire during 10 to 40 minute pauses, and the docs require 1-hour entries to appear before any 5-minute entries in a request, so this layout reverses the required order. Use 5-minute entries for content reused within minutes."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "2.1.5-04",
+  "obj": "2.1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fourth Coffee's menu assistant sends a 700-token system prompt marked with cache_control, followed by a first user turn that holds a 3,200-token product catalog block, identical on every call, and then the customer's question. The documented minimum cacheable prompt length for the model in use is 1,024 tokens. Calls arrive every few seconds, one after another, yet usage shows cache_creation_input_tokens and cache_read_input_tokens both at 0, and no error is returned.\n\nWhich change should the team make?",
+  "choices": [
+   "Wait for the first response to begin before sending later calls, because concurrent calls cannot read a new entry",
+   "Switch the system prompt breakpoint to the 1-hour TTL so that the entry is kept long enough to register reads",
+   "Add a breakpoint on the customer's question as well, so that each request creates two separate cache entries instead of one",
+   "Move the breakpoint to the end of the catalog block so the cached prefix is about 3,900 tokens and meets the minimum"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The docs list a minimum cacheable prompt length per model; shorter prefixes are processed without caching, with no error, and both cache fields in usage stay at 0. When a marked prefix is too short, move the breakpoint later, to the end of a longer stable section. Read the usage fields to diagnose: writes without reads point to a varying prefix or expiry, while zeros point to the minimum.",
+  "rationale": [
+   "Incorrect: a cache entry becomes available when the first response starts, which matters for bursts of parallel calls, but those calls would still show writes. Here the calls are sequential and both counters are 0 on every call, the signature of a prefix below the minimum.",
+   "Incorrect: the TTL sets how long an entry lives, but a 700-token prefix below the minimum is never written, so there is nothing to keep. The 1-hour TTL helps when entries are written and then expire between uses.",
+   "Incorrect: the customer's question changes every call, so a breakpoint there writes a new entry each time and never reads it, while the 700-token system entry still falls below the minimum. Breakpoints belong at the end of stable content.",
+   "Correct: prefixes shorter than the model's minimum cacheable length are processed without caching even when marked, and no error is returned, which matches both usage fields at 0. Placing the breakpoint at the end of the stable catalog block caches about 3,900 tokens, above the 1,024-token minimum."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "2.1.5-05",
+  "obj": "2.1.5",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Contoso Pharmaceuticals has five product teams whose Claude API applications each paste the same 4,000-token block of regulatory-writing guidance, plus 40,000 tokens of reference tables, into their system prompts. The copies have drifted apart, and most requests never touch the tables. The applications already use the code execution tool, and the five teams work in the same Claude API workspace. The compliance group wants one maintained version that every team picks up and that consumes context when a request needs it.\n\nWhich two actions should the architect take? Each correct answer presents part of the solution.",
+  "choices": [
+   "Put the guidance and tables in a CLAUDE.md file in each team's repository, so that the applications load them at startup",
+   "Package the guidance as a custom Agent Skill uploaded through the Skills API, with a description of what it covers and when to use it",
+   "Keep the guidance and tables in each system prompt and add a cache breakpoint after them, so repeated tokens bill at the read rate",
+   "Store the reference tables as separate files inside the Skill and point to them from SKILL.md, so they load when a request needs them",
+   "Upload the Skill as a zip file in claude.ai settings, so that the five API applications pick up the maintained version"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Agent Skills package reusable instructions, scripts, and reference files once, so teams stop copying guidance into every prompt. Progressive disclosure keeps context lean: metadata is always loaded, SKILL.md loads when the Skill is triggered, and bundled files load only when read. Sharing depends on the surface: API uploads are workspace-wide, Claude Code Skills live in personal or project folders or plugins, and custom Skills do not sync between surfaces.",
+  "rationale": [
+   "Incorrect: CLAUDE.md files give Claude Code sessions persistent project instructions; a Messages API application does not load them, and five repositories would still mean five copies. Use CLAUDE.md for team conventions in Claude Code.",
+   "Correct: a custom Skill packages the guidance once, and Skills uploaded through the API are shared workspace-wide, so all five teams use one maintained version. Until a request matches the description, only the Skill's name and description occupy context, about 100 tokens.",
+   "Incorrect: caching lowers the price of repeated prompt tokens, but the five copies would keep drifting, and every request would still carry 44,000 tokens in its context window. Caching fits stable content that each request actually uses.",
+   "Correct: Skills use progressive disclosure: SKILL.md loads when the Skill triggers, and bundled files load only when Claude reads them, so 40,000 tokens of tables cost nothing on the many requests that never need them. Large reference material belongs in separate files.",
+   "Incorrect: custom Skills do not sync across surfaces, so a Skill uploaded in claude.ai is not available to the API and must be uploaded there separately. claude.ai uploads fit Skills that people use in the Claude apps."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "id": "2.1.5-06",
+  "obj": "2.1.5",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Adatum Corporation's research agent places cache breakpoints at the end of the tools (1,100 tokens), at the end of the system prompt (40,000 tokens), and on the latest message. The orchestrator turns the web search tool on for some steps and attaches screenshots in others. A trace from one session:\n\n```\nstep  web_search  image_in_prompt  cache_read  cache_creation\n4     off         no               46,300      900\n5     off         yes              41,100      6,400\n6     on          yes              1,100       52,000\n7     off         yes              41,100      13,200\n8     off         yes              54,300      1,100\n```\n\nThe team wants to stop the large rewrites without giving up web search or screenshots.\n\nWhich change should the architect make?",
+  "choices": [
+   "Switch the system prompt breakpoint to the 1-hour TTL, so that the system entry survives the steps in which the web search setting changes",
+   "Keep the web search tool enabled on every step and steer when to search through instructions, so the system entry stays valid",
+   "Move the system prompt breakpoint ahead of the tools, so that the system entry no longer depends on the web search setting",
+   "Stop attaching screenshots and describe them in text instead, because adding images invalidates the cached system prompt"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Cache invalidation follows the prefix hierarchy and depends on what changed: tool definition changes invalidate everything, a web search or citations toggle invalidates the system and message caches, and tool_choice or image changes invalidate the message cache. Read cache_read and cache_creation per step to see which level was lost. Keep request-shaping settings constant within a session when a rewrite is expensive.",
+  "rationale": [
+   "Incorrect: the TTL controls how long an entry lives, not whether a configuration change invalidates it, so step 6 would still rewrite the system entry and step 7 the message history. The 1-hour TTL helps when gaps between requests exceed 5 minutes.",
+   "Correct: the docs list a web search toggle as invalidating the system and message caches while the tools cache survives, which matches step 6 rewriting about 52,000 tokens and step 7 rewriting the history again. Keeping the tool on for every step removes the toggle, so the 40,000-token system entry stays valid.",
+   "Incorrect: the cache prefix order is fixed as tools, then system, then messages, so a breakpoint cannot place the system prompt ahead of the tools. Order the content within each section so that stable material comes first.",
+   "Incorrect: adding or removing an image invalidates the message cache but leaves the tools and system caches intact, which is why step 5 still read 41,100 tokens. Screenshots cost a modest messages rewrite, not the large one. Remove images when message rewrites dominate cost."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "2.1.6-01",
+  "obj": "2.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Margie's Travel runs a trip-planning assistant in which a customer and Claude refine a multi-country itinerary over long sessions, often several hours of back-and-forth. Tool results are small availability lookups, thinking blocks are a small share of the context, and nothing needs to carry over to future trips. Long sessions now approach the context window limit, and the quality of later answers drops as the conversation grows.\n\nWhich context strategy should the architect use?",
+  "choices": [
+   "The memory tool, which lets Claude save itinerary decisions to files that persist into later conversations",
+   "Compaction, which replaces older turns with a summary that Claude writes as the conversation nears the limit",
+   "Tool result clearing, which replaces older tool results with placeholders once the context passes a threshold",
+   "Thinking block clearing, which removes thinking blocks from earlier turns to recover context window space"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Pick the lifecycle tool by what fills the context and what must survive. Compaction summarizes older conversation as it nears the limit and suits long back-and-forth sessions; context editing clears specific content such as stale tool results or old thinking; the memory tool persists information across sessions. Many long-running agents combine compaction with memory.",
+  "rationale": [
+   "Incorrect: the memory tool persists information across conversations in files your application stores, which fits work that spans sessions. Nothing here carries over to later trips, and memory alone does not shrink the current conversation.",
+   "Correct: the bulk of the context is the conversation itself, and compaction keeps a long conversation inside the window and the active context small by replacing older turns with a server-written summary, which preserves the flow of extensive back-and-forth work.",
+   "Incorrect: tool result clearing is the lightest-touch option when stale tool output dominates, but here the tool results are small lookups, so clearing them recovers little space. Choose it for agents whose context fills with large, already-processed tool results.",
+   "Incorrect: thinking block clearing recovers space when retained thinking is a large share of the context, but here it is a small share, so the conversation would still approach the limit. It also lets you trade reasoning continuity for space."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/compaction"
+ },
+ {
+  "id": "2.1.6-02",
+  "obj": "2.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. uses a Claude agent to migrate about 300 internal services to a new deployment platform. A scheduler starts a new conversation each night with a fresh context, and each run works through as many services as it can in two hours. Recent runs spend their first 40 minutes re-reading repositories to work out which services are already done, and two services were migrated twice. Company policy requires that agent data stay in VanArsdel, Ltd. storage.\n\nWhich approach should the architect add?",
+  "choices": [
+   "A higher effort level for the first step of each run, so that Claude reasons more carefully about the current state of each repository",
+   "Tool result clearing, so that repository contents read early in each run are cleared once newer results exist",
+   "Server-side compaction, so that each nightly conversation is summarized when its input nears a token threshold",
+   "The memory tool backed by company storage, with a progress log and checklist that each run reads first and updates last"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Context resets between sessions erase everything not stored elsewhere. The memory tool lets Claude write and read files in a /memories directory that your application backs with its own storage, and Claude checks that directory before starting a task. For multisession work, set up a progress log and feature checklist deliberately, read them at the start of each session, and update them before it ends.",
+  "rationale": [
+   "Incorrect: more effort can improve reasoning about what the agent reads, but each run would still re-read repositories to rebuild state that the previous run already knew. The problem is missing persistence across runs, not reasoning depth.",
+   "Incorrect: clearing old tool results frees space within a run but does nothing to tell the next run which services are done, which is where the lost 40 minutes and the duplicate migrations come from. It fits long runs dominated by stale tool output.",
+   "Incorrect: compaction keeps a single long conversation inside the context window, but each nightly run is a new conversation, so a summary from one run does not reach the next. Compaction fits sessions that outgrow the window while they run.",
+   "Correct: each run starts with a fresh context, so state must persist outside it. The memory tool stores files in storage the company controls, Claude checks the memory directory before starting, and the multisession pattern of a progress log and checklist, updated at session end, prevents rework and duplicates."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "id": "2.1.6-03",
+  "obj": "2.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Consolidated Messenger's incident agent runs four steps, each as a separate API call with its own short context: (1) classify the alert into one of 12 types, (2) plan a remediation that spans several systems, (3) run a list of routine status checks with tools, and (4) write a short incident summary. Classification must return within 1 second. Evaluations show that remediation plans produced at medium effort miss dependencies in 18 percent of incidents, versus 4 percent at high effort. The team wants to minimize cost and latency everywhere else.\n\nWhich effort allocation should the architect choose?",
+  "choices": [
+   "Low effort for classification, status checks, and the summary, and high effort for the remediation plan",
+   "Medium effort for each of the four steps, as a balanced default that keeps cost and latency moderate",
+   "High effort for each of the four steps, so that every call gets deep reasoning and the remediation plan quality holds",
+   "Low effort for each of the four steps, with a request to think carefully added to the planning prompt"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Effort is soft guidance for how many tokens Claude spends across thinking, tool calls, and text, so allocate it per step: low for classification and routine work, higher for planning and complex reasoning. When steps run as separate calls, varying effort costs nothing extra. Within one cached conversation, a top-level effort change can invalidate the cache, so vary it across workloads instead.",
+  "rationale": [
+   "Correct: the docs describe low effort for simpler tasks that need the best speed and lowest cost, and high effort for complex reasoning. Because each step is its own call, effort can differ per step without breaking a shared cache, so the plan gets high effort while the other steps stay fast and cheap.",
+   "Incorrect: medium is a reasonable default, but evaluations show medium plans miss dependencies in 18 percent of incidents, versus 4 percent at high, and medium still spends more than needed on the simple steps. A single level ignores how much the steps differ.",
+   "Incorrect: high effort meets the plan's quality bar, but it spends more tokens and time on classification, routine checks, and the summary, which risks the 1-second classification target and raises cost. One high level fits when nearly every step is complex.",
+   "Incorrect: prompting Claude to think carefully can encourage reasoning at low effort, but effort is the calibrated control, and the evaluations tie the quality gain to high effort. Low effort plus a nudge fits when latency rules out raising effort on that step."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ },
+ {
+  "id": "2.1.6-04",
+  "obj": "2.1.6",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Proseware, Inc. runs a refactoring agent in one long conversation with a 70,000-token cached prefix. To save tokens, the harness sets the top-level effort to high for planning turns and to low for the mechanical edits that follow each plan, switching back and forth about 30 times per task. Each mechanical edit is fully specified by the plan (file, location, and replacement). Usage shows cache_creation_input_tokens near the full prefix size after every switch, and total input cost rose by about 40 percent. Planning turns must keep running at high effort, and the team uses only generally available API features.\n\nWhich change should the architect make?",
+  "choices": [
+   "Keep switching effort between turns but move the prefix breakpoint to the 1-hour TTL so the entry lasts the whole task",
+   "Keep effort constant at high and turn thinking off for the mechanical edit turns, so that those particular turns use fewer tokens",
+   "Keep the main conversation at a constant high effort and send the edits to a separate worker conversation at low effort",
+   "Keep effort constant at low for the whole conversation and add a request to think carefully to each planning turn"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Effort and thinking settings are part of the rendered prompt, so changing them between requests in a cached conversation can invalidate the cache. Allocate effort by workload: hold one level for each long cached conversation and route steps that need a different level to their own calls or subagents. A per-message effort change, in beta on some models, is the documented way to switch levels inside a cached conversation. Lower effort fits fully specified, routine work; higher effort fits planning and complex reasoning.",
+  "rationale": [
+   "Incorrect: the TTL controls how long an entry lives, not whether a changed effort value matches it, so every switch would still miss and rewrite the prefix. The 1-hour TTL helps when identical prefixes are reused at gaps longer than 5 minutes.",
+   "Incorrect: changing the thinking configuration between requests also invalidates cache breakpoints, so this swaps one kind of miss for another. Different thinking settings fit separate workloads, not alternating turns of one cached conversation.",
+   "Correct: the resolved effort level is rendered into the prompt, so changing the top-level value mid-conversation can invalidate cached prefixes. The docs advise varying effort across workloads rather than within a cached conversation; fully specified edits can run in their own low-effort context while planning keeps its cache.",
+   "Incorrect: a constant level does preserve the cache, but planning must stay at high effort, and a prompt nudge is a wording-sensitive substitute for the calibrated control. Hold effort low throughout when evals show planning quality holds at low."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ },
+ {
+  "id": "2.1.6-05",
+  "obj": "2.1.6",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Tailwind Traders runs a data-quality agent that audits each product feed in a single long session. It reads the feed in 5,000-token pages, checks every page, and records findings. A trace near the end of a large feed shows this context composition:\n\n```\ncomponent                           tokens\nsystem prompt and tools              6,000\nuser instructions                      800\nassistant findings and reasoning    18,000\ntool results (feed pages)          142,000\nthinking blocks                      4,000\n```\n\nPages are not needed after they are checked, but the agent's findings must stay word for word for the final report, and every page must be checked. Feeds are re-audited monthly, and the next audit must start from the issues found this month.\n\nWhich two context strategies should the architect combine? Each correct answer presents part of the solution.",
+  "choices": [
+   "Lower the effort level so that the agent makes fewer tool calls and reads fewer pages per feed",
+   "Clear thinking blocks from earlier turns so that the context recovers space during long audits",
+   "Give the agent the memory tool so that it records open issues in files that the next monthly audit reads first",
+   "Clear older tool results by rule as the context grows, keeping the most recent pages and leaving the findings untouched",
+   "Compact the session on a token threshold so that older turns, including the findings, are replaced by a summary"
+  ],
+  "answer": [
+   2,
+   3
+  ],
+  "explanation": "Choose context strategies by composition and by what must survive. When stale tool results dominate and Claude's own turns must stay exact, clearing old tool results is the lightest fix; when state must outlast the session, add the memory tool. Context editing and memory pair well, because Claude is warned to save what matters before results are cleared.",
+  "rationale": [
+   "Incorrect: lower effort does mean fewer and terser tool calls, but an audit that must check every page cannot skip pages to save context, so coverage and quality would fall. Lower effort fits routine work where fewer calls do not reduce coverage.",
+   "Incorrect: thinking block clearing recovers space when retained thinking is large, but thinking is about 4,000 tokens here, so clearing it barely moves the total. It fits sessions where thinking accumulates into a major share of the context.",
+   "Correct: the next audit is a new session, so open issues must persist outside the context. The memory tool stores files the team controls, Claude checks memory before starting, and with context editing Claude gets a warning to save important information before tool results are cleared.",
+   "Correct: tool results are 142,000 of about 171,000 tokens and are not needed once checked. Tool result clearing replaces old results with placeholders while keeping recent ones and Claude's own turns, so the findings stay verbatim. Anthropic describes it as one of the lightest-touch ways to manage agent context.",
+   "Incorrect: compaction would also shrink the context, but it summarizes older turns, including the findings, which must stay word for word for the report. Compaction fits long back-and-forth work where a summary preserves what later turns need."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "id": "2.1.6-06",
+  "obj": "2.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Wingtip Toys runs an order-support orchestrator that dispatches subagents, each of which looks up one order record and returns three fields. The orchestrator plans at high effort. The subagents run at the model's default effort, and traces show them writing plans before acting, making extra confirmation tool calls, and returning long summaries, which pushes the end-to-end response past its 3-second target. Lookup accuracy is already 100 percent on the evaluation set.\n\nWhich change should the architect make?",
+  "choices": [
+   "Set the orchestrator to low effort so that the whole pipeline spends fewer tokens on each request",
+   "Turn on compaction for the subagents so that their context stays small during each lookup",
+   "Set the subagents to high effort so that they finish each lookup in fewer, more decisive, and better reasoned steps",
+   "Set the subagents to low effort, which suits simple tasks that need the best speed and lowest cost"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Effort controls how many tokens Claude spends on a response, including thinking, tool calls, and text. Lower effort produces fewer, terser tool calls and suits simple subagent work, while higher effort suits planning and complex reasoning. Allocate effort per role or step, and confirm on evals that quality holds at the lower level.",
+  "rationale": [
+   "Incorrect: lowering the orchestrator's effort saves tokens but risks the planning quality that the high setting protects, and the delay comes from the subagents' verbose behavior. Lower the orchestrator only if evals show its plans hold at that level.",
+   "Incorrect: compaction summarizes a conversation that nears the context window limit, but each lookup is short, so there is nothing to compact, and the verbose plans and extra calls would remain. Compaction fits long sessions.",
+   "Incorrect: higher effort tends to add tool calls, explain plans before acting, and produce detailed summaries, the behaviors already causing the delay. High effort fits complex reasoning and agentic tasks where quality needs the extra tokens.",
+   "Correct: the docs list low effort for simpler tasks that need the best speed and lowest cost, such as subagents, and note that lower effort means fewer tool calls, no preamble, and terse confirmations. Accuracy is already at 100 percent, so the slow, verbose behavior is pure overhead."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ }
+]
