@@ -64,9 +64,25 @@ Context Protocol (MCP). The candidate:
   `tool_choice`, `stop_reason`, Message Batches API), Claude Agent SDK (agent
   loop, `AgentDefinition`, subagents, hooks, sessions), Claude Code (CLAUDE.md,
   `.claude/rules/`, skills, slash commands, subagents, hooks, plan mode, `-p`),
-  Model Context Protocol (tools, resources, `isError`). The subagent tool is now
-  named **Agent** in the documentation (Task is still accepted as an alias): do
-  not make a question depend on the tool name.
+  Model Context Protocol (tools, resources, `isError`).
+- **Where the current docs differ from the guide (checked December 2026), follow
+  the docs:**
+  - the subagent tool is now named **Agent** (Task is still accepted as an
+    alias): do not make a question depend on the tool name;
+  - `allowedTools` (Agent SDK) and skill `allowed-tools` pre-approve tools, they
+    do not restrict them; a subagent's `tools` list and skill
+    `disallowed-tools` restrict;
+  - `/memory` lists and opens memory files; `/context all` shows which memory
+    files loaded;
+  - `claude -p` loads CLAUDE.md unless `--bare` is passed, and the docs say
+    `--bare` may become the default for `-p`: re-check questions that rely on
+    CI reading CLAUDE.md;
+  - forced `tool_choice` (`any` or a named tool) is rejected by some current
+    models and with extended thinking: say "a model that supports forced tool
+    use" where it matters;
+  - MCP protocol errors cover unknown tools, malformed requests and server
+    errors; invalid input and business failures are tool execution errors with
+    `isError: true`.
 - **Out of scope (from the guide):** fine-tuning, API authentication and billing,
   hosting MCP servers, model internals and training, embeddings and vector
   databases, computer use, vision, streaming, rate limits and pricing

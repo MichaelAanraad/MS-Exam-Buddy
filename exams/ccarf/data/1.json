@@ -454,6 +454,54 @@
   "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
  },
  {
+  "id": "1.2-n01",
+  "obj": "1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer productivity agent built with the Claude Agent SDK lets its coordinator decide how many code search subagents to start for each request. Traces show that a simple question such as 'Which file sets the retry limit for the payment client?' often starts six or more subagents and takes minutes, while broad requests such as auditing error handling across 40 services do benefit from many parallel subagents. The coordinator's system prompt describes each subagent's specialty and the output format it must return. Which change should you make?",
+  "choices": [
+   "Limit the coordinator in code to two subagents per request, so that a simple question can never start more than two.",
+   "Give every subagent a lower turn limit, so that the extra subagents on a simple question finish and return sooner.",
+   "Add rules to the coordinator prompt that scale subagent count to the request: one for a lookup, many for an audit.",
+   "Put a separate classifier model in front of the coordinator that labels each request as simple or broad before it plans."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The coordinator already chooses how many subagents to start, but nothing tells it how much effort a request deserves, and agents judge that poorly on their own. Scaling rules in its prompt, such as one subagent with a few tool calls for a lookup and many subagents with divided responsibilities for an audit, keep the choice dynamic while calibrating it. A fixed cap of two stops the waste on lookups, but it also throttles the broad audits that benefit from many parallel subagents.",
+  "rationale": [
+   "Incorrect: a hard cap cuts the waste on lookups, but it also throttles the 40-service audits, because a fixed number cannot tell the two kinds of request apart. A cap fits as a safety limit against runaway spawning, set well above what legitimate requests need.",
+   "Incorrect: a lower turn limit shortens each subagent run, but a simple question still starts six or more subagents, and the broad audits get cut off with partial results. A turn limit fits when individual subagents keep working long after their own task is done.",
+   "Correct: the coordinator keeps deciding per request, but its prompt now says how effort should scale, so a lookup gets one subagent and an audit still gets many. Anthropic embedded scaling rules like these in the prompts of its own multi-agent research system for the same reason.",
+   "Incorrect: a classifier adds another model and another step before any work starts, while the coordinator already sees the full request and only lacks guidance on effort. A separate classifier fits when requests must be routed before the coordinator runs, for example to entirely different pipelines."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.2-n02",
+  "obj": "1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "An on-call assistant built with the Agent SDK investigates production incidents. Its coordinator delegates to a logs subagent, a deployments subagent and a metrics subagent, and each subagent has its own post_update tool that writes its findings straight to the incident channel. Responders complain about a stream of partial messages that sometimes contradict each other: in one incident, the deployments subagent blamed a release that, according to the metrics subagent, went out after the error spike began. Responders want one update per investigation round, with conflicting findings resolved or clearly flagged before anyone sees them. How should you change the design?",
+  "choices": [
+   "Have each subagent read the incident channel before it posts, and leave out or correct anything that conflicts with an earlier message.",
+   "Remove post_update from the subagents, have them return their findings to the coordinator, and let it post one reconciled update.",
+   "Keep the separate messages, and have each subagent add its name and a confidence score so that responders can weigh the findings.",
+   "Add a summary subagent that reads the channel after each round and posts a combined message below the other subagents' messages."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "In a hub-and-spoke design the coordinator receives every subagent's findings, so it can compare them, resolve or flag the conflict between the release time and the error spike, and post a single update per round. A summary subagent also produces a combined message, but the partial and conflicting messages still reach responders first, which is exactly what they want to stop.",
+  "rationale": [
+   "Incorrect: each subagent still posts on its own, the order of posting decides which finding wins, and a wrong earlier message stays in the channel. Checking the channel before posting fits when duplicate posts are the only problem and the findings never conflict.",
+   "Correct: routing all findings through the coordinator gives one place that sees every result, reconciles conflicts such as a release that followed the spike, and controls what responders receive, which yields one update per round.",
+   "Incorrect: labels show where each finding came from, but responders still get several messages per round and must settle the contradictions themselves, and a self-reported confidence score is a poor signal of which finding is right. Source labels fit inside a consolidated update, as attribution for each finding.",
+   "Incorrect: a combined message helps, but the partial and conflicting messages still appear first, so responders see more messages per round, not fewer. A summary step fits when only the summary is posted and the raw findings stay out of the channel, which is what routing through the coordinator achieves."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
   "id": "1.1.1-04",
   "obj": "1.3",
   "difficulty": "easy",
@@ -961,6 +1009,30 @@
   "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
  },
  {
+  "id": "1.4-n01",
+  "obj": "1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A support agent for an internet provider receives this message: 'I was charged twice in October, the replacement router you shipped last week has not arrived, and I want to know if my plan covers calls abroad.' The current agent investigates only the first concern, replies, and leaves the customer to raise the other two again. The team wants a single reply that resolves all three, and the second charge may be the shipping fee for the router. How should the agent handle messages like this?",
+  "choices": [
+   "Answer the concerns one at a time, confirming each one with the customer before starting work on the next one.",
+   "Split the message into its concerns, investigate them in parallel with shared customer context, and send one reply.",
+   "Start a separate investigation for each concern, each without knowledge of the others, and send a reply per concern.",
+   "Pass the whole message to the specialist subagent for the first concern and let it decide how to handle the other two."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Decomposing the message into distinct items, investigating them in parallel with the same customer context and then synthesizing one answer resolves everything in a single reply and lets the agent connect the second charge to the router shipment. Separate investigations without shared context also run in parallel, but they cannot see that link and they produce three replies instead of one.",
+  "rationale": [
+   "Incorrect: handling one concern per round trip is the behavior the team wants to fix, since the customer waits for each step and gets several replies. A sequential approach fits when a later concern depends on the customer's answer to an earlier one.",
+   "Correct: the agent turns the message into three items, investigates them at the same time with the same verified customer details, and combines the findings, so the possible link between the second charge and the router shipment is seen and the customer gets one complete answer.",
+   "Incorrect: isolated investigations run in parallel but do not share the customer context, so none of them can relate the second charge to the router shipping fee, and the customer receives three separate replies. Fully independent runs fit only when the concerns are unrelated and separate answers are acceptable.",
+   "Incorrect: a billing specialist is not set up to investigate a missing shipment or a plan question, and leaving the split to it hides the decomposition from the coordinator. Handing a message to one specialist fits when it contains a single concern."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
   "id": "1.1.1-02",
   "obj": "1.5",
   "difficulty": "medium",
@@ -1319,6 +1391,78 @@
    "Incorrect: Adaptive planning for everything puts at risk the stable structure the analysts want for quarterly briefings and adds cost where fixed subtasks already work. Full adaptivity fits when nearly all questions are open-ended.",
    "Incorrect: Extra fixed subtasks must still be predicted in advance and add cost to every run, and the next open question will raise causes nobody listed. Extending a fixed list fits small, known variation.",
    "Incorrect: Without a coordinator plan no agent owns the overall scope, which leads to duplicated work and gaps, and budgets end runs at arbitrary points. Free exploration fits small, single-agent research."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.6-n01",
+  "obj": "1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer asks Claude Code to add type hints throughout a legacy Python service of about 400 modules. The service has no documentation and few tests, nobody knows which modules are central and which are dead code, and some modules build classes at runtime, so their dependencies only show up when someone traces them. How should Claude decompose this task?",
+  "choices": [
+   "Write a complete plan for all 400 modules before changing any code, and then follow that plan without revising it.",
+   "Start one subagent per module, so that all 400 modules get their type hints in parallel within a single run.",
+   "Run the same fixed chain on every module in alphabetical order: read the file, add the hints, then check the types.",
+   "Map the modules and their dependencies, start with the most-used ones, and revise the plan as dependencies turn up."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "This is an open-ended task: which modules matter, and in which order they can be typed, only becomes clear as Claude explores. Mapping the structure first, starting with the high-impact modules and letting the plan adapt as runtime dependencies turn up is dynamic decomposition. A complete plan written up front looks thorough, but it rests on guesses about dependencies that nobody has traced yet.",
+  "rationale": [
+   "Incorrect: a plan fixed before anyone has traced the runtime dependencies is built on guesses, and refusing to revise it means every surprise either breaks the plan or gets ignored. A complete up-front plan fits when the codebase is well understood and the scope is known.",
+   "Incorrect: one subagent per module spends effort on dead code, ignores which modules matter most, and lets each subagent type shared classes without knowing how other modules use them. Fanning out per module fits a mechanical change to independent files whose scope is already known.",
+   "Incorrect: a fixed chain treats every module the same and in an order that ignores importance and dependencies, so dead code gets as much effort as core modules. Prompt chaining fits predictable work where the same steps apply to every item.",
+   "Correct: mapping first shows which modules are central, starting there puts effort where it has the most impact, and revising the plan as runtime dependencies turn up lets the subtasks follow what is discovered."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.6-n02",
+  "obj": "1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Your CI pipeline reviews each pull request with Claude by running one prompt per changed file, and each prompt sees only its own file. The per-file feedback is detailed and consistent. In a recent pull request, however, one file in the core package renamed a field in a shared data class, while two changed files in the billing package still read the old field name, and no review comment flagged it. Pull requests in this repository often change 20 or more files. How should you change the review?",
+  "choices": [
+   "Keep the per-file prompts and add a separate pass that checks how the changes in different files fit together.",
+   "Replace the per-file prompts with one prompt that reviews the complete diff of the pull request in a single pass.",
+   "Give every per-file prompt the full diff of the pull request as extra context, in addition to its own file.",
+   "Group the changed files by directory and review each directory in one prompt instead of one prompt per file."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The per-file passes work and should stay; what is missing is a step that looks across files, such as a renamed field and the code that still reads it. A separate cross-file integration pass catches these issues without putting 20 or more files into every prompt. A single pass over the whole diff could see across files, but with this many files it dilutes attention and loses the consistent depth that the per-file prompts provide.",
+  "rationale": [
+   "Correct: this chains the review: local per-file analysis stays as it is, and a separate integration pass examines interfaces and data flow between the changed files, which is where the renamed field went unnoticed.",
+   "Incorrect: one pass over 20 or more files spreads attention thin, so per-file depth and consistency drop, which trades a working step for a known problem. A single pass fits small pull requests of two or three files.",
+   "Incorrect: putting the full diff into every prompt multiplies the input size and reintroduces attention dilution, while each prompt is still asked to review its own file. Extra context per file fits small pull requests where the full diff is short.",
+   "Incorrect: grouping by directory lets one prompt see files that sit together, but the renamed field is in the core package and its readers are in billing, so the mismatch still falls between prompts, and large directories bring back attention dilution. Directory grouping fits when related changes usually stay within one package."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.6-n03",
+  "obj": "1.6",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "To make reviews smarter, a team replaced its fixed review chain with an orchestrator that reads each pull request and decides which review subtasks to run. Repository policy requires every pull request to be checked for correctness, security, test coverage and API compatibility, and the team compares review results across pull requests every week. Orchestrator logs from last week:\n\n```\nPR 311 (3 files):  subtasks = [correctness]\nPR 318 (21 files): subtasks = [correctness, security, tests, api_compat]\nPR 322 (4 files):  subtasks = [correctness, tests]\n```\n\nA security flaw in PR 322 reached production. How should you restructure the review?",
+  "choices": [
+   "Keep the orchestrator and add an instruction that it must include a security subtask for every pull request, whatever its size.",
+   "Return to a fixed chain that checks the four aspects file by file and then runs a cross-file pass on every pull request.",
+   "Keep the orchestrator and add an evaluator that checks each plan for missing aspects and sends it back for planning again.",
+   "Replace the orchestrator with one prompt per pull request that checks all four aspects across every changed file at once."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The logs show the orchestrator trimming the review for small pull requests, but policy fixes the same four aspects for every pull request, so there is nothing to plan: this is a predictable, multi-aspect review that a fixed chain covers the same way every time, which also keeps the weekly comparison meaningful. An instruction about security is still prompt-based guidance and leaves tests and API compatibility to the orchestrator's judgment, as PR 311 shows. One prompt for the whole pull request would fix coverage but dilutes attention on pull requests as large as PR 318.",
+  "rationale": [
+   "Incorrect: a prompt rule may bring back the security check most of the time, but it is not guaranteed, and the logs show tests and API compatibility being dropped as well. An instruction like this fits when the subtasks truly vary and only one aspect needs extra emphasis.",
+   "Correct: a fixed chain runs all four required checks per file and then an integration pass across files on every pull request, so coverage no longer depends on how small a change looks and results stay comparable week to week.",
+   "Incorrect: an evaluator loop can catch a missing aspect, but it adds a model call and a retry to recreate a plan that is the same for every pull request. An evaluator-optimizer loop fits when the plan genuinely differs per input and clear criteria exist for judging it.",
+   "Incorrect: a single prompt does run all four checks every time, but for a pull request like PR 318 with 21 files it spreads attention thin, so depth varies between files and issues are missed. A single pass fits small pull requests of a few files."
   ],
   "ref": "https://www.anthropic.com/engineering/building-effective-agents"
  },

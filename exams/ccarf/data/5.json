@@ -148,6 +148,30 @@
   "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
  },
  {
+  "id": "5.1-n01",
+  "obj": "5.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A support agent built on the Messages API replaces older turns with a summary once a session passes 20 turns. To protect key numbers, the application also keeps a case-facts block at the top of every request: a flat list of each amount, date, order number and status mentioned so far. In one long session, the customer raised a refund for order 7731 (EUR 64.00, approved) and a missing item on order 7745 (EUR 18.50, under investigation). Later, the agent told the customer that the EUR 18.50 refund for order 7731 had been approved. At that turn, the case-facts block listed every order number, amount and status correctly. What is the most effective fix?",
+  "choices": [
+   "Instruct the summarizer to copy every amount, order number and status into the summary verbatim instead of paraphrasing them.",
+   "Raise the summarization threshold from 20 to 40 turns so that the original messages stay in the context for longer.",
+   "Move the case-facts block to the end of each request, directly before the newest customer message, so the model weighs it more.",
+   "Keep the facts as one structured record per issue, holding its order id, amount and status, updated after each tool call."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The block contained every value, so nothing was lost in summarization; what the flat list lacks is which amount and status belong to which order, and the agent paired them wrongly. A separate layer of structured issue records keeps the order id, amount and status of each issue together, which is what a multi-issue session needs. Moving the block changes where the facts sit, but a position effect makes the model miss information, not swap values between issues.",
+  "rationale": [
+   "Incorrect: verbatim numbers in the summary protect against values being lost or rounded, but the case-facts block already held the correct values, and more loose numbers in the summary add to the pairing problem. This fits when values disappear or turn vague during summarization.",
+   "Incorrect: a later threshold only delays summarization, and a long session reaches the same point; the error also did not come from summarization, since the block had every value. A higher threshold fits when sessions are short and the context budget allows it.",
+   "Incorrect: placing facts at the end can help when they are overlooked in a long input, but here the agent used the values and attached them to the wrong order, which position does not fix. Repositioning fits when key facts in the middle of a long prompt are ignored.",
+   "Correct: grouping each issue's order id, amount and status into its own record keeps the associations explicit, so the agent can no longer attach EUR 18.50 to order 7731, and updating the records from tool results keeps the statuses current."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
   "id": "1.1.1-18",
   "obj": "5.2",
   "difficulty": "hard",
@@ -280,6 +304,30 @@
    0
   ],
   "explanation": "The policy escalates an explicit request for a person immediately, so the ticket is created now with its summary, and the customer is told the truth about when a human can respond. Promising 2 minutes is false outside office hours, and skipping the ticket or sending the customer away breaks the policy and loses the case.",
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "5.2-n01",
+  "obj": "5.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A support agent for an energy supplier calls find_customer with the name and city that a caller gives. For 'Maria Lopez, Rotterdam', the tool returns three active accounts. In testing, the agent continues with the account that has an open complaint, assuming that it is the reason for the call, and in some sessions it discusses another customer's bills. What should the agent be instructed to do when the lookup returns more than one match?",
+  "choices": [
+   "Continue with the account that has an open complaint, and confirm its address with the caller before the call ends.",
+   "Ask the caller for another identifier, such as the account number or postal code, and run the lookup again.",
+   "Read out the address and latest bill amount of each match so that the caller can pick the account that is theirs.",
+   "Transfer the caller to a human agent, because a lookup with several matches is outside what the agent can resolve."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "When a lookup returns several customers, the agent should ask for an identifier that tells them apart and look up again, instead of choosing with a heuristic such as an open complaint. Reading out the details of every match would let the caller pick, but it discloses other customers' data, which is the same harm the stem describes.",
+  "rationale": [
+   "Incorrect: an open complaint is a heuristic that picks the wrong customer whenever the caller is calling about something else, and a confirmation at the end comes after another customer's data may already have been discussed. Continuing fits only when the lookup returns exactly one match.",
+   "Correct: an additional identifier narrows the result to the caller's own account before any account data is used or shared, which removes the guesswork that led to discussing another customer's bills.",
+   "Incorrect: listing the address and bill of each match shares personal data of customers who are not on the call. Showing candidate details fits only when the caller is verified as authorized for all of the matching accounts.",
+   "Incorrect: a multiple-match result is a routine ambiguity that the agent can resolve with one question, so escalating adds wait time and load for human agents. Escalation fits when the caller cannot provide any identifier or asks for a person."
+  ],
   "ref": "https://www.anthropic.com/engineering/building-effective-agents"
  },
  {
@@ -775,6 +823,30 @@
    "Incorrect: Length is not related to risk."
   ],
   "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "5.5-n01",
+  "obj": "5.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A team uses Claude to extract fields from invoices, receipts and customs declarations. On a labeled validation set, overall field accuracy is 97 percent, and the team plans to stop human review of every extraction that the model marks as high confidence. Customs declarations make up only 5 percent of the set. What should the team do before reducing human review?",
+  "choices": [
+   "Measure accuracy per document type and per field, and automate only the segments that meet the target.",
+   "Raise the confidence threshold for automatic acceptance so that fewer extractions skip human review overall.",
+   "After launch, review a random 2 percent of all automated extractions each week to detect any drop in accuracy.",
+   "Ask the model to re-check each high-confidence extraction against the source document before accepting it."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "An aggregate of 97 percent can hide a weak segment, and customs declarations are too small a share of the set to move the overall figure much. Measuring accuracy by document type and by field shows whether every segment meets the target before its review is removed. A higher threshold changes how much is automated, but it does not reveal which segments are weak.",
+  "rationale": [
+   "Correct: a breakdown by document type and field shows, for example, whether customs declaration fields fall well below the average, so automation starts only where accuracy has been shown.",
+   "Incorrect: a stricter threshold reduces the volume that skips review, but confidently wrong extractions in a weak segment can still pass, and the team still does not know which segments are weak. Tuning the threshold fits after per-segment accuracy is known.",
+   "Incorrect: ongoing sampling is useful after launch, but it finds problems only after automation has started, and a uniform 2 percent sample contains very few customs declarations. Post-launch sampling, ideally stratified, complements validation instead of replacing it.",
+   "Incorrect: a self-check adds a model call per document, but it produces no measured error rate per document type or field, so the team still cannot tell which segments are safe. A second pass fits as an extra safeguard, not as evidence that a segment can be automated."
+  ],
+  "ref": "https://www.anthropic.com/research/building-strong-safety-evaluations"
  },
  {
   "id": "5.1.1-27",
