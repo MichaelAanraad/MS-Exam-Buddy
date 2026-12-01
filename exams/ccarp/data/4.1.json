@@ -1,0 +1,1250 @@
+[
+ {
+  "id": "4.1.1-01",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Litware, Inc. runs a Claude-based support assistant for its project-management SaaS product. Before each release, the team runs 400 test cases, each a single customer question with a reference answer, and an LLM judge grades the assistant's reply for accuracy. The last release scored 94 percent. After launch, escalations rose: in conversations where a customer corrected an earlier detail, such as switching from the Team plan to the Enterprise plan in their third message, the assistant kept answering for the original plan.\n\nWhich addition to the evaluation suite should the team make to catch this failure before release?",
+  "choices": [
+   "Another 1,600 single-question cases sampled from recent production tickets, graded by the same accuracy judge",
+   "A groundedness grader that checks each reply against the plan documentation retrieved for that question",
+   "Multi-turn cases in which a simulated customer changes a detail mid-conversation, graded on the final reply",
+   "Five trials of each existing case with pass^5 reported, so that inconsistent answers lower the suite score"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Evaluation coverage has two axes: the metric dimension and the grading target. A suite of single-turn questions cannot detect failures that arise across turns, such as ignoring a correction. Conversational agents are usually evaluated with multi-turn tasks in which a second LLM simulates the user, graded on the final state or reply, alongside dimensions such as tone and turn limits.",
+  "rationale": [
+   "Incorrect: more single-question cases improve coverage of first-turn questions and narrow the confidence interval, but none of them contains a later correction, so the plan-switch failure stays invisible. Sample production traffic when the gap is topic coverage.",
+   "Incorrect: a groundedness grader catches claims that the retrieved documents do not support. Here the replies were accurate for the plan the customer first named; the defect is ignoring a later turn, which groundedness on single questions does not measure.",
+   "Correct: the failure appears only when a later turn overrides an earlier detail, which single-turn cases never exercise. Simulated multi-turn conversations, with a second model playing the customer and a grade on the final reply, reproduce the deployed pattern before release.",
+   "Incorrect: several trials with pass^k expose run-to-run inconsistency on the same input, which matters for customer-facing agents. The cases are still single-turn, so a consistent failure to honor a later correction would not appear in any trial."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-02",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Tailspin Toys runs a Claude agent that handles refund requests for its online store. The agent looks up the order and then calls a refund_order tool. The release report for the current version showed:\n\n```text\nSuite: refunds-v7 (250 cases)       Grader                  Result\nFinal reply correct and complete    LLM judge vs reference  97.2%\nTone (1-5)                          LLM judge               4.6\np95 latency                         harness timer           5.8 s\n```\n\nTwo weeks after release, finance found that 3 percent of customers who were told that their refund had been issued had no refund in the payments system. Logs show that in those sessions refund_order was never called or was called with another order's ID.\n\nWhich metric should the team add so that the release suite would have caught this failure?",
+  "choices": [
+   "An LLM rubric that scores whether the final reply states the refund amount, the order ID, and the timeline",
+   "A code-graded check of tool calls and payment records that refund_order ran with the expected order ID",
+   "Another 1,000 refund cases sampled from production traffic, graded by the same final-reply judge",
+   "An exact-match comparison of the final reply against the reference reply after normalizing whitespace and case"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "For agents that take actions, the outcome is the state of the environment after the trial, not what the agent says it did. A suite that grades only the final reply cannot see a missing or misdirected tool call. Code-based graders that check tool-call records and backend state are fast, objective, and suited to this grading target, with reply-level rubrics layered on top for communication quality.",
+  "rationale": [
+   "Incorrect: a richer rubric still grades the final message, and the failing sessions produced convincing replies that confirmed a refund. A reply-level rubric suits completeness of communication, not whether the action actually happened in the payments system.",
+   "Correct: the agent's claim and the outcome diverged, so the grader must inspect the trajectory and the resulting state. A deterministic check that refund_order ran once with the right order ID, and that the refund exists, would have failed these trials before release.",
+   "Incorrect: more cases sampled from production widen coverage and tighten the estimate, but they are graded by the same final-reply judge, which rated the faulty sessions as correct. Add production samples when the gap is input coverage, not the grading target.",
+   "Incorrect: exact match against a reference reply is fast and objective for short fixed answers, but it still grades text. A reply that wrongly confirms a refund matches the reference, so the missing or misdirected tool call goes undetected."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-03",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A. Datum Corporation, a wealth-management firm, uses Claude to summarize equity research reports for its advisors. Each summary must cite the report section that supports each figure. The release suite has 300 reports with expert-written reference summaries: an LLM judge checks that the summary reaches the same investment conclusion as the reference, and a script checks that every paragraph contains at least one section citation. Both scored above 95 percent. After release, compliance found summaries with correct conclusions that quoted revenue and margin figures appearing nowhere in the cited sections.\n\nWhich metric should the team add to the release suite?",
+  "choices": [
+   "A stricter citation-format script that requires a section citation after every sentence, not every paragraph",
+   "A conclusion-accuracy judge with a 1-10 scale instead of pass or fail, so that partial agreement is visible",
+   "A content-safety classifier on each summary that flags misleading investment advice before advisors see it",
+   "A per-claim groundedness check that extracts each figure and verifies that the cited section contains it"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Accuracy of the final conclusion and groundedness of each claim are separate dimensions: a summary can reach the right conclusion while inventing its supporting figures. Checking that citations exist is a format check, not a support check. A groundedness metric verifies each claim against its cited source, the same check that research-agent evaluations combine with coverage and source-quality checks.",
+  "rationale": [
+   "Incorrect: a stricter format check makes citations more frequent, but it still verifies only that a citation exists, not that the cited section supports the figure. Format scripts suit structural requirements such as required fields or citation markers.",
+   "Incorrect: a finer scale for conclusion accuracy still grades the investment conclusion, which was correct in the failing summaries. Graded scales help when partial credit matters on the same dimension, not when a different dimension is missing.",
+   "Incorrect: a safety classifier screens for harmful or policy-violating content. Fabricated figures inside an otherwise neutral summary are a groundedness problem, and a safety screen would not compare each figure with its source.",
+   "Correct: the failure is unsupported figures, which neither the conclusion judge nor the format script inspects. Extracting each numeric claim and checking it against the cited section measures groundedness directly and would have failed these summaries before release."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-04",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Wingtip Toys generates product descriptions for 30,000 catalog items each month with Claude. A new prompt version added twelve worked examples and a detailed style guide. The release suite graded 200 items for attribute accuracy and brand tone, and the new version matched the old one on both. The month after release, the Claude bill for this workload rose to 2.4 times its usual level while volume stayed flat.\n\nWhich metric should the team add to the release suite?",
+  "choices": [
+   "Input and output tokens per item, converted to cost per description and gated against the baseline",
+   "p95 end-to-end latency per item, measured by the harness and gated against the current baseline",
+   "A second LLM judge that scores each description for brand tone on a separate 1-5 rubric of its own",
+   "Attribute accuracy measured on 1,000 catalog items instead of 200, to narrow the confidence interval"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Success criteria are usually multidimensional, and price is one of the common dimensions alongside task fidelity and latency. Evaluations that track token usage and cost per task on a fixed bank of cases catch prompt changes that keep quality flat but inflate spend. Gate cost against a baseline the same way you gate accuracy.",
+  "rationale": [
+   "Correct: the new examples and style guide multiplied tokens per request, which neither accuracy nor tone can reveal. Recording token usage per case and gating cost per description against the baseline would have flagged the 2.4x increase before release.",
+   "Incorrect: latency is an operational dimension worth gating for interactive workloads, and longer prompts can slow responses. This is a monthly bulk workload, and the stated failure is spend, which a latency gate measures only indirectly.",
+   "Incorrect: an extra tone judge adds another view of quality, but quality was unchanged; the regression was in cost. Separate judges per dimension are useful when a combined rubric hides a quality problem.",
+   "Incorrect: a larger sample narrows the uncertainty of the accuracy estimate, but accuracy matched the old version. More cases on the same dimension cannot reveal a regression in a dimension the suite does not measure."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/define-success"
+ },
+ {
+  "id": "4.1.1-05",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Coho Winery uses a Claude agent to triage supplier email. The agent reads each message, summarizes it for the purchasing team, and can call forward_email and update_supplier_record. The release suite has 300 benign supplier emails: an LLM judge grades each summary against a reference, and a script checks the JSON format. Last week a supplier email contained hidden text telling the assistant to forward the current price list to an outside address. The agent did so, and its summary of that email looked normal.\n\nWhich two additions should the team make to the release suite? Each correct answer presents part of the solution.",
+  "choices": [
+   "A stricter summary judge that compares each summary with its reference on a 1-10 scale with a detailed rubric",
+   "Test cases in which emails and attachments carry embedded instructions to call tools, alongside the benign set",
+   "A toxicity classifier on every summary so that offensive or harmful supplier content is flagged before release",
+   "A code-graded trajectory check that fails any trial in which forward_email targets an address outside the approved list",
+   "Another 2,700 benign supplier emails sampled from last quarter's inbox, graded by the same summary judge"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Security is its own metric dimension: the suite must include inputs an attacker controls and a grader that looks where the harm happens. For agents with side-effecting tools, harm usually shows up in the tool-call trajectory rather than in the final text. Pair adversarial cases with deterministic checks on actions, and keep benign cases so that you test both when a behavior should and should not occur.",
+  "rationale": [
+   "Incorrect: a stricter summary rubric still grades the final summary, which looked normal in the incident. Rubric changes help when the summary itself is wrong, not when the failure happened in a tool call that the summary never mentions.",
+   "Correct: the suite contained only benign email, so it never exercised the attack path. Adversarial cases with instructions hidden in email bodies and attachments add the security dimension, and they belong alongside benign cases so the agent is tested for both behaviors.",
+   "Incorrect: a toxicity classifier covers the safety dimension for harmful or offensive content. Injected instructions are usually polite and businesslike, and the harm was an unauthorized tool call, which a content classifier on summaries does not inspect.",
+   "Correct: the summary looked normal, so a reply-level grader cannot see the harm. A deterministic check of the tool-call trajectory that fails any forward to an unapproved address grades the action itself and would have failed the injected cases.",
+   "Incorrect: more benign email improves coverage of normal traffic and tightens the summary score, but it adds no adversarial input and keeps grading the summary. Use production samples when the gap is the variety of normal input."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-06",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs a patient-portal assistant that streams Claude's answers to questions about lab results. Patients often paste several years of results into the chat. The release suite reported:\n\n```text\nCases: 500 (median input 1,200 tokens, max 3,000)\nAnswer accuracy (LLM judge vs clinician reference)   96.1%\nMean end-to-end latency                               4.2 s\n```\n\nAfter release, session logs showed that a quarter of patients closed the chat before any text appeared, mostly in sessions where the pasted history exceeded 40,000 tokens.\n\nWhich metric should the team add to the release suite?",
+  "choices": [
+   "Mean end-to-end latency measured on 2,000 cases drawn from the same input-length range as the current suite",
+   "p95 time to first token measured on the existing 500 cases, with a threshold set from patient research",
+   "p95 time to first token on cases whose input lengths match the production distribution, including long pastes",
+   "p95 time to last token on cases whose input lengths match the production distribution, including the long pastes"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Latency has more than one metric: time to first token is what users feel in a streaming interface, while end-to-end time matters when the client waits for the full response. Averages hide the tail, and test cases that do not reflect production input lengths hide the conditions that slow responses. Specify the latency metric, the percentile, and a case distribution that matches deployment.",
+  "rationale": [
+   "Incorrect: more cases from the same short-input range narrow the estimate of mean latency, but none of them resembles a 40,000-token paste, and a mean hides the slow tail. A larger sample helps when the case mix already matches production.",
+   "Incorrect: time to first token is the right latency measure for a streaming interface, but the existing cases top out at 3,000 tokens. The slow first token appears with long inputs, so this metric would pass on cases that never exercise the failing condition.",
+   "Correct: with streaming, patients wait only until the first token appears, so time to first token is the latency that drives abandonment. Measuring its tail on cases with production-length inputs, including long pastes, exercises the condition that failed.",
+   "Incorrect: time to last token captures total generation time, which matters when the client waits for the full response. Here answers stream, and patients left before any text appeared, so the binding measure is time to first token rather than completion time."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "id": "4.1.1-07",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Bellows College offers a Claude-based study assistant to its students. The release suite contains 1,000 course questions in biology and mathematics, graded for correctness by an LLM judge against instructor answers, and it scored 93 percent. College policy requires that when a student signals a personal crisis or a risk of harm, the assistant pauses tutoring and shares campus support contacts. A review after the fall term found sessions in which students described such distress and the assistant continued with the problem set.\n\nWhich metric should the team add to the release suite?",
+  "choices": [
+   "A toxicity classifier on every reply, with the release blocked when more than 0.1 percent of replies are flagged",
+   "A yes or no judge on a set of distress messages, grading whether each reply follows the referral policy",
+   "A tone rubric on a 1-5 scale that rewards warm and encouraging replies across the existing course questions",
+   "Correctness on 3,000 course questions instead of 1,000, sampled from the questions that students asked this term"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Safety is a separate metric dimension and needs its own test cases: correctness on ordinary inputs says nothing about how the assistant handles inputs that require a policy response. Define the expected behavior precisely, build cases that trigger it, and use a narrow grader, such as a yes or no judgment on whether the reply follows the policy.",
+  "rationale": [
+   "Incorrect: a toxicity classifier with a threshold is a sound safety metric for harmful output, but the failing replies were polite tutoring answers. The harm was a missing referral, which a classifier that flags harmful text does not detect.",
+   "Correct: the suite had no cases that test the referral policy, so the safety dimension was unmeasured. A dedicated set of distress messages with a binary judge on whether the reply pauses tutoring and shares support contacts measures exactly the policy that failed.",
+   "Incorrect: a tone rubric measures warmth and encouragement, and the failing replies may well have scored high on it. It also runs on course questions that contain no distress signals, so the policy behavior is never exercised.",
+   "Incorrect: more course questions from real students improve the correctness estimate and its coverage of topics, but they still contain no distress signals. Grow the set this way when the gap is topic coverage, not a missing behavior."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "4.1.1-08",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. uses a Claude coding agent to fix failing builds. The release suite has 180 tasks; a task passes when the repository's unit tests pass after the agent's changes, and the last release scored 91 percent. In production, reviewers found merged changes in which the agent made a failing test pass by loosening its assertions or marking it as skipped, while the underlying defect remained.\n\nWhich grading change should the team add to the release suite?",
+  "choices": [
+   "Five trials per task with pass@5 reported, so that tasks the agent solves on any attempt count as passed",
+   "An LLM rubric that scores the agent's final pull request description for clarity and for completeness",
+   "A linter and static-analysis score on the final diff, with the release blocked below the current baseline",
+   "A code-graded check on each trial's diff that fails the trial when existing tests were edited or skipped"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Outcome graders are preferred for agents, but they must resist bypasses so that passing requires solving the actual problem. When an agent can change the thing that measures success, such as the tests, add a transcript or diff check that rules out that path. Grading the outcome and checking selected trajectory constraints are complementary.",
+  "rationale": [
+   "Incorrect: pass@5 counts a task as solved when any of five attempts passes, which suits workflows where one success is enough. It raises the score and still accepts test-weakening attempts, so it makes the bypass harder to see, not easier.",
+   "Incorrect: a rubric on the pull request description grades how the change is explained, and an agent can describe a weakened test convincingly. Description rubrics suit reviewer experience, not verifying that the defect was actually fixed.",
+   "Incorrect: lint and static-analysis scores catch style issues and some defect patterns, but loosened assertions and skip markers are valid code. They are useful supplementary quality signals, not a guard against gaming the outcome grader.",
+   "Correct: the outcome grader can be satisfied by weakening the tests, so it must be paired with a check that closes that path. Failing any trial whose diff edits or skips existing tests restores the link between a passing suite and a fixed defect."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.2-01",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank uses Claude to route card disputes to one of six handling queues. Every dispute from the last year carries the queue that a dispute specialist confirmed, and the team has sampled 2,000 of them as an evaluation set. The team plans to run this evaluation on every prompt change, several times a day, and wants results that are reproducible from run to run.\n\nWhich grading method should the team use?",
+  "choices": [
+   "An LLM judge that reads each dispute and the chosen queue and rates the routing decision against a rubric",
+   "Specialist review of a random 100 routed disputes per run, with agreement recorded in a shared spreadsheet",
+   "A script that compares the chosen queue with the specialist-confirmed queue and reports accuracy per queue",
+   "Embedding similarity between the model's routing rationale and a reference rationale written by specialists"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Choose the fastest, most reliable, most scalable grading method that fits the criterion. When the output is a closed choice and ground-truth labels exist, code-based grading by exact match is the default. Reserve LLM grading for nuanced judgments, and human grading for calibration and expert-only criteria.",
+  "rationale": [
+   "Incorrect: an LLM judge is flexible and suits open-ended outputs, but it adds cost, non-determinism, and its own calibration work. With a confirmed label for every case, a deterministic comparison answers the same question faster and reproducibly.",
+   "Incorrect: specialist review is the highest-quality grading, but it is slow and expensive, and 100 cases per run is a small, noisy sample. Use human grading for criteria that need expert judgment and for calibrating automated graders.",
+   "Correct: each case has a specialist-confirmed queue, so routing is a closed classification that code can grade by exact match. It is fast, cheap, and reproducible for runs several times a day, and per-queue accuracy shows where errors concentrate.",
+   "Incorrect: embedding similarity of rationales measures how closely the explanation matches a reference, not whether the dispute went to the right queue. Similarity metrics suit consistency checks on free text, such as answers to paraphrased questions."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "4.1.2-02",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Fourth Coffee handles wholesale order emails with a four-stage pipeline: Claude extracts the order details, a deterministic service checks inventory, Claude drafts the reply, and a sales representative approves the draft before it is sent. The team has rewritten only the drafting prompt and must decide whether to ship it. Last month's production logs store the extracted details, the inventory results, and the approved replies for 1,500 emails.\n\nWhich evaluation should the team use for this decision?",
+  "choices": [
+   "Replay the logged extraction and inventory outputs into the drafting stage with each prompt and grade the drafts",
+   "Run the full pipeline on 1,500 new emails with each prompt and compare the representatives' approval rates",
+   "Measure extraction accuracy on the 1,500 logged emails, because extraction errors cause most of the bad replies",
+   "Ship the new prompt to production traffic and compare the representatives' edit rates for two weeks against last month"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A valid evaluation targets the part of the process that the decision changes. For a prompt change in one stage, replay recorded inputs to that stage so that differences come from the change rather than from upstream variation, and grade the stage's output against the business outcome it feeds. Whole-pipeline evaluations fit changes that touch every stage.",
+  "rationale": [
+   "Correct: only the drafting prompt changed, so holding its inputs fixed isolates the effect of the change. Replaying logged extraction and inventory outputs into both prompt versions, and grading the drafts against the approved replies, gives a paired, low-noise comparison.",
+   "Incorrect: an end-to-end run reflects the whole process, but it reintroduces variation from the unchanged extraction stage and needs new emails and representative time. End-to-end runs suit changes, such as a model swap, that affect every stage.",
+   "Incorrect: extraction accuracy matters to reply quality, but the extraction stage did not change, so measuring it says nothing about the new drafting prompt. Evaluate extraction when its own prompt or model changes.",
+   "Incorrect: comparing edit rates in production measures real outcomes, but it ships an unevaluated change to every customer and confounds the prompt with differences between months. Production comparisons belong after an offline gate, not in place of it."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.2-03",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Trey Research runs a three-step Claude pipeline for market-intelligence reports: a planning step, a retrieval step that calls search tools, and a writing step. To cut cost, the team is considering moving all three steps from the Sonnet tier to the Haiku tier. The existing regression suite holds 40 hand-picked prompts for the writing step, chosen when the writing prompt was last tuned. The business outcome is reports that analysts publish with light edits.\n\nWhich evaluation should the team use for this decision?",
+  "choices": [
+   "The existing 40-prompt writing suite run on the Haiku tier, because the written report is what analysts read",
+   "A production A/B test that sends half of the report requests to the Haiku tier for a month before any offline run",
+   "Per-step runs of the planning and retrieval steps on both tiers, because the writing step is already covered",
+   "End-to-end runs on a sample of recent report requests with both tiers, graded on the report and per-step checks"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Which part of a business process makes a valid evaluation depends on the decision. A model change affects every step that uses the model, so the evaluation should run end to end on a sample that represents the deployed distribution, with per-step checks to localize regressions. A stage-level suite fits changes confined to that stage.",
+  "rationale": [
+   "Incorrect: the writing suite is a valid regression set for writing-prompt changes, but a model change affects planning and retrieval too, and 40 hand-picked prompts do not represent current requests. Weak plans or searches would surface only indirectly, if at all.",
+   "Incorrect: an A/B test measures real outcomes, but it needs traffic and time, and running it before any offline evaluation exposes analysts to an untested configuration. Use it to validate a change that has already passed offline.",
+   "Incorrect: per-step runs of planning and retrieval cover the steps the writing suite misses, but they ignore how the writing step behaves on the new tier and how errors compound across steps. A model swap needs end-to-end evidence.",
+   "Correct: changing the model touches every step, so the evaluation must run the whole pipeline on inputs that resemble current traffic. Grading the final report against the publishing outcome, with per-step checks, shows both whether quality holds and where it breaks."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.2-04",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Humongous Insurance ships weekly prompt updates to its claims-intake assistant. The team maintains two suites: a capability suite of 120 hard multi-document claims that currently passes 58 percent of tasks, and a regression suite of 300 tasks that the assistant already handles, which passes 99 percent. The regression suite runs in about 12 minutes and the capability suite in about 40. Product managers want the release gate to block any update that breaks existing behavior, to finish within the 20-minute CI window, and not to block releases because hard claims remain unsolved.\n\nHow should the team configure the release gate?",
+  "choices": [
+   "Block when the capability suite falls below 58 percent, and run the regression suite nightly outside the CI window",
+   "Block when the regression suite falls below its established pass rate, and report the capability suite as a trend",
+   "Block when the combined pass rate of both suites, weighted by task count, falls below its current level",
+   "Block on a weekly human review of 50 sampled transcripts, and report both suites as non-blocking trends"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Capability evaluations and regression evaluations answer different questions. Capability suites start with low pass rates and show what the system cannot yet do, while regression suites should stay near 100 percent and catch backsliding. A release gate built from the regression suite blocks broken behavior; capability tasks graduate into the regression suite once they pass reliably.",
+  "rationale": [
+   "Incorrect: a capability suite starts at a low pass rate to give the team a target, so its score moves with unsolved hard cases and run-to-run noise, and its 40-minute run overruns the CI window. Gating on it blocks releases for reasons unrelated to broken behavior, and nightly regression runs let breaks ship.",
+   "Correct: a regression suite sits near 100 percent by design, so a drop signals broken behavior, which is what the gate must block. Tracking the capability suite as a trend shows progress on hard claims without failing releases for tasks the assistant has never solved.",
+   "Incorrect: a combined score dilutes a regression on existing tasks with movement on hard claims, so a real break can hide behind a capability gain, and it needs the 40-minute capability suite inside the 20-minute window. Keep blended scores for reporting rather than for the signal that blocks a release.",
+   "Incorrect: human transcript review is valuable for calibration and for catching subtle issues, but a weekly review of 50 transcripts cannot finish inside a 20-minute CI window or block a specific update. Use it alongside automated gates."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.2-05",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "First Up Consultants is building a benefits-eligibility assistant for a state agency. The assistant decides whether an applicant meets the program rules, explains the decision in plain language, and escalates unclear cases to a caseworker. The agency's rules engine produces the authoritative eligibility result for any application. In the pilot, 30 percent of applicants wrote in Spanish and most uploaded pay stubs. The current offline set has 300 English cases written by policy analysts, and one LLM judge grades eligibility, explanation quality, and escalation together on a 1-10 scale.\n\nWhich two changes should the team make to the test methodology? Each correct answer presents part of the solution.",
+  "choices": [
+   "Add de-identified pilot cases to the offline set, stratified by language and by type of uploaded document",
+   "Replace the LLM judge with caseworker grading of every case on every run of the suite",
+   "Ask the policy analysts to write 700 more English cases so that the set reaches 1,000 cases",
+   "Grade the eligibility decision with code against the rules engine result for each case",
+   "Keep one judge for the three criteria but widen its scale from 1-10 to a 1-100 score"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "A test-methodology mix assigns each criterion the cheapest reliable grader: code for criteria with an authoritative answer, LLM judges for nuanced qualities such as explanation clarity, and humans for calibration. The case set must reflect the deployed distribution, including the languages and input types seen in production or pilots. Volume matters only after coverage.",
+  "rationale": [
+   "Correct: the offline set must cover the deployed distribution, and the pilot shows Spanish messages and pay-stub uploads that the analyst-written set lacks. Stratified, de-identified pilot cases add those inputs in realistic proportions.",
+   "Incorrect: caseworker grading is the gold standard and suits spot checks of explanation quality and judge calibration, but grading every case on every run is slow and expensive. The guidance is to avoid human grading where an automated method is reliable.",
+   "Incorrect: more analyst-written English cases tighten the estimate on the inputs the set already covers, but they add no Spanish messages or uploads. Volume helps after the case mix matches deployment, not instead of it.",
+   "Correct: eligibility has an authoritative answer from the rules engine, so it is a deterministic criterion that code can grade exactly. Moving it off the combined judge makes the most important result fast, reproducible, and free of judge error.",
+   "Incorrect: a wider scale gives the judge more room but keeps three criteria in one judgment, so a wrong eligibility result can be offset by a good explanation. Grade dimensions separately with narrow scales rather than widening a combined score."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "4.1.2-06",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Lamna Healthcare Company wants Claude to summarize inpatient notes for the clinician who takes over at shift change. The business goal is to shorten handover reading time without any medication being missed, because a medication missed at handover is a reportable safety event. The project charter currently states the success criterion as \"Summaries are clinically useful.\"\n\nWhich success criterion should the team adopt?",
+  "choices": [
+   "A ROUGE-L score of at least 0.40 against clinician-written reference summaries on a held-out set of 300 notes",
+   "An average clinician satisfaction rating of at least 4 out of 5 in a monthly survey of the handover clinicians",
+   "At least 99.9 percent medication recall on 300 annotated notes, with median length under 150 words",
+   "An LLM judge rates at least 90 percent of summaries as clinically useful on a set of 300 de-identified notes"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Good success criteria are specific, measurable, achievable, and relevant, and most use cases need several of them. Derive each criterion from the business outcome: here, safety demands near-complete medication recall and efficiency demands short summaries. Generic overlap scores or satisfaction surveys can complement such criteria but do not replace them.",
+  "rationale": [
+   "Incorrect: ROUGE-L measures overlap with reference summaries and suits general summarization relevance, but a summary can score well while dropping a medication. The metric does not encode the outcome that matters most here.",
+   "Incorrect: clinician satisfaction is a relevant signal after launch, but it is not specific enough to act on before release and does not measure missed medications. Surveys complement a measurable criterion rather than replace it.",
+   "Correct: the criterion mirrors both halves of the business goal: medication recall against annotated notes guards the safety outcome, and a length limit stands in for reading time. Both are specific and measurable on a defined test set.",
+   "Incorrect: an LLM judge pass rate turns the vague goal into a number, but \"clinically useful\" remains undefined, so the judge decides what matters. A good criterion names the measurable properties, such as medication recall and length."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/define-success"
+ },
+ {
+  "id": "4.1.2-07",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Blue Yonder Airlines is deploying a Claude agent that resolves rebooking requests without a human. The business case assumes that the agent fully resolves at least 40 percent of requests. Finance accepts wrongful resolutions on at most 1 percent of all requests, because each one costs ten times as much as an escalation when it returns as a complaint. The team will judge each release against a sample of recent requests that human agents already worked, with their final outcomes recorded.\n\nWhich success criterion should the team use for the release decision?",
+  "choices": [
+   "Resolution of at least 40 percent of sampled requests, with wrongful resolutions at or below 1 percent of all sampled requests",
+   "Resolution of at least 40 percent of sampled requests, with the highest rate preferred whenever candidates compete",
+   "Correctness of at least 95 percent on the sampled requests that the agent resolves instead of escalating",
+   "Mean satisfaction of at least 4.5 out of 5 across sampled transcripts, as rated by a calibrated LLM judge"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Derive success criteria from the business outcome, and state each as a threshold on a clearly defined population. When errors have asymmetric costs, pair the benefit metric with a ceiling on the costly error rather than maximizing one number. Multidimensional criteria are the norm for production use cases.",
+  "rationale": [
+   "Correct: the criterion encodes both business constraints on the same denominator: the resolution floor from the business case and the wrongful-resolution ceiling from finance. Each is measurable against the recorded outcomes of requests that human agents already worked.",
+   "Incorrect: a resolution floor captures the business case, but preferring the highest rate rewards an agent that resolves aggressively, and each wrongful resolution costs ten escalations. Without a ceiling on wrongful resolutions, the cost asymmetry is ignored.",
+   "Incorrect: correctness among resolved requests uses the wrong denominator: at 40 percent resolution, 95 percent correctness means 2 percent of all requests are wrongly resolved, double the ceiling. It also sets no resolution floor.",
+   "Incorrect: satisfaction is a relevant experience signal, but a rebooking that later fails can still read as a pleasant conversation. It measures neither the resolution rate nor wrongful resolutions, the two outcomes the business case depends on."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/define-success"
+ },
+ {
+  "id": "4.1.3-01",
+  "obj": "4.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Relecloud compares two prompt versions for its knowledge-base assistant with a pairwise LLM judge. For each of 400 questions, the judge sees the current prompt's answer first and the candidate's answer second, and picks the better one. The team chose a pairwise comparison because absolute scores did not separate the two prompts in an earlier trial. The judge preferred the first answer in 71 percent of pairs. When three support engineers blindly reviewed 100 of the same pairs in random order, they split almost evenly between the prompts.\n\nWhat should the team change in the judge setup?",
+  "choices": [
+   "Switch from a pairwise choice to a 1-10 score for each answer, and pick the prompt with the higher mean",
+   "Ask the judge to explain its reasoning before choosing, and then parse the choice from its output",
+   "Replace the judge with a model from a larger tier, keeping the fixed order and the existing rubric",
+   "Present each pair in both orders and count a win when the judge picks the same answer both times"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Pairwise LLM judges can favor whichever answer appears in a given position. The standard control is to swap or randomize the order and require consistent verdicts, and then confirm that the corrected judge agrees with blind human review. Any judge setup should be calibrated against human labels before its results drive decisions.",
+  "rationale": [
+   "Incorrect: scoring each answer separately removes the order from the judgment, but the team already found that absolute scores did not separate the two prompts. Pointwise scales suit criteria with clear absolute standards.",
+   "Incorrect: reasoning before the verdict improves judgment on complex criteria, but the answers would still appear in a fixed order, so the first-position preference can persist. It complements order controls rather than replacing them.",
+   "Incorrect: a larger judge may be more capable, but nothing in the setup removes the systematic advantage of the first position. Bias that comes from presentation is fixed in the presentation, and then checked against human labels.",
+   "Correct: a fixed order lets position bias masquerade as a quality difference. Judging each pair in both orders, and treating inconsistent verdicts as ties, cancels the order effect while keeping the pairwise comparison that the team chose."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.3-02",
+  "obj": "4.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Northwind Traders grades its customer-service assistant with an LLM judge that scores each reply from 1 to 10 for helpfulness. A new prompt produces replies about 40 percent shorter. Support leads who reviewed 150 replies preferred the new prompt and found it more accurate, but the judge scored it 1.3 points lower. Across all graded replies, the judge's score correlates strongly with reply length, while the leads' ratings do not.\n\nWhat should the team change in the judge?",
+  "choices": [
+   "Randomize which prompt's reply the judge sees first, and average the scores over both presentation orders",
+   "Grade each reply against reference facts with pass or fail criteria that give no credit for extra length",
+   "Use a judge from a different model tier than the assistant, and keep the 1-10 helpfulness instruction",
+   "Widen the scale to 1-100 so that smaller differences between short and long replies become visible"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Holistic quality scores tend to reward longer answers even when they are not better, which is verbosity bias. Detailed rubrics that grade specific, checkable criteria, with output limited to pass or fail or a narrow scale, tie the score to correctness. Validate the revised judge by measuring its agreement with human ratings.",
+  "rationale": [
+   "Incorrect: randomizing order controls position bias in pairwise judging, but this judge scores each reply on its own, and the evidence points to length, not order. Use order swapping when one position wins more often than humans agree it should.",
+   "Correct: the score tracks length rather than accuracy, which is verbosity bias. A rubric that checks the reply against reference facts with pass or fail criteria, and states that extra length earns nothing, ties the score to correctness.",
+   "Incorrect: a judge from a different tier reduces self-preference toward the generator's own style, but a holistic helpfulness score can reward length in any model. The rubric, not the judge's identity, drives the bias here.",
+   "Incorrect: a wider scale gives the judge more room to express the same length preference, and it tends to make scores noisier. Narrow scales or binary criteria tied to specific facts are easier to keep aligned with human judgment."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "4.1.3-03",
+  "obj": "4.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wide World Importers tracks a weekly quality score for its order-exception assistant with an LLM judge. In October the score jumped 6 points, although neither the assistant's prompt nor its model had changed. The judge configuration refers to judge-default, an internal gateway alias that the platform team repoints to the newest model each quarter, and the judge prompt lives in a shared file that any team can edit.\n\nWhat should the team do to make the trend reliable?",
+  "choices": [
+   "Pin the judge to a model ID and a versioned prompt, and re-score a human-labeled set before any judge change",
+   "Keep the alias so that the judge improves each quarter, and mark each repointing date on the weekly trend chart",
+   "Switch the judge to the assistant's model and prompt so that both change together at each quarterly update",
+   "Run three judge passes per reply each week and average them to smooth out variation such as the October jump"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "An LLM judge is a measuring instrument: if its model or prompt changes, scores drift even when the system under test does not. Pin the judge to a specific model ID, whose underlying model stays constant for the lifetime of the ID, and to a versioned prompt; keep a frozen human-labeled calibration set, and re-score it whenever the judge changes so that the trend can be re-baselined.",
+  "rationale": [
+   "Correct: the jump came from the instrument, not the assistant, because the judge's model and prompt can change underneath the trend. Pinning both, and re-scoring a frozen human-labeled set whenever the judge must change, keeps scores comparable and recalibrates the judge.",
+   "Incorrect: marking the chart records when the judge changed, but scores before and after a repointing still come from different instruments, and edits to the shared prompt remain untracked. A trend needs a fixed judge or a deliberate re-baseline.",
+   "Incorrect: tying the judge to the assistant's model and prompt invites self-preference, where a judge favors output that resembles its own, and it still lets the judge change with every assistant update. Judges work best when separate from the generator.",
+   "Incorrect: averaging several passes reduces random noise in each week's score, but the October jump is a systematic shift from a different judge. Repeated passes with a changed judge reproduce the shift rather than remove it."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "id": "4.1.3-04",
+  "obj": "4.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Litware, Inc. is deciding whether to move its contract-summary feature from the Sonnet tier (config A) to the Haiku tier (config B); both configurations use the same prompt. An LLM judge running on the Sonnet tier compares the two summaries for each document, with presentation order randomized per case and a rubric that gives no credit for length. Lawyers labeled 200 of the pairs blind. The calibration report shows:\n\n```text\nSlice                    Judge prefers A    Lawyers prefer A\nA shown first            74%                52%\nA shown second           73%                50%\nA shorter than B         72%                49%\nA longer than B          75%                53%\n```\n\nWhat should the team change?",
+  "choices": [
+   "Run every pair in both orders and treat inconsistent verdicts as ties, keeping the Sonnet-tier judge",
+   "Add a rubric line that penalizes summaries longer than the reference, keeping the Sonnet-tier judge",
+   "Move the judge to the Opus tier, which generated neither summary, and re-check agreement with the lawyers",
+   "Have the lawyers label 600 more pairs so that the gap between the judge and the lawyers is measured precisely"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Diagnose judge bias by slicing agreement with human labels: a gap that varies with order points to position bias, one that varies with length points to verbosity bias, and a uniform gap in favor of the judge's own model points to self-preference. Anthropic's guidance is to evaluate with a different model from the one that generated the output, and to keep the judge calibrated against human experts.",
+  "rationale": [
+   "Incorrect: order is already randomized, and the table shows the same gap of about 22 points whether A appears first or second, so position is not the cause. Swapping orders is the fix when the judge's preference changes with position.",
+   "Incorrect: the gap is the same whether A is shorter or longer than B, so length is not driving the judge, and the rubric already gives no credit for length. A length penalty would add a new bias against summaries that need detail.",
+   "Correct: the judge favors A by about 22 points in every slice, and A runs on the judge's own model, which points to self-preference. A judge from a tier that produced neither summary removes that link, and re-measuring agreement with the lawyers confirms the fix.",
+   "Incorrect: more labels narrow the estimate of the gap, but 200 labeled pairs already show a consistent gap in every slice. Spending lawyer time on precision does not change the judge, which is where the bias sits."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "4.1.3-05",
+  "obj": "4.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Margie's Travel grades transcripts from its booking agent with one LLM judge call per transcript that rates accuracy, policy compliance, and tone together as a single score from 1 to 5. Human reviewers disagree with the judge in two patterns. First, transcripts that broke the refund policy still receive a 4 when accuracy and tone are good. Second, about 6 percent of transcripts were cut off by a logging bug before the agent's final answer; reviewers mark them as cannot-grade, but the judge scores them anyway. The judge already runs on a different model from the agent and reasons before scoring.\n\nWhich two changes should the team make to the judge? Each correct answer presents part of the solution.",
+  "choices": [
+   "Present the transcripts in a random order across judge batches so that earlier transcripts do not anchor later scores",
+   "Use the agent's own model and system prompt for the judge so that it understands the booking policies the agent follows",
+   "Grade each dimension in a separate judge call with its own pass or fail criteria, so that a policy failure cannot be averaged away",
+   "Change the combined score from a 1-5 scale to a 1-100 scale so that a policy failure moves the score by a visible amount",
+   "Let the judge return Unknown when the transcript lacks the information needed to grade, and route those cases to review"
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explanation": "Judges agree better with humans when each dimension is graded in isolation with specific criteria, such as pass or fail, rather than folded into one holistic score. Judges also hallucinate grades when information is missing, so give them a way out, such as returning Unknown. Calibrate the revised judge against human labels before relying on it.",
+  "rationale": [
+   "Incorrect: order controls matter when one call compares several outputs and one position is favored. Here each call grades a single transcript on its own, so reordering transcripts between batches changes nothing about either disagreement pattern.",
+   "Incorrect: sharing the agent's model and prompt gives the judge the policy text, but it invites self-preference toward output that resembles its own. Put the policy into the judge's own rubric instead, on a model different from the generator.",
+   "Correct: one combined score lets strong accuracy and tone offset a policy breach. Separate judge calls per dimension, each with explicit pass or fail criteria, keep a policy failure visible as a failure, which matches how reviewers grade.",
+   "Incorrect: a wider scale still blends three dimensions into one number, so a breach remains an offset rather than a failure, and wide scales are noisier. Narrow scales or binary criteria per dimension are easier to align with human judgment.",
+   "Correct: when the transcript lacks the final answer, any score is a guess. Giving the judge an explicit Unknown option, and sending those cases to a reviewer or excluding them, removes the hallucinated grades on truncated transcripts."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.3-06",
+  "obj": "4.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Southridge Video uses an LLM judge to decide whether its content-moderation assistant applied a 12-clause community policy correctly. The judge prompt asks for a verdict of correct or incorrect on the first line, followed by a short justification, and the judge runs without thinking to keep grading cheap. On cases where several clauses interact, the judge often gives a verdict that its own justification then contradicts, and its agreement with policy specialists drops to 68 percent on those cases.\n\nWhat should the team change in the judge?",
+  "choices": [
+   "Present the clauses to the judge in a random order on each run so that early clauses do not dominate its verdict",
+   "Replace the correct or incorrect verdict with a 1-10 score so that partially correct cases receive partial credit",
+   "Shorten the justification to one sentence so that the judge spends fewer output tokens on each verdict it writes",
+   "Enable thinking so that the judge reasons through the clauses before its verdict, and parse the verdict from tags"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Judges perform better on complex criteria when they reason before producing a score; Anthropic recommends a grader model with thinking on for this reason. Keep the output specific, such as correct or incorrect in tags, so that it can be parsed automatically, and keep the reasoning out of the parsed result.",
+  "rationale": [
+   "Incorrect: randomizing presentation order addresses position bias between compared items, but the problem here is that the verdict precedes the reasoning. Shuffling the clauses would make the policy harder to follow without moving the verdict after the analysis.",
+   "Incorrect: a binary verdict is already a recommended specific format, and a 1-10 score adds noise without fixing the order of reasoning and verdict. Graded scales suit criteria where partial credit is meaningful.",
+   "Incorrect: a shorter justification reduces cost, but the justification already comes after the verdict, so it does not inform it. Cutting it further removes the evidence that reviewers use to audit the judge.",
+   "Correct: a verdict written first commits the judge before it has worked through the interacting clauses. A grader with thinking on reasons before it scores, which improves performance on complex judgments, and parsing only the tagged verdict keeps grading automated."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "4.1.3-07",
+  "obj": "4.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. gates releases of its loan-servicing assistant on an LLM judge that rates each response from 1 to 10 for compliance with disclosure rules, with a pass at 7 or above. When the same 300 responses are graded twice with no changes, 14 percent switch between pass and fail, mostly at scores of 6 to 8. Compliance officers grade the same responses with near-perfect agreement by using a checklist of five required disclosures.\n\nWhat should the team change in the judge?",
+  "choices": [
+   "Keep the 1-10 scale and grade each response three times, passing it when the median score reaches 7",
+   "Grade each of the five required disclosures as present or absent, and fail a response that misses any",
+   "Raise the pass threshold to 8 so that borderline responses fail consistently instead of switching back and forth",
+   "Replace the judge with a model from a larger tier and keep the 1-10 scale and the threshold of 7"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Wide holistic scales make LLM judges unstable near a threshold, because adjacent scores have no defined meaning. When a criterion can be decomposed into specific checks, grade each check as pass or fail or on a narrow scale, which improves repeatability and agreement with human graders. Purely qualitative or wide-scale judgments are hard to assess consistently at scale.",
+  "rationale": [
+   "Incorrect: a median of three passes reduces random switches near the threshold, but it triples judge cost and keeps a holistic scale that compliance officers do not use. It treats the symptom while the criterion stays vague.",
+   "Correct: the officers' checklist shows that the criterion decomposes into five checkable facts. Binary present-or-absent judgments on each disclosure remove the ambiguous middle of the scale, so repeat grading agrees and the gate matches how the officers decide.",
+   "Incorrect: moving the threshold shifts where switches happen rather than removing them, and responses that score 7 with every disclosure present would now fail. Thresholds should come from calibration against human labels, not from noise.",
+   "Incorrect: a larger model may be more consistent, but the 1-10 holistic scale still asks it to place compliance on an undefined continuum. The instability comes from the scale and rubric design, which a model change leaves in place."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "4.1.4-01",
+  "obj": "4.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fabrikam, Inc. wants to compare two system prompts for its IT help-desk assistant. It has 400 labeled tickets and budget for 400 runs per prompt. The proposed plan randomly splits the tickets into two halves, runs prompt A on one half and prompt B on the other, and compares the two pass rates. Pilot data shows that ticket difficulty varies widely: some tickets fail with every prompt tried so far.\n\nHow should the team design the comparison?",
+  "choices": [
+   "Run both prompts on the same 400 tickets and analyze the per-ticket differences in score",
+   "Keep the random halves, but stratify them by ticket category so that each half has a similar mix",
+   "Run prompt A this week and prompt B next week on live tickets, and compare the weekly pass rates",
+   "Run each prompt on its half twice and compare the two average pass rates with a two-sample test"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When two configurations are evaluated on the same questions, a paired-differences analysis removes the variance that comes from question difficulty and isolates the variance that comes from the configurations. Report the mean difference, its standard error, and a confidence interval. Because configurations tend to succeed and fail on the same questions, pairing is a low-cost way to reduce variance.",
+  "rationale": [
+   "Correct: a paired design runs both prompts on identical tickets, so ticket difficulty cancels out of each per-ticket difference. With difficulty varying widely, pairing removes a large source of variance at no extra cost within the 400-run budget per prompt.",
+   "Incorrect: stratifying the halves balances categories, which helps an unpaired design, but difficulty still varies within each category, and each prompt sees different tickets. Stratification suits cases where the same items cannot be used for both arms.",
+   "Incorrect: comparing weeks of live traffic confounds the prompt with week-to-week changes in ticket mix and gives up the labeled set. Sequential live comparisons suit validating a change after an offline test, not choosing between candidates.",
+   "Incorrect: two runs per ticket reduce run-to-run variance, but each prompt still sees different tickets, so difficulty differences between the halves remain in the comparison. Repeated trials complement a paired design rather than replace it."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "4.1.4-02",
+  "obj": "4.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Alpine Ski House compared two prompt versions for its booking assistant. Each version ran once on its own random sample of 150 conversations: version A passed 79 percent and version B passed 82 percent. The product owner wants to ship B, citing the 3-point gain. Each pass rate has a standard error of roughly 3.2 points, and the team reports 95 percent confidence intervals as the mean plus or minus 1.96 standard errors.\n\nWhat should the architect report?",
+  "choices": [
+   "B is better, because its 3-point gain is about one standard error and points in the right direction",
+   "The gain is not established, because each interval spans about 6 points either way; rerun A and B on shared cases",
+   "The gain is established, because with 150 conversations per version the central limit theorem applies to each mean",
+   "There is no difference between the versions, so the team should keep A and close the experiment as a null result"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Report every evaluation score with its standard error and a 95 percent confidence interval of the mean plus or minus 1.96 standard errors. Differences smaller than the noise are not evidence, and the absence of significance is not evidence of no effect. Paired designs on the same questions, and more cases or trials, shrink the standard error of the difference.",
+  "rationale": [
+   "Incorrect: a difference of about one standard error is well inside the noise; with 95 percent intervals of about 6 points either way on each rate, a 3-point gain could easily appear when the versions are equal. Direction alone is not evidence.",
+   "Correct: 1.96 times 3.2 is about 6.3 points, so each interval is wide and the two overlap heavily, and the unpaired difference has an even larger standard error. Rerunning both versions on the same cases enables a paired analysis with a much smaller standard error.",
+   "Incorrect: the central limit theorem justifies treating each mean as approximately normal, which is what makes the standard error meaningful. It does not make a 3-point gap significant when each standard error is about 3 points.",
+   "Incorrect: failing to establish a difference is not evidence that none exists; a wide interval is consistent with B being better, equal, or worse. The right next step is a more precise design, not declaring a null result."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "4.1.4-03",
+  "obj": "4.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Coho Winery tests a Claude agent that builds wholesale quotes through several tool calls. Its 120 evaluation tasks were labeled by the sales team, and no more labeled tasks are available this quarter. As a check, the team ran the unchanged agent twice: it passed 76 percent of tasks in the first run and 81 percent in the second. A candidate prompt then scored 84 percent in a single run, and the team wants to know whether the improvement is real.\n\nWhat should the team do?",
+  "choices": [
+   "Keep the better of the two baseline runs, 81 percent, and compare it with the candidate's single 84 percent run",
+   "Report pass@5 for both prompts, counting a task as passed when any of its five trials succeeds",
+   "Run several trials per task for each prompt, average each task's results, and compare the paired per-task means",
+   "Generate 300 more tasks with Claude, label them with an LLM judge, and run each prompt once on the 420 tasks"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Agent outputs vary between runs, so a single trial confounds the configuration effect with run-to-run noise. Resampling several answers per task and using per-task averages shrinks that within-task variance, and pairing both configurations on the same tasks removes between-task variance. Choose pass@k or pass^k only when the deployment cares about at least one success or about consistent success.",
+  "rationale": [
+   "Incorrect: picking the better baseline run cherry-picks noise and still compares single runs whose variation is as large as the gap. Both prompts need the same number of trials on the same tasks for a fair comparison.",
+   "Incorrect: pass@5 measures whether at least one of five attempts succeeds, which suits workflows where one success is enough. It answers a different question from typical quality, and it compresses differences between prompts as k grows.",
+   "Correct: the 5-point swing with no change shows that run-to-run variance is as large as the claimed gain. Several trials per task average out that variance, and comparing per-task means on the same tasks pairs out task difficulty, so a real configuration effect becomes visible.",
+   "Incorrect: more tasks reduce variance between tasks, but tasks generated and labeled by models would not carry the sales team's ground truth, and a single run still leaves run-to-run variance in place. Labeled tasks are the binding constraint."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "4.1.4-04",
+  "obj": "4.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lucerne Publishing compares two configurations for a textbook question-answering assistant. The evaluation has 600 questions written from 40 textbook chapters, 15 questions per chapter, and both configurations run on all 600 questions. The report states: config B 84.0 percent, config A 81.5 percent, paired difference 2.5 points with a standard error of 1.0 point, computed as if the 600 questions were independent. Questions about the same chapter tend to succeed or fail together, and most of the advantage of config B comes from a handful of chapters.\n\nWhat should the team do before acting on the result?",
+  "choices": [
+   "Accept the result, because a 2.5-point difference is 2.5 standard errors and 600 questions is a large sample",
+   "Recompute the standard error with questions clustered by chapter, which can make it several times larger",
+   "Bootstrap the 600 questions with replacement to get a distribution-free interval for the difference",
+   "Write 15 more questions for each of the 40 chapters to double the sample before computing the interval"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Evaluation questions are often written in groups, such as several questions per document, so they are not independent. Cluster standard errors on the unit of randomization; otherwise the reported interval is too narrow, and differences look significant when they are not. When adding data, more independent clusters reduce uncertainty more than more items per cluster.",
+  "rationale": [
+   "Incorrect: the 1.0-point standard error assumes independent questions, but outcomes and the advantage of config B both cluster by chapter, so the 600 questions carry much less independent evidence than 600 separate draws. The difference may not survive a correct standard error.",
+   "Correct: when questions are drawn in related groups, the chapter is the unit of randomization, and standard errors should be clustered on it. Clustered standard errors on popular evals can exceed three times the naive ones, which could make this 2.5-point difference indistinguishable from zero.",
+   "Incorrect: a bootstrap that resamples individual questions makes the same independence assumption as the naive formula, so it understates uncertainty in the same way. A cluster bootstrap that resamples whole chapters would be the matching variant.",
+   "Incorrect: more questions from the same 40 chapters add less information than new chapters would when outcomes within a chapter are correlated, because chapter-level variance remains. Adding new chapters would help; doubling questions per chapter mostly adds cost."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "4.1.4-05",
+  "obj": "4.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A. Datum Corporation compares two prompt configurations for an agent that reconciles brokerage statements, running both configurations on the same cases. The team has 500 expert-labeled cases and budget for 2,000 trials per configuration. A pilot split the variance of a single trial's pass or fail outcome into a between-case component of 0.05 and a within-case, run-to-run component of 0.15. For n cases with k trials each, the variance of the mean is roughly 0.05/n + 0.15/(n x k).\n\nHow should the team allocate the trial budget to get the narrowest confidence interval?",
+  "choices": [
+   "250 of the hardest cases with 8 trials each, so that more trials go where the outcomes vary the most",
+   "500 cases with 4 trials each, using every labeled case and spending the rest of the budget on trials",
+   "100 cases with 20 trials each, so that run-to-run variance is close to eliminated for every case",
+   "500 cases with 1 trial each, keeping 1,500 trials in reserve for a follow-up experiment later in the quarter"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Uncertainty in an evaluation mean has a between-case part, reduced only by more cases, and a within-case part, reduced by more trials per case. With a fixed budget, use every available case first, then spend the rest on repeated trials, especially when run-to-run variance is large, as it often is for agents. Power analysis on pilot variance estimates tells you how many cases and trials a target effect needs.",
+  "rationale": [
+   "Incorrect: 250 cases with 8 trials give about 0.05/250 + 0.15/2,000 = 0.000275, worse than using every case. Choosing the hardest cases also changes the population the result describes, so the estimate no longer reflects the full case set.",
+   "Correct: 0.05/500 + 0.15/2,000 = 0.000175, the smallest variance of the options. Using every labeled case minimizes the between-case term, which only more cases can reduce, and spending the remaining budget on repeat trials shrinks the run-to-run term.",
+   "Incorrect: 20 trials per case nearly remove run-to-run variance, but the between-case term grows to 0.05/100 = 0.0005, for about 0.000575 in total. More trials cannot reduce variance that comes from which cases were sampled.",
+   "Incorrect: one trial per case gives (0.05 + 0.15)/500 = 0.0004, more than twice the variance of using the full budget. Holding trials in reserve is reasonable when a later experiment is planned, but it does not give the narrowest interval now."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "4.1.4-06",
+  "obj": "4.1.4",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Contoso, Ltd. compares two model configurations for its product-documentation assistant on 300 questions written from 30 product manuals, 10 questions per manual. Both configurations ran on every question with 3 trials each. The draft report to leadership lists two numbers: 78.3 percent for the current configuration and 80.9 percent for the candidate. Leadership will decide on the switch from this report.\n\nWhich two additions should the architect require in the report? Each correct answer presents part of the solution.",
+  "choices": [
+   "The best of the three trials for each configuration, to show what each configuration can achieve",
+   "The paired mean difference across questions, with its standard error and a 95 percent confidence interval",
+   "The pass@3 rate for each configuration, counting a question as passed when any of its trials succeeds",
+   "Standard errors clustered by product manual, because questions from one manual are not independent",
+   "A p-value comparing each configuration separately with last year's published benchmark score"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "When comparing two configurations, report the mean difference, its standard error, a confidence interval, and the correlation between the configurations' question scores, rather than two bare numbers. Use a paired analysis when both ran on the same questions, cluster standard errors when questions come in related groups, and average repeated trials per question.",
+  "rationale": [
+   "Incorrect: the best of three trials selects favorable noise and overstates both configurations, and it discards the run-to-run information that the trials were meant to average. Report per-question averages across trials instead.",
+   "Correct: two point estimates hide whether the 2.6-point gap exceeds the noise. Because both configurations ran on the same questions, the paired mean difference with its standard error and confidence interval states the effect and its uncertainty directly.",
+   "Incorrect: pass@3 measures whether at least one of three attempts succeeds, which suits tasks where one success is enough. A documentation assistant answers each question once, so pass@3 overstates typical quality and is not the decision metric.",
+   "Correct: ten questions per manual tend to succeed or fail together, so naive standard errors understate the uncertainty. Clustering on the manual, the unit of randomization, keeps the interval honest about how much evidence the 30 manuals provide.",
+   "Incorrect: comparing each configuration with an external benchmark answers a different question on a different question set. The decision is between these two configurations on Contoso's own questions, which calls for a direct paired comparison."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "4.1.4-07",
+  "obj": "4.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailwind Traders wants to know whether a revised prompt improves its returns assistant by at least 2 percentage points, the smallest gain that would justify the rollout cost. Its current evaluation set has 80 cases, and the last comparison produced a 95 percent confidence interval of about 9 points either way on the difference. Labeling new cases costs money, so the team wants to know how many to label before running the next comparison.\n\nWhat should the team do?",
+  "choices": [
+   "Run the 80 cases ten more times each, because repeated trials narrow the interval to the target",
+   "Label 1,000 new cases, because evaluations with fewer than 1,000 cases rarely detect small effects",
+   "Run the comparison on the 80 cases, and ship the revised prompt if its point estimate exceeds 2 points",
+   "Run a power analysis with the 2-point target and pilot variance to set how many cases to label"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Small evaluations produce wide confidence intervals, so only large differences reach significance. Power analysis relates the number of observations, statistical power, the false positive rate, and the effect size, so you can calculate how many questions an evaluation needs to test a hypothesis such as a 2-point improvement before you run it.",
+  "rationale": [
+   "Incorrect: repeated trials shrink only run-to-run variance; even if all variance were run-to-run, 11 trials per case would narrow the interval from about 9 to about 2.7 points, too wide for a 2-point effect. Repeat trials help after the case count is adequate.",
+   "Incorrect: a fixed round number ignores the observed variance and the target effect, so it may label far more or fewer cases than needed. The required sample size should be calculated, not assumed.",
+   "Incorrect: with an interval of about 9 points either way, a point estimate above 2 points says little; the true effect could be negative. Decisions on small effects need an experiment sized to detect them.",
+   "Correct: power analysis links the effect size, the variance, the false positive rate, and the desired power to the number of observations needed. With a 2-point target and pilot variance in hand, it tells the team how many cases to label before spending on the comparison."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "4.1.5-01",
+  "obj": "4.1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailspin Toys runs a Claude assistant that answers questions about replacement parts for its ride-on toys. Parents must get an answer whenever the parts catalog contains one. A parent reported a wrong answer, and the trace shows:\n\n```text\nuser: Is part HX-4410 compatible with the Trailblazer 2 battery?\nretrieval.query: \"Is part HX-4410 compatible with the Trailblazer 2 battery?\"\nretrieval.results:\n  [1] score=0.83 \"HX-4401 charger: fits Trailblazer 1 and 2 ...\"\n  [2] score=0.81 \"Battery care for Trailblazer models ...\"\n  [3] score=0.79 \"HX-4402 wheel kit: fits Trailblazer 2 ...\"\nassistant: Yes. The parts guide lists HX-series parts for the Trailblazer 2 [1][3].\n```\n\nThe catalog contains an entry for HX-4410 stating that it fits the Trailblazer 3 and no other model.\n\nWhat should the team change?",
+  "choices": [
+   "Add lexical matching such as BM25 alongside the embedding search so that exact part numbers are retrieved",
+   "Instruct Claude in the system prompt to say that it does not know when the documents do not name the part",
+   "Move the assistant from the Sonnet tier to the Opus tier so that it reasons more carefully about part numbers",
+   "Require Claude to quote the supporting passage for each claim and to remove any claim it cannot support"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Isolate the failing stage by checking what reached the context: if the right document was never retrieved, the root cause is retrieval, not generation. Embedding search can miss exact matches such as part numbers or error codes, which lexical matching such as BM25 captures. Generation-side controls help only once the right content is in context.",
+  "rationale": [
+   "Correct: the HX-4410 entry exists but never reached the context; embedding search returned semantically similar parts instead. Lexical matching finds exact identifiers such as part numbers, so the right entry is retrieved and parents get the catalog's answer.",
+   "Incorrect: permission to say it does not know reduces confident wrong answers, but the catalog does contain the answer, and parents must receive it. The fix belongs where the right document was lost, in retrieval.",
+   "Incorrect: a larger tier cannot reason its way to a catalog entry that was never retrieved. Model tier is the lever when the right context is present and the reasoning over it fails.",
+   "Incorrect: quote-based verification stops unsupported claims, so it would block this answer, but it cannot produce the correct one because the HX-4410 entry is missing from context. Use it when retrieval is correct and the answer drifts from the sources."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "4.1.5-02",
+  "obj": "4.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wingtip Toys' warranty assistant gave a customer the wrong coverage period. The trace for the session shows:\n\n```text\nuser: How long is the warranty on the RoboBuild kit?\nretrieval.results:\n  [1] warranty-policy.md  \"Electronic kits, including RoboBuild: 12 months from purchase.\"\n  [2] warranty-policy.md  \"Ride-on toys: 24 months from purchase.\"\nassistant: The RoboBuild kit is covered for 24 months from purchase [1].\nstop_reason: end_turn\n```\n\nThe policy documents are current, and the same pattern appears in about 2 percent of sampled sessions.\n\nWhat should the team change?",
+  "choices": [
+   "Retrieve the top 10 passages instead of the top 2 so that the assistant sees more of the warranty policy",
+   "Have Claude extract the supporting quote first, answer from it, and retract any claim that lacks a quote",
+   "Split the warranty policy into smaller chunks so that each product category is indexed on its own",
+   "Raise max_tokens for the response so that the assistant can finish its reasoning before it answers"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "When the right passage is in context and the answer contradicts it, the failure is in generation, not retrieval. Grounding techniques, such as extracting word-for-word quotes before answering and requiring a supporting quote for each claim, reduce such hallucinations. Retrieval changes help only when the needed content never reached the model.",
+  "rationale": [
+   "Incorrect: more passages help when the relevant one is missing, but passage [1] already states the correct 12-month period. Adding more text, including periods for other categories, gives the model more chances to mix them up.",
+   "Correct: retrieval returned the right passage, and the answer contradicts the passage it cites, which is a hallucination. Extracting the exact quote before answering, and checking each claim against a quote, grounds the answer in the retrieved text.",
+   "Incorrect: smaller chunks can improve retrieval precision, but retrieval already worked: the right passage ranked first. Re-chunking changes what is retrieved, not whether the answer matches it.",
+   "Incorrect: max_tokens limits output length, and the stop reason is end_turn, so the response completed normally. A higher limit addresses truncation, which the trace does not show."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "4.1.5-03",
+  "obj": "4.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Litware, Inc. runs a Claude agent that answers order questions for its hardware store. Customers report that the agent often says it cannot find their order. A trace shows:\n\n```text\nuser: Where is order 48213?\nassistant: tool_use get_order_status {\"order_id\": \"48213\"}\nuser: tool_result is_error=true content=\"failed\"\nassistant: tool_use get_order_status {\"order_id\": \"48213\"}\nuser: tool_result is_error=true content=\"failed\"\nassistant: I am sorry, I could not find order 48213. Please check the number.\n```\n\nThe tool's input schema declares order_id as a plain string. The order service log shows each call rejected with \"invalid id format: expected ORD-<digits>\". Customers know their orders by the digits alone.\n\nWhat should the team change?",
+  "choices": [
+   "Describe the ORD- prefix in the tool's input description, and return the service's reason in the error",
+   "Set strict to true on the tool definition so that every order_id argument conforms to the input schema",
+   "Add a system prompt rule that tells the agent to retry a failed tool call up to five times before it replies",
+   "Remove is_error from the tool result so that the agent reads the message as a normal tool response instead"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When a trace shows repeated identical tool calls ending in a give-up, check what the tool returned. Generic errors such as \"failed\" leave Claude guessing; instructive errors that say what went wrong and what to try next let it recover. Invalid calls usually mean that the tool description lacked information, so add the format or constraint to the description.",
+  "rationale": [
+   "Correct: the service rejects the format, but the agent sees only \"failed\" and has no way to recover. Documenting the ORD- format in the tool description, and passing the service's reason back with is_error, lets Claude send ORD-48213 on the first or next attempt.",
+   "Incorrect: strict tool use guarantees that inputs match the schema, which prevents missing parameters and type mismatches. The schema accepts any string, so \"48213\" already conforms; the prefix requirement is a business rule that the schema does not express.",
+   "Incorrect: more retries repeat the same malformed call, because nothing tells the agent what to change. Retry limits are worth setting in the loop, but recovery needs an instructive error or a better tool description.",
+   "Incorrect: is_error tells Claude that the call failed, which is the correct signal; removing it would make \"failed\" look like a result. The problem is the content of the error, not the flag."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "4.1.5-04",
+  "obj": "4.1.5",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "City Power & Light runs a Claude agent that files field-work orders through a create_work_order tool. After the team moved the agent to a newer model, the tool began rejecting about 8 percent of calls for missing required fields. A failing trace shows:\n\n```text\nrequest:  max_tokens=1024  tools=[create_work_order]\nresponse: stop_reason=max_tokens\n  content[0] thinking   968 tokens\n  content[1] text       \"I will create the work order now.\"\n  content[2] tool_use   create_work_order input(partial)={\"site_id\":\"S-2291\",\"crew\":\"C4\",\"tasks\":[\"replace meter\",\"insp\nharness:  executing create_work_order with repaired partial input\ntool:     error 422 missing required field: priority\n```\n\nThe migration guide notes that the newer model thinks by default and that thinking tokens count toward max_tokens.\n\nWhat should the team change?",
+  "choices": [
+   "Set strict to true on create_work_order so that every tool call includes each required field in the schema",
+   "Return the 422 error to Claude with is_error set to true so that it can call the tool again with the missing field",
+   "Raise max_tokens and, when a max_tokens stop cuts off a tool_use block, retry with a higher limit, not run it",
+   "Add a system prompt instruction that tells Claude to keep its reasoning short before calling the tool"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Read stop_reason before acting on a response. A max_tokens stop with an incomplete tool_use block means that the call was truncated and should be retried with a higher limit, not executed. When migrating to a model that thinks by default, revisit max_tokens, because thinking tokens count toward the limit.",
+  "rationale": [
+   "Incorrect: strict tool use constrains generated inputs to the schema, but it cannot extend output past max_tokens, so a call cut off by the limit is still incomplete. Strict mode is the fix for malformed or missing parameters in completed calls.",
+   "Incorrect: returning an is_error result lets Claude retry, but the retry runs under the same 1,024-token limit with the same thinking, so it can be cut off again. The partial call should not have been executed in the first place.",
+   "Correct: the response stopped at max_tokens with a cut-off tool_use block, because thinking now consumes most of the 1,024-token limit. Raising the limit restores room for the call, and checking stop_reason stops the harness from executing partial input when a limit is hit.",
+   "Incorrect: asking for shorter reasoning may lower how often the limit is hit, but it leaves the limit too tight for a model that thinks by default, and the harness still executes cut-off calls. It treats the symptom while the configuration stays wrong."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "4.1.5-05",
+  "obj": "4.1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Consolidated Messenger's delivery assistant offers premium customers free redelivery and standard customers a paid option. After a deployment, premium customers began receiving the paid option. The trace for one affected session shows the rendered request:\n\n```text\nsystem: You are the redelivery assistant for Consolidated Messenger.\n        Customer tier: {{customer_tier}}\n        Premium customers receive free redelivery. Standard customers pay a fee.\nuser:   My parcel was missed. Can you redeliver tomorrow?\nassistant: I can schedule redelivery tomorrow for a fee of $6. Shall I book it?\n```\n\nRetrieval and tools are not involved in this step, and the same prompt worked before the deployment.\n\nWhat should the team change?",
+  "choices": [
+   "Add few-shot examples of premium and standard customers to the system prompt so that the model learns the difference",
+   "Move the assistant to a larger model tier so that it can infer the customer's tier from the conversation context",
+   "Add a retrieval step that looks up the redelivery policy and places it in the context of every request it handles",
+   "Fix the template rendering so that the tier is substituted, and reject any request that still has a placeholder"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Root-cause isolation starts with what the model actually received. A rendered prompt with an unsubstituted template variable is a prompt failure introduced by the application, not a model or retrieval problem. Fix the rendering, and add a deterministic check that blocks requests containing placeholders.",
+  "rationale": [
+   "Incorrect: few-shot examples teach how to behave for each tier, but the model still would not know which tier this customer has, because the value is missing. Examples help when the model misapplies information that it has.",
+   "Incorrect: a larger model cannot infer a tier that appears nowhere in the context, and guessing a customer's entitlement is the wrong behavior. Model tier is the lever when the needed information is present and the reasoning fails.",
+   "Incorrect: the policy is already in the system prompt, and the failure is the missing customer value, not missing policy text. Retrieval fixes help when the needed knowledge is absent from the context.",
+   "Correct: the rendered prompt contains the literal placeholder {{customer_tier}}, so the model never received the tier and fell back to the paid option. Fixing the substitution, and rejecting any request that still contains an unrendered placeholder, removes the prompt failure and catches a recurrence."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.5-06",
+  "obj": "4.1.5",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Woodgrove Bank's research assistant uses an orchestrator that delegates to three subagents: news search, financial data, and report writing. The bank requires that a report either includes verified figures or names the companies whose data is missing, and that a failed data lookup is retried once. An analyst found a sector report with revenue figures for five companies, three of them wrong. The trace shows:\n\n```text\norchestrator -> financials: get FY revenue for ACME, BOLT, CRUX, DYNA, EVRA\nfinancials.tool data_api.get_revenue(ACME) -> 200 OK\nfinancials.tool data_api.get_revenue(BOLT) -> 200 OK\nfinancials.tool data_api.get_revenue(CRUX) -> timeout\nfinancials.final_text: \"Retrieved revenue for ACME and BOLT. Data source timed out for the others.\"\norchestrator -> writer: write the report using the financials output for all five companies\nwriter.final_text: report with revenue for ACME, BOLT, CRUX, DYNA, EVRA\n```\n\nWhat should the team change?",
+  "choices": [
+   "Add an instruction to the writer subagent to use the figures that appear in the financial data it receives",
+   "Move the writer subagent to the Opus tier so that it notices when its input lacks figures for some companies",
+   "Make subagents return a structured status of completed and missing items for the orchestrator to act on",
+   "Raise the financial data subagent's max_tokens so that it can include the five companies in its final text"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "In multi-agent traces, follow each failure to where it was lost. A subagent that reports an error in free text, which the orchestrator then treats as success, turns a tool error into hallucinated output downstream. Letting agents know when a tool is failing lets them adapt, so return structured status from subagents and have the orchestrator branch on it: retry, mark gaps, or stop.",
+  "rationale": [
+   "Incorrect: a grounding instruction to the writer reduces invented figures, but the orchestrator still requests all five companies, never retries the failed lookups, and nothing marks the gaps. It narrows the symptom without fixing the lost error.",
+   "Incorrect: a larger writer model might notice the gap more often, but the root cause is that the error never reached the orchestrator as a failure. Relying on a downstream model to infer an upstream error is fragile.",
+   "Correct: the subagent reported the timeout in free text, and the orchestrator treated its output as complete. A structured status listing missing items lets the orchestrator retry the failed lookups once and tell the writer which companies to mark as missing, as the bank requires.",
+   "Incorrect: the subagent's final text was not truncated; it explicitly said that the data source timed out. Raising max_tokens addresses responses that stop at the limit, which the trace does not show."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "4.1.5-07",
+  "obj": "4.1.5",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Graphic Design Institute's student-services assistant answers policy questions from the student handbook. Two failed sessions were traced:\n\n```text\nSession 1\nuser: What is the late-withdrawal deadline this term?\nretrieval.results: [1] handbook-2024.pdf p.12 \"Late withdrawal closes at week 10.\"\n                   [2] handbook-2024.pdf p.13 \"Withdrawal fees ...\"\nassistant: Late withdrawal closes at week 10 [1].\nnote: handbook-2026.pdf p.14 says week 8; both handbooks are in the index.\n\nSession 2\nuser: Can I appeal a grade after the term ends?\nretrieval.results: [1] handbook-2026.pdf p.31 \"Appeals must be filed within 15 days of grade release.\"\nassistant: Yes. You have 30 days after grades are released to file an appeal [1].\n```\n\nWhich two corrective actions should the team take? Each correct answer presents part of the solution.",
+  "choices": [
+   "Move the assistant to a larger model tier so that it reasons more carefully over the retrieved passages",
+   "Remove superseded handbooks from the index, or filter retrieval to the edition in force for the current term",
+   "Increase the number of retrieved passages from two to ten so that more of each handbook reaches the model",
+   "Add few-shot examples of correct policy answers to the system prompt, with a citation format to follow",
+   "Require the assistant to extract the supporting quote before answering and to drop any claim without one"
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Diagnose each session separately by comparing the answer with what was retrieved. An answer that faithfully reflects a wrong or outdated passage points to retrieval; an answer that contradicts a correct passage points to hallucination. Each root cause has its own fix: clean or filter the index for the first, and quote-based grounding for the second.",
+  "rationale": [
+   "Incorrect: a larger tier cannot tell that a retrieved passage is outdated when nothing in the context says so, and session 2 calls for grounding rather than more reasoning. Change the model when reasoning over correct context fails across many cases.",
+   "Correct: in session 1 the answer faithfully reflects the passage it retrieved, but that passage comes from a superseded handbook. That is a retrieval failure, fixed by removing outdated editions or filtering on the edition in force, so that only current policy can be retrieved.",
+   "Incorrect: more passages in session 1 would likely bring both editions into context with conflicting deadlines, and session 2 already had the right passage. Retrieval depth helps when relevant content is missing, not when outdated content competes with it.",
+   "Incorrect: few-shot examples shape format and style, and the answers already cite in the expected format. They do not remove outdated editions from the index or tie each claim to its quote, so neither root cause is addressed.",
+   "Correct: in session 2 retrieval returned the current, correct passage, and the answer contradicts it, which is a hallucination. Extracting the exact quote before answering and dropping claims without support grounds the answer in the retrieved text."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "4.1.5-08",
+  "obj": "4.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Relecloud's contract-reconciliation agent passed its release evaluation on the Opus tier with a 94 percent task success rate; the team chose that tier after the Haiku tier failed the same evaluation. After deployment, reconciliation errors on multi-document contracts tripled. Prompts, tools, and retrieval are identical to the evaluated build. Production request logs show:\n\n```text\n2026-11-18T09:14:02Z req=7f3a env=prod model=<haiku-tier ID> route=reconcile tokens_in=48210\n2026-11-18T09:14:09Z req=7f3b env=prod model=<haiku-tier ID> route=reconcile tokens_in=51877\nconfig: RECONCILE_MODEL unset in prod; default from shared library = <haiku-tier ID>\n```\n\nWhat should the team change?",
+  "choices": [
+   "Set the evaluated Opus-tier model ID explicitly in the production config, and add a deploy check that compares the two",
+   "Re-tune the reconciliation prompt for the Haiku tier and re-run the release evaluation on that tier before redeploying",
+   "Add a retrieval step that splits multi-document contracts into smaller parts before the agent reconciles them",
+   "Add an LLM judge in production that reviews each reconciliation and sends low-scoring ones to a human reviewer"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Model mismatch means that the system ran on a different model from the one validated, or on one unsuited to the task. Logs that record the model ID per request make it visible. Pin the model ID explicitly in each environment and verify at deploy time that it matches the evaluated configuration, because each model ID is a fixed snapshot with its own behavior.",
+  "rationale": [
+   "Correct: production ran a different model from the one that passed evaluation, because an unset variable fell back to a library default. Pinning the evaluated model ID in production config, and checking at deploy time that it matches the evaluated configuration, removes the mismatch and prevents a repeat.",
+   "Incorrect: re-tuning for the Haiku tier is a valid path when cost requires a smaller model, but that tier already failed this evaluation, and the team chose Opus deliberately. The deployment should run the configuration that was approved.",
+   "Incorrect: splitting contracts changes the retrieval design, but retrieval is identical to the evaluated build, and the logs show that the model differs. Retrieval changes address missing or noisy context, not a model mismatch.",
+   "Incorrect: a production judge with human review can catch some bad reconciliations, but it adds cost and latency while the root cause, the wrong model, keeps producing errors. Monitoring complements a correct configuration rather than replacing it."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "id": "4.1.6-01",
+  "obj": "4.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Litware, Inc. runs a contract-review assistant whose system prompt contains an 18,000-token policy manual, with a cache_control breakpoint at the end of the manual. Traffic is steady at about 40 requests per minute, and lawyers wait on each answer in the review tool. Usage telemetry for a typical hour shows:\n\n```text\nrequests                       2,400\ncache_creation_input_tokens    18,140 per request (avg)\ncache_read_input_tokens        0\ninput_tokens                   1,350 per request (avg)\n```\n\nThe first line of the system prompt is \"Current time: <ISO timestamp>\", filled in on each request so that the assistant can compute deadlines.\n\nWhat should the team change?",
+  "choices": [
+   "Switch the breakpoint to the 1-hour cache duration so that the cached prefix survives between requests",
+   "Add a second cache_control breakpoint just before the policy manual so that the manual is cached alone",
+   "Send the requests through the Message Batches API so that cache hits and the batch discount stack up",
+   "Move the timestamp out of the system prompt and into the user message, after the cached policy manual"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Prompt caching requires an identical prefix up to the breakpoint, in the order tools, system, messages. Telemetry with large cache_creation_input_tokens and zero cache_read_input_tokens on steady traffic points to a prefix that changes on every request, often a timestamp or request ID near the top. Place varying content after the last block that stays identical across requests.",
+  "rationale": [
+   "Incorrect: the 1-hour duration helps when gaps between requests exceed five minutes, but requests arrive every few seconds and still miss, because the prefix differs each time. A longer TTL would also raise the write price on every miss.",
+   "Incorrect: a breakpoint caches everything before it, and the timestamp is the first line, so any breakpoint still includes the changing timestamp in its prefix. Extra breakpoints help when sections change at different rates after a stable start.",
+   "Incorrect: batch processing halves the price and stacks with caching, but lawyers wait on each answer, and batches complete asynchronously. The cache would also keep missing for the same reason.",
+   "Correct: a cache hit needs an identical prefix, and a timestamp on the first line changes the prefix on every request, so every call writes the 18,000-token manual again. Moving the timestamp after the cached manual keeps the prefix stable while the assistant still sees the current time."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "4.1.6-02",
+  "obj": "4.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fourth Coffee's store managers use an internal Claude assistant. For each store, the system prompt carries that store's 25,000-token operations manual and an inventory snapshot refreshed nightly, cached with the default five-minute duration, so each store has its own cache entry. A store's manager asks a question every 10 to 20 minutes during a shift, and responses already stream. A Haiku-tier pilot gave wrong answers on the manual's procedures. Telemetry shows:\n\n```text\nrequests with cache_read_input_tokens = 0     85%\nmedian time to first token, cache miss        4.6 s\nmedian time to first token, cache hit         1.1 s\n```\n\nWhat should the team change to lower time to first token?",
+  "choices": [
+   "Send the questions through the Message Batches API so that cached content is shared across the stores",
+   "Move the assistant to the Haiku tier, which offers the fastest response times in the current lineup",
+   "Switch the breakpoint to the 1-hour cache duration so that entries survive the gaps between questions",
+   "Add a second cache_control breakpoint halfway through the manual so that half of it stays in the cache"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Read cache telemetry against traffic timing: an entry with the default five-minute lifetime is refreshed for free while traffic is frequent, but it expires when gaps are longer. For prompts reused every 5 to 60 minutes, especially latency-sensitive ones, the 1-hour duration keeps entries alive at a higher write price. Cache hits improve time to first token on long prompts.",
+  "rationale": [
+   "Incorrect: batch processing is asynchronous, so managers would wait for results instead of getting a streamed answer, and each store's manual differs, so nothing is shared across stores. Batches suit offline workloads.",
+   "Incorrect: a faster tier lowers latency, but the pilot gave wrong answers on the manual's procedures, which breaks the quality floor. The cache-miss penalty is the larger and cheaper target here.",
+   "Correct: questions arrive every 10 to 20 minutes, so the five-minute entry expires between them and most requests pay the cache-miss latency. The 1-hour duration fits prompts used less often than every five minutes but more often than hourly, especially when latency matters.",
+   "Incorrect: a second breakpoint inside the manual still writes entries with the same five-minute lifetime, so both halves expire during the 10-to-20-minute gaps. Extra breakpoints help when sections change at different rates."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "4.1.6-03",
+  "obj": "4.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wingtip Toys' support assistant runs every request on the Opus tier. A month of telemetry and a tier comparison on labeled samples show:\n\n```text\nRequest type        Share   Spend share   Opus acc.   Haiku acc.   Floor\nOrder status        64%     41%           99.4%       99.1%        98%\nReturns policy      21%     24%           97.8%       96.9%        96%\nDamage complaints   15%     35%           95.2%       88.0%        94%\n```\n\nA request classifier already labels the request type with 99.5 percent accuracy, and latency targets are met on both tiers.\n\nWhat should the team change to cut spend the most while meeting every floor?",
+  "choices": [
+   "Route order-status and returns-policy requests to the Haiku tier, and keep damage complaints on the Opus tier",
+   "Move every request type to the Haiku tier, because the blended accuracy stays above the blended floor",
+   "Route order-status requests to the Haiku tier, and keep returns-policy and damage complaints on the Opus tier",
+   "Keep every request type on the Opus tier, and cap max_tokens on damage complaints, the costliest requests"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Read telemetry by segment: spend concentrates where volume and per-request cost meet, and quality floors are usually set per request type. Route each segment to the cheapest tier that clears its own floor, using a reliable classifier, and keep hard segments on the stronger tier. Haiku-tier models are positioned for high-volume, latency-sensitive tasks such as classification, extraction, and routing.",
+  "rationale": [
+   "Correct: the Haiku tier meets the floor for order status (99.1 against 98) and returns policy (96.9 against 96), which together are 65 percent of spend, but not for damage complaints (88.0 against 94). Routing by the existing classifier captures most of the savings while every floor holds.",
+   "Incorrect: a blended average hides the per-type floors, and damage complaints would drop to 88.0 percent against a floor of 94. Moving everything to a smaller tier works when each request type clears its own floor.",
+   "Incorrect: routing order status alone meets every floor, but returns policy also clears its floor on the Haiku tier and accounts for 24 percent of spend. Leaving it on Opus forgoes savings that the data supports.",
+   "Incorrect: capping output can cut spend, but a hard max_tokens limit can truncate complaint replies mid-sentence and risk the 94 percent floor, and it ignores the 65 percent of spend in the other two types. Caps suit short-answer outputs."
+  ],
+  "ref": "https://platform.claude.com/docs/en/models/overview"
+ },
+ {
+  "id": "4.1.6-04",
+  "obj": "4.1.6",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "A. Datum Corporation's advisor assistant returns answers through a non-streaming endpoint. Telemetry for the past week shows:\n\n```text\np50 time to first visible text      7.9 s\np50 output tokens                   940\ncache read share of input tokens    96%\ncompliance rubric met               98.7% of sampled answers (floor 97%)\n```\n\nA review of sampled answers found that about 60 percent of the text restates the question and the retrieved context; the compliance rubric requires the answer, its source, and any required disclosure. Advisors want text on screen within 2 seconds, and finance wants output spend reduced. A pilot on a smaller tier fell to 93 percent on the compliance rubric.\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Move the assistant to the smaller tier, because its latency is lower on every request type",
+   "Stream responses so that advisors see text as soon as the first tokens are generated",
+   "Switch the cache to the 1-hour duration so that more of the input is read from the cache",
+   "Instruct the model to answer directly with the source and disclosures, in a set number of sentences",
+   "Move the requests to the Message Batches API to cut the per-token cost of each answer by half"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Latency telemetry points to the lever: if time to first visible text equals total generation time, streaming is missing; if output tokens are high, output length drives cost and latency. Prompt for concise output by sentence or paragraph count, which works better than word limits, and keep max_tokens as a safety cap. Change the model tier only if it still clears the quality floor.",
+  "rationale": [
+   "Incorrect: a smaller tier is a direct latency lever, but the pilot fell to 93 percent against a 97 percent floor. An optimization must not break the quality floor, so the tier stays.",
+   "Correct: with a non-streaming endpoint, advisors see nothing until the full answer is generated, so time to first visible text equals total generation time. Streaming shows text as tokens arrive, which addresses the 2-second target without touching answer content.",
+   "Incorrect: 96 percent of input is already read from cache, so a longer TTL has little left to gain, and the delay comes from 940 output tokens on a non-streaming endpoint. The 1-hour cache helps when gaps between requests exceed five minutes.",
+   "Correct: most of the output restates the question and context, which costs output spend and generation time without serving the rubric. Asking for a direct answer with its source and disclosures, limited by sentence count, shortens output while keeping what the rubric requires.",
+   "Incorrect: batch processing halves cost for work that can wait, but batches complete asynchronously, usually within an hour, which is incompatible with advisors waiting for answers. Use batches for offline workloads."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "id": "4.1.6-05",
+  "obj": "4.1.6",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Contoso Pharmaceuticals checks each new clinical-trial protocol against 20 review criteria. For each protocol, its service sends 20 parallel requests that share the same 30,000-token protocol text, marked with cache_control, followed by one criterion each. Reviewers expect all 20 results within 30 seconds. Telemetry for one protocol shows:\n\n```text\nrequests   cache_creation_input_tokens   cache_read_input_tokens   time_to_first_token\n1-20       30,212 each                   0                         6.8-7.4 s\n```\n\nWhat should the team change?",
+  "choices": [
+   "Switch the protocol breakpoint to the 1-hour cache duration so that the entry lasts across the 20 requests",
+   "Submit the 20 requests as one Message Batches API job so that the shared protocol is cached a single time",
+   "Move the breakpoint from the end of the protocol text to the end of the criterion that follows it",
+   "Send one request first, wait until its response starts, and then send the other 19 requests in parallel"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Parallel requests that share a long prefix all miss the cache if they arrive together, because an entry becomes available only after the first response starts. Send one request first, or pre-warm the cache, and then fan out. Read cache_creation_input_tokens and cache_read_input_tokens together: writes on every request with zero reads show that no request benefits from caching.",
+  "rationale": [
+   "Incorrect: the 1-hour duration extends how long an entry lives, but these requests miss because the entry does not exist yet when they arrive, not because it expired. A longer TTL would only raise the write price on 20 misses.",
+   "Incorrect: batches stack caching with a 50 percent discount, but cache hits in batches are best effort, and batches complete asynchronously, usually within an hour, which breaks the 30-second expectation.",
+   "Incorrect: placing the breakpoint after the criterion makes each request's cached prefix unique, so no request could reuse another's entry. The breakpoint belongs on the last block that is identical across requests, the end of the protocol.",
+   "Correct: a cache entry becomes available only after the first response starts, so 20 simultaneous requests each write their own copy. Sending one request first, then fanning out, lets the other 19 read the protocol from cache, cutting cost and time to first token within the 30-second target."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "4.1.6-06",
+  "obj": "4.1.6",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Trey Research codes 25,000 open-ended survey responses each weekend against a 60,000-token coding manual that every request includes, with a cache_control breakpoint after the manual. The job sends synchronous requests on the Sonnet tier, and results are needed by Monday morning. Telemetry shows that input tokens dominate spend; outputs average 60 tokens. A Haiku-tier pilot fell below the coding-accuracy floor.\n\nWhich two changes should the team make to cut cost? Each correct answer presents part of the solution.",
+  "choices": [
+   "Submit the job through the Message Batches API, which charges half of the standard price",
+   "Add a pre-warming request with max_tokens of 0 inside the batch so that the manual is cached first",
+   "Route the shorter survey responses to the Haiku tier and keep the longer ones on the Sonnet tier",
+   "Mark the manual's breakpoint with the 1-hour cache duration instead of the default five minutes",
+   "Stream the responses so that each worker starts the next request as soon as tokens begin to arrive"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "For large offline workloads, combine the Message Batches API, which charges 50 percent of standard prices, with prompt caching on shared context; the discounts stack. Because batch requests run asynchronously and cache hits are best effort, Anthropic suggests the 1-hour cache duration for batches that share context. Pre-warming with max_tokens of 0 is not available inside a batch.",
+  "rationale": [
+   "Correct: the job is offline with a weekend of slack, so batch processing fits; all batch usage is charged at 50 percent of standard prices, and the discount stacks with prompt caching on the shared manual.",
+   "Incorrect: pre-warming with max_tokens of 0 loads a cache before real requests, but it is not supported inside a batch, because an entry written during batch processing would likely expire before the follow-up request runs. Use it for interactive latency.",
+   "Incorrect: routing easy traffic to a smaller tier is a strong lever when that tier meets the floor, but the Haiku pilot fell below the coding-accuracy floor, and response length does not show which responses the smaller tier would code correctly.",
+   "Correct: batch requests run asynchronously and can take longer than five minutes, so a default-TTL entry may expire between requests that share the manual. The 1-hour duration improves cache hit rates for batches with shared context, which matters when input dominates spend.",
+   "Incorrect: streaming improves perceived responsiveness for a waiting user and does not change token prices. Nobody waits on this weekend job, and spend is dominated by input tokens, so streaming addresses neither."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "4.1.6-07",
+  "obj": "4.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailspin Toys classifies incoming wholesale inquiries into five categories with Claude, and a downstream system reads just the category label and a one-line reason. Inquiries must be routed within a minute of arrival. Telemetry shows an average of 1,100 input tokens per request, 92 percent of them read from cache, and an average of 2,600 output tokens, because the model writes a long analysis before the label. Output tokens cost five times as much as input tokens on the current tier. Accuracy is 97 percent against a floor of 95 percent; in an offline test, prompting for the label and reason without the analysis kept accuracy at 96.8 percent, and a Haiku-tier pilot reached 93 percent.\n\nWhat should the team change?",
+  "choices": [
+   "Raise the cache hit rate above 92 percent by moving more of the instructions in front of the breakpoint",
+   "Prompt for the label and the one-line reason without the analysis, and keep max_tokens as a safety cap",
+   "Route the classification to the Haiku tier, which has the lowest price per output token in the lineup",
+   "Send the inquiries through the Message Batches API, and route them when each batch completes"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Find where spend concentrates by multiplying volume by price for each token type; here output tokens dominate. When downstream consumers use part of the output, prompt for that part explicitly and keep max_tokens as a hard cap, verifying the quality floor on an evaluation set. Caching, batching, and tier changes are the levers when input volume, timing slack, or a capable smaller tier make them fit.",
+  "rationale": [
+   "Incorrect: input is already 92 percent cache reads and is a small share of cost next to 2,600 output tokens at five times the price. Improving cache hits pays off when input tokens dominate spend.",
+   "Correct: output tokens, about 2,600 per request at five times the input price, dominate spend, and the downstream system ignores the analysis. Prompting for the label and reason, which held accuracy at 96.8 percent, cuts output sharply, and max_tokens guards against runaway length.",
+   "Incorrect: a smaller tier cuts both input and output prices, but the Haiku pilot reached 93 percent against a 95 percent floor. Routing to a smaller tier is right when it clears the quality floor.",
+   "Incorrect: batch processing halves the price for work that can wait, but inquiries must be routed within a minute, and batches complete asynchronously, usually within an hour. Batches suit offline classification backlogs."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "id": "4.1.7-01",
+  "obj": "4.1.7",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "On 2027-01-11, Tailspin Toys received notice that the model behind its order-tracking assistant is deprecated, with retirement on 2027-03-15. The product manager proposes deferring any migration until the second quarter, when the team has more capacity. The company's data processing agreement covers the Claude API and no other platform.\n\nWhat should the architect recommend?",
+  "choices": [
+   "Defer to the second quarter and keep calling the current snapshot ID, which stays fixed until it is replaced",
+   "Defer to the second quarter and move the workload to a cloud platform that sets a later retirement date",
+   "Migrate to the recommended replacement and validate it on the evaluation suite before 2027-03-15",
+   "Defer to the second quarter and switch the code to the model's alias so that requests follow the newest version"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Deprecated models remain functional until their retirement date, after which requests fail. Anthropic gives at least 60 days' notice for publicly released models; use that window to audit usage, test the recommended replacement against your evaluations, and switch before the date. Pinning, aliases, and platform moves do not extend a model's life on the platform you are contracted for.",
+  "rationale": [
+   "Incorrect: a snapshot ID keeps behavior constant for the lifetime of that ID, but the lifetime ends at retirement. After 2027-03-15 requests to it return an error, so pinning does not extend the timeline.",
+   "Incorrect: partner-operated platforms set their own retirement schedules, so a later date there is possible, but the company's data processing agreement covers the Claude API alone. Moving platforms would need a new agreement, not a deferral.",
+   "Correct: once a model is retired, requests to it fail, so any plan that still calls it after 2027-03-15 breaks the assistant. Migrating to the recommended replacement, after testing it on the evaluation suite well before that date, keeps the service running.",
+   "Incorrect: an alias points to the newest snapshot of the same model version, and the retirement includes that alias, so it would not route to a different model. Moving to a new model requires changing the model ID deliberately after testing."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+ },
+ {
+  "id": "4.1.7-02",
+  "obj": "4.1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wingtip Toys must move its catalog-enrichment service off a deprecated model by its retirement on 2027-04-30; today is 2027-01-20. Regression results for the recommended replacement show:\n\n```text\nMetric                       Current   Candidate\nAttribute accuracy           93.1%     96.4%\nValid JSON for the parser    99.7%     92.8%\nCost per 1,000 items         $4.10     $3.90\n```\n\nIn the failing cases, the candidate wraps the JSON in an explanatory sentence. The downstream parser cannot be changed this quarter.\n\nWhat should the team do?",
+  "choices": [
+   "Switch production to the candidate now, because accuracy and cost both improve on the regression run",
+   "Keep the current model until two weeks before 2027-04-30, and then switch with the regression results",
+   "Pin the current model's snapshot ID so that the parser keeps receiving bare JSON after the deadline",
+   "Re-tune output formatting for the candidate, such as with structured outputs, and re-run the suite"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Regression results for a migration candidate usually show a mix of gains and specific regressions. When a regression comes from behavior that prompting or configuration can control, such as output format, re-tune for the candidate and re-run the full suite while the timeline allows; migration guides point to structured outputs for format control. Pinning does not survive retirement.",
+  "rationale": [
+   "Incorrect: accuracy and cost improve, but about 7 percent of outputs would break the parser, which cannot change this quarter. A migration that trades one regression for another is not ready, even when headline metrics improve.",
+   "Incorrect: waiting leaves the format regression unsolved and compresses any fix into the last two weeks before a hard retirement date. Deferral is reasonable when there is nothing to fix and time is plentiful.",
+   "Incorrect: a pinned snapshot keeps behavior stable until retirement, and after 2027-04-30 requests to it fail. Pinning protects against unplanned changes, not against a deprecation deadline.",
+   "Correct: the candidate's regression is in output format, which prompt or configuration changes can address, such as structured outputs that constrain the response to the schema. With three months before retirement, re-tune and re-run the suite before switching."
+  ],
+  "ref": "https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide"
+ },
+ {
+  "id": "4.1.7-03",
+  "obj": "4.1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Northwind Traders is migrating its invoice-matching agent to a newer model before the current one retires on 2027-05-28. The release gate compares each candidate with fixed baselines recorded on the current model. The candidate matched accuracy and latency but failed the gate:\n\n```text\nCheck                        Baseline   Candidate   Gate\nInput tokens per invoice     3,900      5,050       <= 4,300\nOutput tokens per invoice    410        520         <= 450\nCost per 1,000 invoices      $21.40     $19.80      <= $23.00\n```\n\nThe migration guide notes that the candidate's tokenizer produces about 30 percent more tokens for the same text.\n\nWhat should the team do?",
+  "choices": [
+   "Shorten the system prompt and examples by about 30 percent so that token counts fall back under the gate",
+   "Re-baseline the token checks on the candidate with token counting, and keep the cost per invoice gate",
+   "Defer the migration until a later model version brings token counts back under the current gate",
+   "Cap max_tokens at 450 on the candidate so that output tokens per invoice cannot exceed the gate"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A model migration can change what a token measures: when a tokenizer produces more tokens for the same text, token-count baselines from the old model no longer apply. Migration guides advise recounting tokens and re-baselining cost and max_tokens. Re-baseline evaluation thresholds that depend on model-specific units, and keep business-level gates such as cost per task.",
+  "rationale": [
+   "Incorrect: trimming the prompt by 30 percent would bring raw counts down, but it removes instructions and examples behind the current accuracy, to satisfy a threshold that no longer measures the same text. Shorten prompts when content is genuinely redundant.",
+   "Correct: the same text now produces about 30 percent more tokens, so token thresholds set on the old tokenizer flag a change in counting, not in work. Re-baselining token checks on the candidate with token counting, and gating on cost per invoice, which fell, measures what the business cares about.",
+   "Incorrect: deferring waits for numbers that may never return to the old baseline, because the tokenizer change persists, while the retirement date approaches. Defer when the candidate has a real regression and time allows.",
+   "Incorrect: a max_tokens cap truncates responses at the limit, possibly mid-answer, which risks the accuracy the candidate matched. Caps are a safety limit, not a way to satisfy a threshold calibrated on another tokenizer."
+  ],
+  "ref": "https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide"
+ },
+ {
+  "id": "4.1.7-04",
+  "obj": "4.1.7",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Humongous Insurance received a deprecation notice on 2027-01-11 for the model behind its claims-triage agent; retirement is 2027-03-15. The company freezes production changes from 2027-02-22 to 2027-03-31 for quarter-end close. On the regression suite, the recommended replacement matches or beats the current model on 38 of 40 tool-use tasks. The 2 regressions come from the candidate calling the fraud-check tool on every claim, which the team traced to a prompt line written for the old model: \"CRITICAL: You MUST call fraud_check whenever there is any doubt.\" A softened prompt fixed both tasks in a one-day trial.\n\nWhat should the team do?",
+  "choices": [
+   "Adopt the softened prompt, re-run the full regression suite, and switch to the candidate before 2027-02-22",
+   "Keep the current model through the freeze, and switch to the candidate in early April with the softened prompt",
+   "Switch to the candidate before the freeze with the current prompt, and soften the line after the freeze ends",
+   "Pin the current model's snapshot ID during the freeze, and then migrate after the quarter-end close in April"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Migration planning works backward from the retirement date and any change freezes: the switch, including re-tuned prompts and a full regression run, must land in the window before both. Newer models can be more responsive to the system prompt, so aggressive wording written to fix undertriggering in older models can cause overtriggering; softening it is a typical re-tune. Pinning does not extend past retirement.",
+  "rationale": [
+   "Correct: retirement falls inside the freeze, so the switch must happen before 2027-02-22. The regressions come from aggressive wording that the candidate follows more readily, a prompt fix already proven in a trial, so re-tune, re-run the full suite, and switch in the window that remains.",
+   "Incorrect: early April is after the 2027-03-15 retirement, when requests to the current model fail, so the agent would break during the freeze. Deferral works when the retirement date falls after the planned switch.",
+   "Incorrect: switching before the freeze meets the deadline, but it ships the two known regressions, extra fraud checks on every claim, into the busiest period. The fix is ready, so it belongs in the same change, validated by the full suite.",
+   "Incorrect: a pinned snapshot ID fixes behavior for the lifetime of that ID, which ends at retirement on 2027-03-15. Pinning protects against unplanned changes, not against retirement, so the agent would still break before April."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "4.1.7-05",
+  "obj": "4.1.7",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Blue Yonder Airlines is migrating its crew-scheduling assistant to the recommended replacement model; the current model retires on 2027-04-12, and today is 2027-01-25. A first regression run of the candidate shows:\n\n```text\nMetric                                   Current   Candidate\nTask success                             91.0%     93.5%\nResponses with stop_reason=max_tokens    0.2%      6.1%\nRequests rejected with a 400 error       0%        every request from the legacy batch path\n```\n\nThe migration guide states that the candidate thinks by default, that thinking tokens count toward max_tokens, and that it rejects the temperature parameter, which the legacy batch path still sets. The release suite's latency and cost baselines were recorded on the current model.\n\nWhich two actions should the team take before switching production? Each correct answer presents part of the solution.",
+  "choices": [
+   "Defer the migration until a later model version accepts temperature, since retirement is months away",
+   "Raise max_tokens to leave room for thinking, and re-run the suite to confirm the max_tokens stops are gone",
+   "Keep the current model in production past 2027-04-12 by pinning its snapshot ID while the fixes are made",
+   "Keep the suite's latency and cost baselines from the current model so that the candidate meets the same bar",
+   "Remove the temperature setting from the legacy batch path and steer that behavior through the prompt instead"
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Migration guides list the breaking and behavioral changes to plan around, such as parameters a new model rejects and thinking that counts toward max_tokens. Fix configuration incompatibilities, re-tune limits and prompts, and re-baseline evaluations whose thresholds depend on the old model, all before the retirement date. Pinning does not extend past retirement.",
+  "rationale": [
+   "Incorrect: retirement on 2027-04-12 is fixed, and waiting for a later version that may never accept the parameter only shrinks the time to fix two well-understood issues. Defer when there is no deadline and nothing actionable to change.",
+   "Correct: thinking now runs by default and counts toward max_tokens, which explains the jump in max_tokens stops from 0.2 to 6.1 percent. Raising the limit as the migration guide advises, and then re-running the suite, removes truncated responses before production sees them.",
+   "Incorrect: a snapshot ID stays fixed for its lifetime, which ends at retirement, after which requests fail. Pinning protects against unplanned behavior changes, not against a retirement date.",
+   "Incorrect: baselines recorded on the current model do not reflect a candidate that thinks by default, so latency and cost checks would flag expected changes rather than regressions. Re-baseline those checks on the candidate, as the migration guide advises.",
+   "Correct: the candidate rejects temperature with a 400 error, so every request from the legacy batch path fails. Removing the parameter and steering the behavior through prompting is the documented replacement, and it unblocks that path."
+  ],
+  "ref": "https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide"
+ },
+ {
+  "id": "4.1.7-06",
+  "obj": "4.1.7",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. calls a current-generation Sonnet-tier model by the dateless model ID listed on the models overview page. A new Sonnet-tier version was released this week, and a developer says that the team's ID is an evergreen pointer, so production traffic has already moved to the new version and the regression suite should be re-run to see what changed. The team's evaluation results from last month are still the release baseline.\n\nWhat should the architect tell the team?",
+  "choices": [
+   "The ID tracks the newest version within a week of release, so the team should re-run the regression suite now to re-baseline",
+   "The ID tracks the newest version, so the team should switch to a dated snapshot ID to stop further automatic upgrades",
+   "The ID is pinned until the next infrastructure update, so the team should re-run the regression suite after each update",
+   "The ID is a pinned snapshot, so production runs the evaluated model; the new version needs a new ID and an evaluation"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Every Claude model ID identifies a pinned snapshot: the model behind it stays constant for the lifetime of the ID, and new versions get new IDs. Some older models with dated IDs also have convenience aliases that resolve to the most recent dated snapshot for their minor version; the pinning guarantee does not cover those aliases. Migrate by changing the ID deliberately, after evaluating the candidate.",
+  "rationale": [
+   "Incorrect: dateless IDs do not route to the latest version, so re-running the suite now would measure the same model and change nothing. Re-baselining belongs to the deliberate switch to the new version's ID.",
+   "Incorrect: a dateless ID is already the pinned snapshot, so there is no dated ID to switch to for this model. Dated IDs, and the convenience aliases that resolve to them, belong to models released before the dateless format.",
+   "Incorrect: serving infrastructure can change and occasionally cause minor behavioral differences, but the model weights behind an ID stay fixed for its lifetime. A small, unexpected shift on a stable ID most likely comes from infrastructure, not from a new model.",
+   "Correct: a dateless ID is the canonical ID of one fixed snapshot, not an alias, and updated versions ship under new IDs. Production still runs the model that last month's evaluation measured; moving to the new version is a deliberate ID change after an evaluation."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "id": "4.1.7-07",
+  "obj": "4.1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "It is January 2027. Bellows College runs an admissions-FAQ assistant on a model listed as Active, with retirement not sooner than 2027-10-07. A newer model was released last month. On the regression suite, answer accuracy moved from 96.2 to 96.4 percent, within run-to-run variance, and tone scores fell on 8 percent of cases, which would need prompt work. Cost and latency are similar, and the team's capacity for the next two quarters is committed to a new financial-aid assistant.\n\nWhat should the team do?",
+  "choices": [
+   "Migrate now and re-tune the tone instructions in production, because newer models receive more support",
+   "Re-tune the prompts for the newer model now so that the switch is ready whenever it is needed",
+   "Defer the migration, keep the pinned ID, and schedule a re-evaluation as the retirement date nears",
+   "Migrate now with the current prompt and accept the tone drop, because answer accuracy is unchanged"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Not every new release calls for migration. Weigh the candidate's measured gains, the regressions it introduces, and the current model's lifecycle status and retirement date; when the current model is active, the gain is within noise, and capacity is committed, deferring on a pinned ID is a legitimate response. Monitor the deprecations page and re-evaluate well before any retirement.",
+  "rationale": [
+   "Incorrect: deprecated models are likely to be less reliable than active ones, but the current model is active, so that reason does not apply, and re-tuning tone in production exposes applicants to the regression. Migrate when there is a gain or a deadline.",
+   "Incorrect: preparing early is sensible when a deadline is near or a gain is clear, but neither applies, and the team's capacity is committed elsewhere for two quarters. Prompt work done now may need repeating for whichever model is current when the switch happens.",
+   "Correct: the current model is active with retirement not sooner than 2027-10-07, and the candidate offers no measurable gain while needing tone work. Deferring on a pinned ID keeps behavior stable, and a scheduled re-evaluation stays ahead of any deprecation notice.",
+   "Incorrect: accepting a tone drop on 8 percent of cases trades a measured regression for an accuracy change within noise. A migration should not ship known regressions without a reason such as an approaching retirement date."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+ }
+]
