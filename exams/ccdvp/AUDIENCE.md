@@ -75,6 +75,10 @@ standalone questions weighted by domain and scores all of them.
 - **Evidence format:** short excerpts in a fenced block (plain ASCII): JSON log events, span lists with
   durations and token counts, tables of metrics per cohort or per model version. Keep field names generic or
   taken from the documentation; do not present invented field names as real product fields.
+- **Evidence must add up** (lessons from the pilot group): recompute every aggregate, rate and amplification
+  figure from the stem's own numbers; give the key the same "..., because ..." form as the distractors; when the
+  best real-world fix is deliberately not offered, state the constraint that excludes it; and do not claim that
+  a pinned model ID never changes behavior (the documentation says the weights are fixed, serving can change).
 - **Scenario openers:** describe the role and the system as the guide does ("A platform team runs...",
   "An on-call engineer is paged..."). A fictional company from the WWL list in `BRIEF.md` is fine; never a real
   company. Vary the industry over healthcare, financial services, government and enterprise SaaS, and vary the
