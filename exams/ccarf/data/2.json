@@ -199,6 +199,81 @@
   "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
  },
  {
+  "id": "2.1-d01",
+  "obj": "2.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "Last month you rewrote the service catalog tool descriptions. get_service_owner now says that it returns the owning team, on-call rotation and escalation channel of a catalog service, and that it should be used instead of searching code for ownership questions. Yet for questions such as 'who owns the ledger service?', the agent still runs Grep across the repository. The system prompt contains the line 'If a question mentions a service name, search the codebase for it first.' Which change should you make?",
+  "choices": [
+   "Rewrite that system prompt line to say when code search helps, such as for implementation questions, without the trigger on service names.",
+   "Expand the get_service_owner description again, adding example questions and a note that it is faster and more accurate than code search.",
+   "Add a PreToolUse hook that blocks Grep calls whose pattern matches a catalog service name and tells the agent to use the catalog tools.",
+   "Add three few-shot examples to the system prompt that show ownership questions being answered with get_service_owner."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "System prompt wording strongly steers tool use, and a keyword-triggered instruction can override good tool descriptions. Review the prompt and rewrite such rules to describe the situation in which a tool helps, instead of patching the symptom with more description text, hooks or examples.",
+  "rationale": [
+   "Correct: The instruction fires on any mention of a service name and overrides the well-written description, so the fix is in the system prompt. Describing when code search is useful removes the unintended keyword association while keeping Grep for questions about implementation.",
+   "Incorrect: The description already states what the tool returns and when to use it; the system prompt instruction still outweighs it. Expanding descriptions is right when the description is the weak part.",
+   "Incorrect: Engineers also search code for service names in implementation questions, which the hook would block, and the conflicting instruction remains. A blocking hook is right for rules that must hold without exception.",
+   "Incorrect: The examples would compete with an instruction that still says to search code first, leaving the conflict in place. Examples are right after the conflict is removed, if selection still needs tuning."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1-d02",
+  "obj": "2.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "After a system prompt update, the issue tracker team finds dozens of new issues filed by the agent, with titles such as 'Where is the late fee computed?' and 'Callers of round_amount'. In the transcripts, engineers had asked the agent to 'track down' or 'keep track of' code paths. The create_issue description says it files a new work item in a team backlog and must not be used to answer questions. The updated system prompt includes 'When the user wants something tracked, use the issue tracker.' What should you identify as the most likely root cause?",
+  "choices": [
+   "The create_issue description is too short to separate filing work from answering questions, so the agent cannot tell when it applies.",
+   "The system prompt links the word 'track' to the issue tracker, and that instruction outweighs the tool description for 'track down'.",
+   "Tools from both MCP servers are offered at the same time, so the agent confuses the issue tracker tools with the catalog tools.",
+   "The agent has no tool for recording code paths, so it files an issue as the only available way to keep what it was asked for."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The timing and the trigger word point at the new system prompt line, which associates 'tracked' with the issue tracker and catches phrasings such as 'track down'. Keyword-sensitive instructions can override clear tool descriptions, so the prompt, not the description or the tool set, needs fixing.",
+  "rationale": [
+   "Incorrect: The description explicitly says the tool files backlog items and must not be used for questions. A short description would be the cause if it gave no such boundary.",
+   "Correct: The misfiled issues appear only for requests that use the word track, right after the instruction was added, and the create_issue description already rules this use out. The keyword-sensitive instruction created an unintended association that overrides the description.",
+   "Incorrect: No catalog tool is involved; every wrong call is create_issue on a 'track' phrasing. Confusion between servers is likely when similar tools from different servers have overlapping descriptions.",
+   "Incorrect: The agent has Grep for tracing code paths and Write for saving notes, and most requests asked it to find code. A missing tool would explain this only if the agent truly had no other way to act."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "2.1-d03",
+  "obj": "2.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "Engineers report that the agent often says a service 'is not registered in the catalog' when it is. Logs show get_service called with arguments such as 'billing-legacy/src/tax' and 'TaxEngineV2', and the server returns a successful empty result each time. The catalog identifies services only by slugs such as 'tax-engine', and its search_services tool turns free text into slugs. The get_service description reads 'Gets a service from the catalog.' You maintain the catalog server. Which change should you make to address the root cause?",
+  "choices": [
+   "Return isError with a not-found category when get_service finds nothing, so the agent retries instead of concluding the service is missing.",
+   "Add a system prompt line telling the agent to confirm in the issue tracker before it says that a service does not exist.",
+   "Add a PostToolUse hook that replaces empty get_service results with 'Service not found, try another name' to prompt a retry.",
+   "Rewrite the description to say it takes a catalog slug, with example slugs, and to call search_services first for paths or old names."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The logs show a wrong input format, not a failing service: the minimal description never says the tool expects a slug. Tool descriptions should state input formats, examples, edge cases and when to use a related tool instead, which fixes the cause rather than the reaction to empty results.",
+  "rationale": [
+   "Incorrect: An error flag may stop the agent from concluding that the service is missing, but nothing tells it that the tool needs a slug, so it retries with the same kinds of paths and class names. Marking failures helps alongside a clear input format, not instead of it.",
+   "Incorrect: The issue tracker does not know which services are registered, and the wrong input to get_service remains. A cross-check is right when the catalog itself is known to be incomplete.",
+   "Incorrect: The agent still does not know what a valid input looks like, so it keeps guessing. A hint like this helps only when the expected input format is already clear.",
+   "Correct: The agent passes repository paths and old names because nothing tells it the tool needs a slug. A description with the input format, examples and the boundary with search_services lets it find the slug first and call get_service correctly."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
   "id": "5.1.1-34",
   "obj": "2.2",
   "difficulty": "hard",
@@ -417,6 +492,31 @@
   "ref": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
  },
  {
+  "id": "2.2-d01",
+  "obj": "2.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "The issue tracker MCP server's search_issues tool returns an empty list both when no issue matches and when the tracker's API cannot be reached. During a one-hour tracker outage, the agent told engineers that no open issues mentioned a failing service, and one of them closed an incident as a false alarm. How should the tool report its results?",
+  "choices": [
+   "Return isError for every empty result, so the agent always checks again before it tells engineers that no issues exist.",
+   "Keep empty lists for both cases, and add a system prompt rule that has the agent repeat each empty search twice before reporting.",
+   "Return isError with a transient category and a retryable flag when the tracker is unreachable, and an empty list when nothing matched.",
+   "Return the text 'tracker unavailable' as a normal result when the API cannot be reached, so the agent can read the problem in the output."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Tools should distinguish access failures, which need a retry decision, from valid empty results, which are successful queries with no matches. MCP reports execution failures in the result with isError, and structured metadata such as a category and a retryable flag lets the agent decide what to do.",
+  "rationale": [
+   "Incorrect: A search that ran and found nothing is a valid answer, and treating it as a failure causes wasted retries. This would only fit if a valid query could never return zero matches.",
+   "Incorrect: Repeating cannot tell an outage from no matches, and during a one-hour outage it only wastes calls. A blind retry is right for rare, brief glitches that the tool already reports as failures.",
+   "Correct: An access failure and a successful search with no matches mean different things, so they need different results. The isError flag with a category and retry hint tells the agent the data is missing, while an empty list stays a valid answer.",
+   "Incorrect: Without the isError flag or a category, the message looks like ordinary content and gives no retry guidance. Such text belongs inside an error result, together with structured metadata."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
+ },
+ {
   "id": "2.1.1-06",
   "obj": "2.3",
   "difficulty": "hard",
@@ -603,6 +703,81 @@
   "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
  },
  {
+  "id": "2.3-d01",
+  "obj": "2.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "The first version of the catalog MCP server, which you maintain, exposed one tool, catalog_request, that forwards any HTTP method, path and body to the catalog's internal REST API. The agent only needs it to look up services and their owners. Logs show many calls to guessed paths that return 404, and one PATCH call that changed a service's owning team. Which change should you make?",
+  "choices": [
+   "Document every endpoint path and HTTP method of the REST API in the catalog_request description, with an example call for each.",
+   "Add a PreToolUse hook in the agent that denies every catalog_request call whose HTTP method is anything other than GET.",
+   "Replace catalog_request with read-only tools such as get_service and search_services that accept validated slugs or search text.",
+   "Add a system prompt rule that the agent may use only GET with catalog_request and must double-check each path before calling."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Replacing a generic pass-through tool with constrained, purpose-specific tools removes both failure modes: inputs are validated and the tools cannot write. Documentation, a hook or a prompt rule each patch one symptom while the generic tool stays in place.",
+  "rationale": [
+   "Incorrect: A full endpoint list may cut down guessed paths, but the tool still accepts any method, so a write like the PATCH remains possible. Detailed documentation is right for a tool whose broad scope is really needed.",
+   "Incorrect: Denying other methods stops writes, but the agent still composes raw paths and keeps hitting 404s. A blocking hook is right when a generic tool must stay and only certain calls are forbidden.",
+   "Correct: Narrow read-only tools match what engineers actually ask, validate their inputs and cannot change catalog data, so both the guessed paths and the accidental write go away. The agent picks among a few clear operations instead of composing REST calls.",
+   "Incorrect: A prompt rule depends on the model complying, and a double-checked path is still a guess, so neither problem is fixed in the tool itself. Prompt guidance is right for preferences where an occasional miss is harmless."
+  ],
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+ },
+ {
+  "id": "2.3-d02",
+  "obj": "2.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "The code-exploration subagent has Read, Grep and Glob. The issue subagent has all 14 issue tracker tools, including create, update and close. In most explorations, the explorer asks the coordinator whether a function name appears in any open issue, and each lookup adds a round trip through the coordinator and the issue subagent. Full triage of related issues is needed only occasionally. The explorer must not be able to change issues. Which design should you choose?",
+  "choices": [
+   "Give the explorer all 14 tracker tools and state in its prompt that it may search issues but must never create, update or close them.",
+   "Merge the explorer and the issue subagent into one subagent that has Read, Grep, Glob and all of the tracker tools.",
+   "Let the explorer spawn the issue subagent itself for each lookup, so requests skip the coordinator but keep the roles apart.",
+   "Give the explorer just the tracker's read-only search tool for quick lookups, and route triage through the coordinator as before."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Scope each agent to its role, and add a narrow cross-role tool for a frequent, simple need. A read-only search tool lets the explorer do quick lookups itself while full triage, and every change to issues, stays with the issue subagent.",
+  "rationale": [
+   "Incorrect: The restriction would depend on the prompt alone, so the explorer could still create, update or close issues. Granting the full toolset is right when the subagent's role includes changing issues.",
+   "Incorrect: The merged agent could change issues, which the explorer must not do, and one agent would carry both roles' tools and instructions. Merging roles is right when the two jobs are small and always happen together.",
+   "Incorrect: Each lookup is still a full subagent round trip, and the coordinator loses sight of the delegation. Nested delegation is right when a subtask is large enough to need its own agent.",
+   "Correct: One read-only search tool covers the frequent lookup without a round trip, and the explorer still cannot change issues. Complex triage keeps flowing through the coordinator to the issue subagent, which owns the full tracker toolset."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "2.3-d03",
+  "obj": "2.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "The boilerplate subagent's AgentDefinition has a description and a prompt but no tools list. While scaffolding a new service, it ran Bash to push a branch and used the issue tracker to close a related issue. The main agent must keep all of its tools, including Bash and the tracker tools. Which change should you make?",
+  "choices": [
+   "Add Read, Write, Edit and Glob to allowedTools in the query options, so that the subagent can use only those tools.",
+   "List only the tools the role needs, such as Read, Write, Edit and Glob, in the tools field of the boilerplate AgentDefinition.",
+   "Add Bash and the tracker tools to disallowedTools in the top-level query options, so that no agent in the session can call them.",
+   "Move the definition into a .claude/agents/ file, where a subagent gets only the file tools unless more are listed."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A subagent's tools field is what restricts its tool set; omitting it, in code or in a .claude/agents/ file, inherits every tool available to subagents. allowedTools only pre-approves tools, and session-wide blocks would also hit the main agent, so the scoped tools list is the right control.",
+  "rationale": [
+   "Incorrect: allowedTools pre-approves the listed tools for the whole session; it does not remove other tools from the subagent, and any effect on unlisted tools would hit the main agent too. allowedTools is right for letting tools run without permission prompts.",
+   "Correct: When tools is omitted, a subagent inherits every tool available to subagents; listing tools restricts it to that set. The restriction applies to this subagent only, so the main agent keeps Bash and the tracker tools.",
+   "Incorrect: Session-wide disallowed tools also take Bash and the tracker away from the main agent, which must keep them. A top-level block is right when no agent should use a tool at all.",
+   "Incorrect: A file-based subagent follows the same rule: without a tools field it inherits every tool available to subagents, so Bash and the tracker stay reachable. A .claude/agents/ file is right for sharing a definition through version control, with a tools field."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
   "id": "2.1.1-21",
   "obj": "2.4",
   "difficulty": "hard",
@@ -740,6 +915,106 @@
   "case": "C-tools"
  },
  {
+  "id": "2.4-d01",
+  "obj": "2.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "The issue tracker is a widely used commercial product, and a maintained community MCP server already exists for it. The service catalog is an in-house system with team-specific fields such as on-call rotation and deprecation stage. Both integrations are needed this quarter, and you want to minimize what your team builds and maintains. Which integration plan should you choose?",
+  "choices": [
+   "Build custom MCP servers for both systems, so that your team controls every tool name, description and output format.",
+   "Build one custom server that wraps both systems, so that date and status formats are normalized in a single place.",
+   "Use the community server for the issue tracker, and build a custom server only for the service catalog.",
+   "Use the community server for the issue tracker now, and wait for a community server for the catalog to become available."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Use existing community MCP servers for standard integrations and reserve custom servers for team-specific systems. Here that means the community tracker server plus a custom catalog server, with format normalization handled separately.",
+  "rationale": [
+   "Incorrect: Rebuilding a standard integration adds code that the team must maintain for little gain. A custom tracker server is right when no suitable existing server is available.",
+   "Incorrect: This rebuilds the tracker integration, and formats can be normalized in a PostToolUse hook instead. A combined custom server could fit if both systems were in-house.",
+   "Correct: A maintained community server covers the standard integration without new code, and only the in-house catalog, which no existing server knows, needs a custom server. This is the smallest amount of work that delivers both now.",
+   "Incorrect: An in-house system will not get a community server, and the catalog is needed this quarter. Waiting is right for a common product that the community is likely to support soon."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/mcp"
+ },
+ {
+  "id": "2.4-d02",
+  "obj": "2.4",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "For questions such as 'which services call the ledger API?', the agent runs Grep for the endpoint path across the repository and reports only callers inside it. The catalog server's get_dependents tool returns every registered consumer of a service across all repositories, but its description is just 'Returns dependents.' The tool is connected and listed among the agent's tools, and the agent still needs Grep for code questions. Which change should you make first?",
+  "choices": [
+   "Rewrite the get_dependents description to state that it covers every repository, what each entry holds, and when to use it over Grep.",
+   "Remove Grep from the agent's tools, so that the agent has to use the catalog tools for questions about dependencies.",
+   "Add a PreToolUse hook that blocks Grep whenever the pattern looks like an API path and tells the agent to call get_dependents instead.",
+   "Add the system prompt rule 'Always use the catalog for anything about services' so that the agent stops searching the code for them."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When a capable MCP tool has a vague description, the agent falls back on familiar built-in tools such as Grep. Describing the tool's capabilities, outputs and when to use it is the first fix; removing or blocking Grep would break code search.",
+  "rationale": [
+   "Correct: The agent prefers Grep because the two-word description does not reveal that get_dependents covers all repositories. Explaining its capability, output and when to prefer it lets the agent choose it for dependency questions while still using Grep for code.",
+   "Incorrect: The agent still needs Grep for code questions, which this would break. Removing a tool is right only for an agent role that never searches code.",
+   "Incorrect: A pattern check cannot tell a dependency question from a legitimate code search for that path. A blocking hook is right for policies that must hold in every case.",
+   "Incorrect: The broad rule would also send implementation questions about services to the catalog, creating new misroutes. A prompt rule is right when it describes a narrow, clear situation."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.4-d03",
+  "obj": "2.4",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "A teammate proposes routing each question to a single MCP server: a classifier picks the issue tracker or the service catalog, and the session starts with only that server configured, 'because the agent can use only one server's tools at a time'. Many questions need both, such as 'which open issues affect services owned by the payments team?'. How should you respond?",
+  "choices": [
+   "Accept the router, and for questions that need both servers run two sessions and merge the two answers in application code.",
+   "Build one custom MCP server that proxies both systems, so that the agent sees a single server and can answer combined questions.",
+   "Keep one server per session, and give the agent a tool that starts a second session whenever it needs the other server.",
+   "Configure both servers on the same agent, because tools from all connected servers are available together in one session."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Tools from all configured MCP servers are discovered at connection time and available to the agent together, so one session can combine catalog and tracker data; tool search may load their definitions on demand, but it does not limit the agent to one server. Routing questions to one server, or proxying both, works around a limit that does not exist.",
+  "rationale": [
+   "Incorrect: The premise is false, and merging answers in code loses the agent's ability to use one server's result to drive the next query. Separate sessions fit questions that never combine the two systems.",
+   "Incorrect: A proxy server solves a limit that does not exist and adds a component to maintain. A combined server is right when you need one interface over several in-house systems for other reasons.",
+   "Incorrect: Spawning sessions to reach the second server is extra machinery for a false limitation. Separate sessions are right when work must be isolated, not to combine data.",
+   "Correct: The agent discovers the tools of every configured server when it connects, and all of them can be used in the same session. The agent can look up the payments team's services in the catalog and then search the tracker for them."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/mcp"
+ },
+ {
+  "id": "2.4-d04",
+  "obj": "2.4",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "The service catalog lists about 600 services and changes several times a day. Session logs show the agent spending its first 10 to 20 tool calls on list_services and get_service just to learn which services exist and who owns them. The full catalog with every field is about 3 MB. You maintain the catalog MCP server. Which design should you choose?",
+  "choices": [
+   "Paste a snapshot of all service names and owners into the system prompt at each deployment, so that the agent knows them from turn one.",
+   "Expose a compact index of services, owners and links as an MCP resource, and keep the tools for fetching one service's full details.",
+   "Expose the full catalog with every field as a single MCP resource, so that the agent can read all service data in one step.",
+   "Change the list_services description to tell the agent to call it once at the start of every session before other tools."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "MCP resources expose content catalogs, such as an index of services, so the agent can see what data exists without probing tools. A compact, always-current index plus detail tools balances the daily changes against the 3 MB size.",
+  "rationale": [
+   "Incorrect: The catalog changes several times a day, so a snapshot taken at deployment is soon out of date. A static list is right for reference data that rarely changes.",
+   "Correct: A resource gives the agent visibility into what exists without exploratory tool calls, and a compact index fits in context. Because the server serves the resource on request, it reflects the catalog's frequent changes, while the tools still fetch full details when needed.",
+   "Incorrect: About 3 MB of detail would crowd out the agent's working context when only an overview is needed. One full resource is right when the catalog is small.",
+   "Incorrect: This formalizes the exploratory calls instead of removing them, and listing 600 services through tools still takes many calls. A first-call instruction is right when the listing is small and cheap."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2025-06-18/server/resources"
+ },
+ {
   "id": "5.1.2-x01",
   "obj": "2.5",
   "difficulty": "easy",
@@ -869,5 +1144,155 @@
   "explanation": "Grep count mode returns the number of matches per file plus a total, so Claude learns where usage concentrates without loading thousands of lines, and then searches or reads the busiest areas in detail. Content mode with ten lines of context for every match would flood the context. Glob matches file names, not file contents, so it finds files named after TaxHelper rather than its callers, and the class itself does not reveal who calls it.",
   "ref": "https://code.claude.com/docs/en/tools-reference",
   "case": "C-context"
+ },
+ {
+  "id": "2.5-d01",
+  "obj": "2.5",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "An engineer asks the agent to list every database migration file of the billing system. The migrations live in several directories named migrations at different depths, and each file is named like 0042_add_tax_region.py. Which tool call should the agent make?",
+  "choices": [
+   "Grep for the word migration in files_with_matches mode across the repository.",
+   "Bash to list the repository root, then list each migrations directory one by one.",
+   "Grep for def upgrade in content mode, then collect the file paths from the matches.",
+   "Glob with the pattern **/migrations/*.py, which matches those files at any depth."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Glob finds files by name or path pattern, such as **/migrations/*.py, while Grep searches inside files. A naming convention across directories at different depths is a Glob job.",
+  "rationale": [
+   "Incorrect: Grep searches file contents, so it returns every file that mentions migrations and can miss migration files that never use the word. Grep is right for finding code that refers to migrations.",
+   "Incorrect: Walking directories by hand takes many calls for what one pattern match does. Listing directories with Bash is right when you need details such as permissions that Glob does not return.",
+   "Incorrect: This depends on file contents, returns matching lines rather than a file list, and misses migrations written differently. Content search is right when files are identified by what they contain.",
+   "Correct: The request is about file paths that follow a naming pattern, which is what Glob matches, and ** covers migrations directories at any depth. One call returns the list without opening any file."
+  ],
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "2.5-d02",
+  "obj": "2.5",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "A support ticket quotes the error message 'Tax region not configured for account'. The engineer wants the agent to find where the legacy code raises this error. File names in the repository say little about their contents. Which tool should the agent use first?",
+  "choices": [
+   "Glob with a pattern such as **/*tax*.py, to find the files whose names refer to tax or to regions.",
+   "Grep for the message text across the repository, to find the files and lines that contain it.",
+   "Read the main module of the tax package and follow its imports until the message appears.",
+   "The issue tracker's search tool, to find earlier issues that quote the same message text."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Grep is the tool for searching code contents, such as error messages, function names or imports. With uninformative file names, a content search for the exact message is the fastest way to the code that raises it.",
+  "rationale": [
+   "Incorrect: File names say little about contents here, so a name pattern can miss the raising code entirely. Glob is right when files follow a reliable naming convention.",
+   "Correct: The error text is a known string inside the code, and Grep searches file contents for it across the repository. It points straight to the raising code, whatever the file is called.",
+   "Incorrect: Following imports blindly reads many files before reaching the message, if it is in that package at all. Reading and following imports is right after Grep has found the entry point.",
+   "Incorrect: Earlier issues show the error's history, not where the current code raises it. The tracker is right for checking whether the problem was reported before."
+  ],
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "2.5-d03",
+  "obj": "2.5",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "An engineer asks the agent to raise the invoice retry limit in billing/config/retry.py from 3 to 5. The line MAX_INVOICE_RETRIES = 3 appears exactly once in the 900-line file, which the agent has already read. Which tool should the agent use to make the change?",
+  "choices": [
+   "Write, with the full file content and the new value, so the whole file is saved at once.",
+   "Bash, running sed to substitute the value in place without using the file tools.",
+   "Edit, replacing the line MAX_INVOICE_RETRIES = 3 with MAX_INVOICE_RETRIES = 5.",
+   "Read the file again, then Write it back with only that one line changed."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Edit is for targeted modifications using unique text matching, while Read and Write handle whole files. A single, unique line change in a large file is the textbook Edit case.",
+  "rationale": [
+   "Incorrect: Rewriting all 900 lines to change one value risks unintended changes elsewhere in the file. Write is right for new files or when a file is replaced as a whole.",
+   "Incorrect: A shell substitution skips the exact-match and uniqueness checks that Edit applies. A scripted substitution is right for bulk mechanical changes that the team has reviewed.",
+   "Correct: Edit performs an exact string replacement, and the old line is unique in the file, so the change is targeted and leaves the other 899 lines untouched. This is the intended tool for a partial change to an existing file.",
+   "Incorrect: Read plus Write is the fallback when Edit cannot find a unique anchor; here the line is unique. That fallback is right when the text to replace occurs in several places."
+  ],
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "2.5-d04",
+  "obj": "2.5",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "The agent must change ROUND_HALF_UP to ROUND_HALF_EVEN in 6 of the 14 rate blocks in the generated file billing/legacy/rate_tables.py. The 14 blocks, and the separator lines between them, are byte-for-byte identical; which region each block applies to is defined only by its position, listed in the file header. Edit fails because the text matches 14 places, and the other 8 blocks must keep ROUND_HALF_UP. A permission rule limits Bash to running the test suite. What should the agent do?",
+  "choices": [
+   "Read the full file, then Write it back with the change applied to exactly the 6 blocks for the intended regions.",
+   "Run Edit with replace_all set to true, then use Edit again to restore the old mode in the 8 blocks that must keep it.",
+   "Retry Edit with a few more surrounding lines in old_string, so that each of the 6 target blocks has a unique match.",
+   "Run sed through Bash on the line numbers that Grep reports for the 6 blocks, changing only those lines."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Edit needs old_string to match exactly once; when the text is not unique and only some occurrences should change, Read the full file and Write the corrected content. Here identical blocks and separators rule out a few lines of extra context, and replace_all would change too much.",
+  "rationale": [
+   "Correct: Identical blocks give Edit no unique anchor text, and replace_all would change all 14. Reading the whole file and writing it back with the six intended blocks changed is the reliable fallback.",
+   "Incorrect: The restore step faces the same problem, because the 8 blocks are just as identical as before. replace_all is right when every occurrence should change.",
+   "Incorrect: The blocks and the lines between them are identical, so a few extra lines of context still match in many places. Adding context is right when nearby text differs between occurrences.",
+   "Incorrect: Bash is limited to running the test suite, so the agent cannot use it to edit files. Line-based shell edits would be an option where shell edits are allowed."
+  ],
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "2.5-d05",
+  "obj": "2.5",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "Before changing the signature of compute_late_fee() in billing/fees.py, an engineer asked the agent for every call site. The agent ran Grep for compute_late_fee, found the definition and four callers, and updated them. In staging, three other modules then failed. They call late_fee from billing.helpers and fee_for from billing.utils.money, two helper modules that re-export the function under other names. Which approach should the agent have used?",
+  "choices": [
+   "Grep with a looser pattern such as late_fee, so that call sites of variants of the function name are also matched.",
+   "Read every module in the billing package and follow their imports, so all references are found regardless of naming.",
+   "First list every exported name of the function, including aliases in re-exporting helpers, then Grep for each name in the repository.",
+   "Glob for files whose names contain fee and Read each of them, since modules that call the function are usually named after what it does."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Re-exporting modules make a function reachable under other names, so one Grep for the original name is incomplete. First identify every exported name, then search for each one across the codebase.",
+  "rationale": [
+   "Incorrect: A substring still misses aliases such as fee_for and adds unrelated matches. A looser pattern is right when all aliases share a common part of the name.",
+   "Incorrect: In a package this large, reading everything floods the context and is slow. Exhaustive reading is right for a small package with a handful of files.",
+   "Correct: The failing modules call the function through aliases that never contain its original name. Listing all exported names first, then searching for each one, finds callers that go through the re-exporting helpers.",
+   "Incorrect: Callers are named after their own purpose, not after the functions they call, so name matching misses them. Glob is right for finding files by a naming pattern."
+  ],
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "2.5-d06",
+  "obj": "2.5",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "An engineer asked how a refund flows through the legacy billing code. The transcript shows that the agent ran Glob with billing/**/*.py, received 100 paths and a truncation flag, and then read 45 of those files in alphabetical order. Its answer described 'a typical refund service' and named a RefundManager class that does not exist in the repository. What should the agent have done instead?",
+  "choices": [
+   "Grep for refund entry points such as route or handler names, Read those files, then follow imports and calls only as far as needed.",
+   "Narrow the pattern to billing/**/*refund*.py and Read every file it returns before answering the question.",
+   "Compact the context and continue reading the remaining files in batches, so that the final answer is based on the whole billing package.",
+   "Search the issue tracker for issues about refunds and use their descriptions to identify the classes involved."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Reading many files upfront crowded the context, and the agent fell back on a generic pattern and invented a class. Build understanding incrementally: Grep for entry points, Read them, and follow imports to trace the flow.",
+  "rationale": [
+   "Correct: Starting from entry points found by Grep and following the actual imports builds understanding step by step, with only relevant files in context. The answer then rests on classes the agent has really read, not on a generic pattern.",
+   "Incorrect: In this codebase, helpers re-export functions under other names, so refund logic can live in files without refund in the name, and reading every match is still upfront loading. A name pattern is right when naming is reliable.",
+   "Incorrect: Reading the whole package still fills the context with unrelated code, and each compaction loses detail. Compaction helps in long sessions after the verbose exploration has been done.",
+   "Incorrect: Issue descriptions are secondhand and may name classes that were renamed or never existed. The tracker is right for history, after the code itself has been traced."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
  }
 ]

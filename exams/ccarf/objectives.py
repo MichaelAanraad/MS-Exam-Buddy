@@ -13,7 +13,7 @@ REF_PREFIXES = ('https://docs.anthropic.com/', 'https://docs.claude.com/', 'http
 CATEGORY = "Anthropic"
 LEVEL = 1  # 1 entry/business, 2 associate, 3 expert
 CONTENT_DATE = "2026-12"  # month the questions were last checked; the pages warn after six months
-SIM_CASES = 4  # the real exam: four scenarios drawn at random from six
+SIM_CASES = 4  # the real exam: four scenarios drawn at random from six (this bank has six pools)
 SIM_QUESTIONS = 60
 SIM_MINUTES = 120
 SIM_PASS = 720  # scaled score 100-1,000, pass at 720
@@ -22,8 +22,8 @@ SIM_PER_CASE = 15  # the simulation draws 15 questions from each scenario's pool
 TRACKS = (
     ("bank", "Generated question bank",
      "Standalone practice questions written from public Anthropic documentation, mapped to the 30 task statements of the official exam guide. Practice mode with instant feedback, filters per domain and difficulty."),
-    ("sim", "Exam simulation: four scenarios",
-     "Four scenarios drawn at random, 15 questions each (60 questions, 120 minutes). The multi-agent research scenario is written from the public scenario description in the official exam guide. The customer support, contract extraction and two Claude Code scenarios were reconstructed from one candidate's report of the exam taken on 30 November 2026 and from the Anthropic documentation. These are not the real exam questions."),
+    ("sim", "Exam simulation: four scenarios from six",
+     "Four scenarios drawn at random from six, 15 questions each (60 questions, 120 minutes), as on the real exam. The multi-agent research and developer productivity scenarios are written from the public scenario descriptions in the official exam guide. The customer support, contract extraction and two Claude Code scenarios were reconstructed from one candidate's report of the exam taken on 30 November 2026 and from the Anthropic documentation. These are not the real exam questions."),
 )
 
 DOMAINS = {

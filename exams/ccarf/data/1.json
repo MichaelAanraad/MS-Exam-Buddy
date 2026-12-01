@@ -237,6 +237,31 @@
   "case": "C-support"
  },
  {
+  "id": "1.1-d01",
+  "obj": "1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "To keep costs down on long investigations of the legacy billing code, a teammate changed the wrapper around query() so that it stops reading the message stream as soon as an assistant text block contains phrases such as 'root cause' or 'I have found'. Engineers now get answers that blame functions the agent never opened, and the transcripts show a Read or Grep call requested right after that text. You still need a guard against runaway sessions. Which change should you make?",
+  "choices": [
+   "Replace the phrase list with one fixed marker, such as a FINAL ANSWER line that the system prompt requires, and stop reading once that marker appears.",
+   "Remove the phrase check and set max_turns to 8, so that investigations stop at a fixed number of turns with a predictable cost.",
+   "Iterate the stream to its end, where the ResultMessage follows the reply without tool calls, and keep a turn or budget cap as a safety limit.",
+   "Keep the phrase check but apply it only after the agent has made at least five tool calls, so short early remarks are ignored."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The SDK loop continues while Claude requests tools and ends when Claude replies without tool calls; the ResultMessage marks that point, so the wrapper should iterate the stream to its end instead of stopping on text. Turn and budget caps belong as safety limits whose error subtypes you handle. Text markers and fixed turn counts are the termination anti-patterns that cut investigations short.",
+  "rationale": [
+   "Incorrect: A marker is still natural-language parsing; the model can write it before its last tool calls or leave it out. Markers help format the final answer for display, not decide when the loop ends.",
+   "Incorrect: An arbitrary turn cap as the primary stop cuts long multi-step investigations short with error_max_turns and no answer. A turn cap is right as a safety limit above the normal length of a run, not as the stopping rule.",
+   "Correct: The agent loop ends on its own when Claude produces a response with no tool calls, and the ResultMessage that follows marks that point, so pending Read and Grep calls still run. A max_turns or max_budget_usd cap, with its error subtype handled, guards against runaway sessions without deciding when normal work is done.",
+   "Incorrect: Combining text matching with a call count keeps both anti-patterns: the agent can still mention a root cause while it has tool calls pending. A minimum call count would only make sense as a quality check, never as the end signal."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
   "id": "1.1.1-06",
   "obj": "1.2",
   "difficulty": "hard",
@@ -765,6 +790,31 @@
   "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
  },
  {
+  "id": "1.3-d01",
+  "obj": "1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "In one session, the agent has spent an hour mapping the invoice pipeline of the legacy billing system: entry points, data flow and every module that calls it. The engineer now wants two refactoring designs sketched, one that extracts a pricing service and one that keeps a single module with a strategy pattern, followed by a side-by-side comparison in this same session. Both sketches must build on the mapping without influencing each other, and the sketching work must not crowd the main context. Which approach should you use?",
+  "choices": [
+   "Have the agent start two forked subagents, one per design, which copy the conversation so far and return only their sketches.",
+   "Have the agent start two ordinary subagents, one per design, each with a prompt that names its design and the invoice pipeline.",
+   "Have the agent sketch both designs itself, one after the other, and then compare the two sketches in its own context.",
+   "Fork the session twice from your application, one fork per design, and compare the two sketches later in a third session."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A forked subagent inherits the conversation so far instead of starting fresh, which suits work that needs the whole mapping as background; its own tool calls stay out of the parent, and only its final result comes back. Ordinary subagents would start without the mapping, and session forks would move the sketches out of the session where the comparison must happen.",
+  "rationale": [
+   "Correct: Each fork starts from a copy of the conversation, so both sketches build on the mapping without repeating it. Each fork works in its own context and returns only its final result, so the sketches stay apart and the main context grows only by two short results to compare.",
+   "Incorrect: An ordinary subagent starts fresh and receives only its prompt string, so it lacks the mapping and would explore the pipeline again. Ordinary subagents are right when the task needs little background or the prompt can carry it.",
+   "Incorrect: The second sketch is written in a context that already holds the first, and both sketches fill the main context. Working in the main thread is right for small follow-ups that need no isolation.",
+   "Incorrect: Session forks do give two independent branches from the mapping, but the sketches end up outside this session, so the comparison cannot happen here. Forking the session is right when the branches will be continued separately over time."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
   "id": "1.1.1-x03",
   "obj": "1.4",
   "difficulty": "hard",
@@ -1271,6 +1321,56 @@
   "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
  },
  {
+  "id": "1.5-d01",
+  "obj": "1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "The issue tracker MCP server returns dates as Unix timestamps and statuses as numeric codes, while the service catalog server returns ISO 8601 dates and text statuses such as 'Deprecated'. The agent sometimes reports that a service was deprecated before a related issue was opened when the opposite is true. Neither server offers an option to change its output format. Which approach should you take?",
+  "choices": [
+   "Add a section to the system prompt that explains both date formats and lists the meaning of every numeric status code.",
+   "Add a PostToolUse hook on both servers' tools that converts dates to ISO 8601 and statuses to one vocabulary before the agent sees them.",
+   "Add a PreToolUse hook on both servers' tools that rewrites each call's arguments so the servers return ISO 8601 dates and text statuses.",
+   "Give the agent a convert_date tool and instruct it to call the tool on every date before it compares two values."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Heterogeneous formats from different MCP tools are best normalized in a PostToolUse hook, which transforms each result deterministically before the model processes it. Prompt instructions and helper tools leave the conversion to the model, and a PreToolUse hook cannot change what a server returns.",
+  "rationale": [
+   "Incorrect: The agent would still have to convert every value itself, and it will sometimes get that wrong. Prompt guidance is right for explaining what values mean, not for guaranteeing consistent formats.",
+   "Correct: A PostToolUse hook runs after each tool returns and can replace the result before Claude sees it, so every date and status reaches the agent in one format. This works without changing either server and does not depend on the agent converting values correctly.",
+   "Incorrect: A PreToolUse hook runs before the call and can only change its input, and neither server accepts a format option. Rewriting arguments is right when a server offers such a parameter.",
+   "Incorrect: This relies on the agent remembering to call the tool every time and adds extra calls. An on-demand conversion tool is right when conversions are rare and the agent can decide when it needs one."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "id": "1.5-d02",
+  "obj": "1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "Engineers use the agent to automate cleanup in the issue tracker, such as closing stale issues with the tracker's close_issue tool. Team policy allows the agent to close at most 20 issues per request; larger batches need a team lead's approval. The system prompt states the limit, but audit logs show requests where the agent closed 35 or 60 issues. When the limit is reached, the remaining issues must still reach a lead for approval. Which approach should you take?",
+  "choices": [
+   "Restate the limit in capitals at the top of the system prompt and add two examples in which the agent stops at 20 and asks a team lead.",
+   "Add a PostToolUse hook on close_issue that counts closures and, after the 21st, tells the agent to stop and report to a lead.",
+   "Remove close_issue from the agent and ask engineers to close stale issues themselves in the tracker's own interface.",
+   "Add a PreToolUse hook on close_issue that denies calls past the 20th in a request, with a reason that sends the rest to a team lead."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A business rule that must hold every time belongs in a hook, not only in the prompt. A PreToolUse hook can deny the call that would exceed the limit and give a reason that sends the agent to the approval workflow, whereas a PostToolUse hook acts only after the issue is already closed.",
+  "rationale": [
+   "Incorrect: Stronger wording and examples still rely on the model complying, and the logs already show it does not always. Prompt guidance is right for rules where an occasional miss is acceptable.",
+   "Incorrect: PostToolUse fires after the tool has run, so the 21st issue is already closed when the hook reacts. PostToolUse is right for auditing results or transforming them, not for blocking an action.",
+   "Incorrect: This removes the automation engineers rely on for the allowed batches of up to 20. Removing the tool is right when the agent should never change tracker state at all.",
+   "Correct: A PreToolUse hook runs in your code before each close_issue call, so it can count closures and deny the 21st with a reason that Claude reads. The limit is enforced every time, and the reason redirects the agent to the approval path instead of simply stopping it."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
   "id": "1.1.1-05",
   "obj": "1.6",
   "difficulty": "medium",
@@ -1467,6 +1567,56 @@
   "ref": "https://www.anthropic.com/engineering/building-effective-agents"
  },
  {
+  "id": "1.6-d01",
+  "obj": "1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "Boilerplate requests always follow the same steps: read the service template, fill in the service name and owner, generate the handler, test and config files, then run the linter and fix what it reports. Each step uses the output of the step before it. A teammate suggests letting the agent plan each boilerplate request from scratch, the way it handles open-ended investigations of the legacy code. Which decomposition should you use for boilerplate requests?",
+  "choices": [
+   "An adaptive plan in which the agent decides the subtasks for each request, so that it can react to anything unusual in the template.",
+   "One large prompt that asks the agent to produce all the files and fix lint errors in a single step, without intermediate results.",
+   "A fixed sequence of steps, each working on the previous step's output and ending with the lint check before the result is returned.",
+   "Parallel subagents that each generate one file type from the template at the same time, with their outputs merged at the end."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Prompt chaining fits tasks that decompose into fixed, predictable subtasks, each working on the previous output. Dynamic decomposition is for open-ended work such as investigations, so it adds nothing to a boilerplate process whose steps never change.",
+  "rationale": [
+   "Incorrect: The steps never change, so re-planning adds cost and variation without benefit. Adaptive planning is right for investigations, where the next step depends on what the last one found.",
+   "Incorrect: Folding dependent steps into one prompt makes each step harder to get right and to check. A single prompt is right for small tasks that do not split into distinct stages.",
+   "Correct: The task splits cleanly into the same known steps every time, which is what a fixed sequence (prompt chaining) is for. Each step builds on the last, and the lint step gives a check before the files reach the engineer.",
+   "Incorrect: Each step uses the previous step's output, for example tests that import the generated handler, so the steps cannot run side by side. Parallel subagents are right for independent subtasks."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.6-d02",
+  "obj": "1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "Before a database driver upgrade, engineers ask the agent which parts of the legacy billing code are affected. Nobody knows which modules open database connections: some do it directly, others through helper modules that re-export connection functions under other names. For every affected module the team requires the same three steps: list its queries, check each one against the driver's change notes, and write a short migration note. A first version ran those steps on a fixed list of 12 modules that a senior engineer remembered, and it missed modules that connect through helpers. Which decomposition should you use?",
+  "choices": [
+   "Let the agent find affected modules step by step, following helpers as they turn up, and run the fixed three-step chain on each one.",
+   "Keep the fixed list but extend it with every file whose name contains db or sql, then run the same three steps on each listed file.",
+   "Let the agent decide per module which checks to run and in what order, so that its analysis adapts to what it finds in each module.",
+   "Run the three steps on every module in the repository with parallel subagents, so that no module that opens a connection is missed."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Decomposition patterns can be combined: finding the affected modules is open-ended, because each helper can lead to more modules, so it needs dynamic decomposition, while the work per module is a fixed sequence that suits prompt chaining. A fixed or name-based list misses callers behind helpers, and free per-module planning lets required steps drop out.",
+  "rationale": [
+   "Correct: The set of affected modules is unknown and grows as helpers are found, so discovery must adapt to each finding, while the steps per module are fixed and predictable, so a chain fits them. Together they find the modules behind helpers and give every module the same required check.",
+   "Incorrect: Name matching misses modules that connect through helpers re-exported under other names, and the list still cannot grow from what the analysis finds. A fixed list is right when the affected files are already known.",
+   "Incorrect: Free per-module planning makes it likely that some modules skip a step the team requires, and it does not change how modules are found. Adaptive steps are right when what each item needs is genuinely unknown.",
+   "Incorrect: Running the steps on every module of a 1.5-million-line codebase spends most of the effort on code that never touches the database. Exhaustive fan-out is right when the units are few or each check is cheap."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
   "id": "5.1.1-41",
   "obj": "1.7",
   "difficulty": "hard",
@@ -1596,5 +1746,155 @@
   ],
   "explanation": "The next task is closely related and depends on the recipe that already sits in the conversation, while the context is far from full, so continuing is the cheapest and most reliable step. Clearing would force the developer to rebuild the recipe. A subagent starts with a fresh context and does not know the recipe unless the prompt spells it out, and forking adds sessions without a reason.",
   "ref": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "id": "1.7-d01",
+  "obj": "1.7",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "Engineers often keep three or four investigations open over a week, such as 'invoice-rounding' and 'tax-region-errors', and switch between them. The agent currently restores context with the continue option, which picks up the most recent session in the working directory. Engineers complain that they often land in the wrong investigation. Which change should you make?",
+  "choices": [
+   "Keep the continue option and ask engineers to finish one investigation before they start working on the next one.",
+   "Save each investigation's session ID under its readable name, and resume that session by its ID when an engineer picks the name.",
+   "Fork the most recent session whenever an engineer returns, so that the original session stays unchanged and available for later use.",
+   "Start a new session each time and ask the agent to search the repository for notes about the earlier investigation."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Continue finds the most recent session, while resume takes a specific session ID, which is what parallel multi-day investigations need. The SDK can store a readable title with rename_session, but resume itself takes the ID; mapping names to session IDs gives the same experience as resuming a named session in Claude Code with --resume and the session name.",
+  "rationale": [
+   "Incorrect: This forces a one-at-a-time workflow that engineers do not follow over multi-day work. The continue option is right for apps that run one conversation at a time.",
+   "Correct: Resuming by session ID returns to one specific conversation, not just the newest, so each named investigation opens with its own context. This is the same idea as naming a Claude Code session and resuming it by name.",
+   "Incorrect: A fork still starts from the most recent session, which is often the wrong investigation. Forking is right for trying a different approach from a known baseline.",
+   "Incorrect: This throws away the context the session already holds and depends on notes that may not exist. A fresh start is right when the earlier tool results are stale and a summary is available."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "id": "1.7-d02",
+  "obj": "1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "The agent resumes an investigation by its session ID when an engineer returns to it. The repository receives about 200 commits a week, and most of them touch files that a given investigation never read. Engineers report that resumed sessions sometimes reason from code that teammates have since changed, but a full re-exploration takes too long and context is limited. What should the agent send to a session when it resumes it?",
+  "choices": [
+   "The complete diff of the repository since the session last ran, so that the agent can see every change that its teammates have made.",
+   "Nothing; instead start a new session with a summary whenever any file the session read has changed since it last ran.",
+   "A reminder that the code may have changed, with an instruction to re-read every file before relying on an earlier finding.",
+   "Only the files the session read that changed since it last ran, with a short note on each change, asking it to re-read those."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A resumed session needs to be told about changes to files it already analyzed, so it can re-analyze them in a targeted way. Filtering to changed files that the session read keeps the notice small; full diffs, blanket restarts and vague reminders either flood the context or force a re-exploration.",
+  "rationale": [
+   "Incorrect: Most of about 200 weekly commits touch files the investigation never read, so the diff mostly fills limited context with noise. A full diff is right for a small repository with few changes.",
+   "Incorrect: With this many commits almost every investigation would restart, discarding context that is mostly still valid. A fresh session with a summary is right when most earlier tool results are stale.",
+   "Incorrect: A blanket re-read is the full re-exploration engineers want to avoid, and the reminder does not say what changed. This is right only when you cannot determine which files changed.",
+   "Correct: Limiting the notice to changed files the session actually analyzed keeps it small, and naming them lets the agent re-read and re-check just those. The rest of the still-valid context is kept, without a full re-exploration."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "id": "1.7-d03",
+  "obj": "1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "An investigation into payment retries was last active three weeks ago. Since then the payments module was restructured: most of the 60 files the agent read have moved or been rewritten, and the session itself was compacted twice. The engineer wants to continue the investigation without the agent relying on outdated code. Which approach should you take?",
+  "choices": [
+   "Resume the session and paste the list of changed files, so the agent re-reads them while keeping the rest of its earlier context intact.",
+   "Fork the old session, so that the earlier history stays intact while the new branch explores the restructured code.",
+   "Start a new session and inject a structured summary of the earlier findings and open questions, flagging code references to verify.",
+   "Resume the session and tell the agent the code has changed, so it re-reads a file whenever it is unsure its notes still hold."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A session persists the conversation, including old tool results, not the current state of the code. When those results are largely stale, starting a fresh session with captured findings is more reliable than resuming, while resuming or forking carries the outdated reads forward.",
+  "rationale": [
+   "Incorrect: Almost every file changed, so the old context is mostly stale tool results that still steer the agent. Resuming with a list of changes is right when only a few files changed.",
+   "Incorrect: A fork copies the same stale history into the new branch, so the problem moves with it. Forking is right for exploring different approaches from a baseline that is still valid.",
+   "Correct: When most earlier tool results describe code that no longer exists, a new session avoids reasoning from them. A structured summary carries the conclusions and open questions forward, and the flags tell the agent what to check against the current code.",
+   "Incorrect: A general warning does not tell the agent which results are outdated, so it keeps trusting most of them. A warning helps only together with specific information about what changed."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "id": "1.7-d04",
+  "obj": "1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "You decide that investigations whose code has changed a lot will continue in a new session with an injected summary instead of being resumed. The summary must fit in a small part of the context window, and the new session must be able to tell which earlier conclusions might no longer hold. Which summary content should you inject?",
+  "choices": [
+   "The findings and decisions so far, each with the file path and commit it was verified against, plus open questions and next steps.",
+   "The full transcript of the old session, including every tool result and response, so that the new session does not lose any detail.",
+   "Only the agent's final answer from the last session, kept short so that it takes up very little of the new context.",
+   "The list of every file the old session read, so that the new session can read them all again before continuing."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A useful handoff summary is structured state: findings, decisions, where each was verified (path and commit) and what remains open. Git history then shows which conclusions may be outdated, and the summary stays small enough to leave room for new exploration.",
+  "rationale": [
+   "Correct: Conclusions with their file path and commit are compact, and comparing that commit with the current code shows which conclusions need checking. Open questions and next steps let the new session continue instead of starting over.",
+   "Incorrect: A full transcript fills much of the context and brings the stale tool results back, which is what the fresh start avoids. Keeping the full history is right when you resume a session whose context is still valid.",
+   "Incorrect: A bare answer has no evidence locations, commits or open questions, so the new session cannot judge what still holds. A short final answer is right for reporting to a person, not for continuing work.",
+   "Incorrect: A file list carries no conclusions and leads to a full re-exploration. Re-reading everything is right only when none of the earlier findings can be trusted."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "1.7-d05",
+  "obj": "1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "Two engineers want to explore two testing strategies for the tax module in parallel: characterization tests against recorded invoices, and unit tests with mocked rate tables. Both should start from this morning's analysis session, which is current. A third engineer will keep working in that original session, so its history must stay as it is. Each strategy writes its sample tests in a separate directory. Which approach should you take?",
+  "choices": [
+   "Have both engineers resume the analysis session at the same time, each telling the agent which strategy to work on.",
+   "Fork the analysis session once per strategy, so each engineer gets an independent session that starts from a copy of the analysis.",
+   "Start two new sessions that each receive a compacted summary of the analysis, so that neither branch carries the full earlier history.",
+   "Resume the analysis session and have the agent develop both strategies in alternating turns, labeling each answer."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Forking creates parallel exploration branches from a shared analysis baseline: each branch is a separate session that starts with a copy of the history, while the original stays intact. Resuming the same session from two places at once writes both conversations into one transcript.",
+  "rationale": [
+   "Incorrect: Two concurrent runs on one session write to the same transcript, so messages can go missing and the original history changes. Resuming is right when one person continues the original session.",
+   "Correct: Each fork gets its own session ID and a copy of the analysis history, and the original session is left unchanged for the third engineer. The two strategies diverge independently from the same current baseline.",
+   "Incorrect: The analysis is current, so compacting it only loses detail that both strategies could use. A summary in a new session is right when the earlier tool results are stale.",
+   "Incorrect: The strategies would influence each other in one context, and the original session would no longer be as it was. One thread is right when the goal is a single side-by-side comparison."
+  ],
+  "ref": "https://code.claude.com/docs/en/sessions"
+ },
+ {
+  "id": "1.7-d06",
+  "obj": "1.7",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-devprod",
+  "stem": "To compare two fixes for the double-rounding bug, an engineer forked an analysis session twice. Branch A changed round_amount() in billing/money.py; branch B was meant to leave that function alone and change its callers instead. Both branches ran in the same working directory. Branch B's tests now fail in ways its transcript cannot explain, and git diff shows branch A's change to money.py. What should you identify as the most likely cause?",
+  "choices": [
+   "Branch B was resumed from branch A's session ID instead of the original one, so it continued A's conversation and its edit to money.py.",
+   "The fork copied stale Read results of money.py into branch B, so B's edits were based on content from before the fork.",
+   "Both branches wrote to one transcript because they ran at the same time, so branch B picked up branch A's decision.",
+   "Forking copies the conversation, not the files, so branch A's edit to money.py was real in the shared directory where branch B ran."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Forking branches the conversation history, not the filesystem. Both forks edited the same working directory, so branch A's change to money.py affected branch B even though B's transcript never shows it; isolate branches that edit files.",
+  "rationale": [
+   "Incorrect: B's transcript would then contain A's conversation and the edit, yet it cannot explain the change. This would be the cause if B's history showed A's decisions.",
+   "Incorrect: Old reads in B's history do not explain why git diff shows A's change in money.py. Stale reads matter when a file changes after the fork and the agent reasons from its earlier view of it.",
+   "Incorrect: Each fork has its own session ID and transcript; a shared transcript happens when one session is resumed twice at once. That would be the cause only if both runs had resumed the same session without forking.",
+   "Correct: A fork branches the session history only; file edits made by one branch are real changes on disk and visible to any session in the same directory. Branch B therefore ran against A's version of round_amount(), which its own transcript never mentions. Separate checkouts or file checkpointing keep such branches apart."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/sessions"
  }
 ]
