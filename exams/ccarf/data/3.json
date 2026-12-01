@@ -52,14 +52,14 @@
   "answer": [
    1
   ],
-  "explanation": "Layer CLAUDE.md files: shared rules at the root, specialised rules in the directory where they apply.",
+  "explanation": "Layer CLAUDE.md files: the root file loads at launch for every session, while a CLAUDE.md in the payments directory loads only when Claude reads or edits files there, so the strict payments rules do not distract frontend work. A README is not loaded as instructions unless CLAUDE.md imports it.",
   "rationale": [
    "Incorrect: Every session pays the context cost of rules that are irrelevant to most tasks, and the important ones are diluted.",
    "Correct: Shared conventions apply everywhere while specialised rules load only when relevant, which keeps context focused.",
    "Incorrect: Personal files are not shared, so the team would drift and new members would miss the rules.",
    "Incorrect: A README is not loaded automatically as instructions; CLAUDE.md is the mechanism for that."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/memory"
  },
  {
   "id": "3.1.1-31",
@@ -194,14 +194,14 @@
   "answer": [
    1
   ],
-  "explanation": "Import shared documents from CLAUDE.md instead of copying them.",
+  "explanation": "CLAUDE.md can import another file with the @path syntax, and the imported file loads together with the CLAUDE.md that references it, so each service keeps one line and docs/api-style.md stays the single source of truth.",
   "rationale": [
    "Incorrect: Copies drift apart as soon as one is changed.",
    "Correct: An import keeps one maintained document and includes it where needed.",
    "Incorrect: Manual pasting is inconsistent and easy to forget.",
-   "Incorrect: A file in docs is loaded only in the context of that directory, not as shared guidance for all services."
+   "Incorrect: A CLAUDE.md in docs/ is a subdirectory file that loads only when Claude works on files in docs/, not as shared guidance for every service."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/memory"
  },
  {
   "id": "3.1.1-47",
@@ -237,7 +237,7 @@
   "answer": [
    3
   ],
-  "explanation": "Facts the whole team needs in every session, and that Claude cannot easily derive from the code, belong in the committed project CLAUDE.md, which is loaded at the start of each session. Retyping them inline or adding an @ reference to each prompt depends on every developer remembering every time. CLAUDE.local.md is gitignored and personal, so it does not share the context with the team.",
+  "explanation": "Facts the whole team needs in every session, and that Claude cannot easily derive from the code, belong in the committed project CLAUDE.md, which Claude reads at the start of every session. Retyping them inline or adding an @ reference to each prompt depends on every developer remembering every time. CLAUDE.local.md is for personal preferences and is meant to be gitignored, so it does not share the context with the team.",
   "ref": "https://code.claude.com/docs/en/memory"
  },
  {
@@ -274,14 +274,14 @@
   "answer": [
    0
   ],
-  "explanation": "Shared, explicitly triggered workflows belong in .claude/commands, with $ARGUMENTS for input.",
+  "explanation": "A markdown file in the repository's .claude/commands folder becomes a team command once committed, and $ARGUMENTS receives what follows the command name, so /fix-issue 123 passes 123. Custom commands are now merged into skills: existing .claude/commands files keep working, and .claude/skills/fix-issue/SKILL.md would behave the same way.",
   "rationale": [
    "Correct: Project commands are shared through version control, and the placeholder passes the number given after the command name.",
    "Incorrect: A shell alias runs in the terminal and does not create a command inside Claude Code.",
    "Incorrect: CLAUDE.md can describe behaviour but does not register a command.",
    "Incorrect: A hook on every prompt is fragile and runs for unrelated work."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/skills"
  },
  {
   "id": "3.1.3-x01",
@@ -391,14 +391,14 @@
   "answer": [
    0
   ],
-  "explanation": "Use skills for occasional, detailed procedures; keep CLAUDE.md short and universally relevant.",
+  "explanation": "Skill descriptions are loaded so Claude knows what is available, but a skill's body loads only when it is used, so a long procedure costs almost nothing in unrelated sessions. CLAUDE.md is loaded in every session and should hold short, universally relevant facts.",
   "rationale": [
    "Correct: A skill's description is always visible but the body loads only when relevant, so the context stays light.",
    "Incorrect: Shortening the other rules does not change the fact that a rarely used procedure is always loaded.",
    "Incorrect: Claude has no reason to look in a changelog comment for a procedure it does not know about.",
    "Incorrect: Manual pasting is error-prone and wastes effort that a skill avoids."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/skills"
  },
  {
   "id": "3.1.1-53",
@@ -491,8 +491,8 @@
   "answer": [
    0
   ],
-  "explanation": "A change this small, clear and reversible gains nothing from a planning step, so direct execution with a quick look at the diff is the efficient choice. Plan mode pays off when the scope spans several files, the approach is uncertain, the code is unfamiliar or others must review the approach before code is written. A subagent or a spec review only adds overhead here.",
-  "ref": "https://code.claude.com/docs/en/common-workflows"
+  "explanation": "A change this small, clear and reversible gains nothing from a planning step, so direct execution with a quick look at the diff is the efficient choice. Plan mode is meant for complex tasks, where Claude explores the codebase and proposes an approach for approval to prevent expensive rework when the direction is wrong. A subagent exploration or a team spec review only adds overhead to a one-line typo fix.",
+  "ref": "https://code.claude.com/docs/en/costs"
  },
  {
   "id": "3.1.4-x02",
@@ -509,8 +509,8 @@
   "answer": [
    1
   ],
-  "explanation": "In plan mode Claude reads code and proposes a plan while edits stay blocked until the plan is approved, and the plan can be edited before Claude proceeds, so the architect reviews the approach before any code exists. A pull request review comes after the code is written, which is too late for an approach decision. Auto mode with a later rewind and a small-diff prompt both skip the review before implementation that the architect requires.",
-  "ref": "https://code.claude.com/docs/en/common-workflows"
+  "explanation": "In plan mode Claude reads code and proposes a plan while edits stay blocked until the plan is approved, and the plan can be edited or sent back for more planning first, so the architect reviews the approach before any code exists. A pull request review comes after the code is written, which is too late for an approach decision. Auto mode with a later rewind and a small-diff prompt both skip the review before implementation.",
+  "ref": "https://code.claude.com/docs/en/permission-modes"
  },
  {
   "id": "3.1.4-x03",
@@ -529,8 +529,8 @@
    1,
    3
   ],
-  "explanation": "The API schema change is hard to reverse once old mobile apps depend on it and needs agreement from other parties, and the caching layer combines unfamiliar code with real architectural uncertainty, so both benefit from a reviewed plan before edits. The variable rename, the test typo and the patch bump are small, well understood and easy to revert, so direct execution is faster. Plan mode would add overhead to those without reducing risk.",
-  "ref": "https://code.claude.com/docs/en/common-workflows"
+  "explanation": "The API schema change is hard to reverse once old mobile apps depend on it, and the caching layer combines unfamiliar code with a real choice between designs, so both are complex tasks where a reviewed plan prevents expensive rework. The variable rename, the test typo and the patch bump are small, well understood and easy to revert, so direct execution is faster and plan mode would only add overhead.",
+  "ref": "https://code.claude.com/docs/en/costs"
  },
  {
   "id": "3.1.4-x04",
@@ -547,8 +547,8 @@
   "answer": [
    2
   ],
-  "explanation": "Checkpoints cover files that Claude edited with its own file tools; changes made through Bash commands are not restored by rewind, and rows in a shared database certainly are not. Because the script's effect is hard to reverse and touches other teams, reviewing the full plan before anything runs is the safe choice. Auto mode's classifier judges actions before they run and reverts nothing, and reviewing only the file edits leaves the risky step unchecked.",
-  "ref": "https://code.claude.com/docs/en/best-practices"
+  "explanation": "Checkpoints only cover file changes: a file that only a Bash command changed is not restored, and actions that affect remote systems such as databases cannot be checkpointed at all; the permission mode controls those. Because the script's effect is hard to reverse and touches other teams, reviewing the full plan before anything runs is the safe choice. Auto mode's classifier reviews actions before they run and reverts nothing, and reviewing only the file edits leaves the risky step unchecked.",
+  "ref": "https://code.claude.com/docs/en/how-claude-code-works"
  },
  {
   "id": "3.1.4-x05",
@@ -584,14 +584,14 @@
   "answer": [
    1
   ],
-  "explanation": "Reproduce, observe, hypothesise and verify; do not accept a fix without evidence that the failure is gone.",
+  "explanation": "Give Claude a check it can run: reproduce the intermittent failure with repeated runs, form a hypothesis from what the runs show, and verify the fix with the same repeated runs. A single passing run of a flaky test is not evidence that the cause is gone.",
   "rationale": [
    "Incorrect: This removes coverage without understanding the cause.",
    "Correct: Evidence from reproduction guides a targeted fix, and repeated runs show whether it worked.",
    "Incorrect: Retries mask the problem and do not fix it.",
    "Incorrect: General knowledge about flakiness does not identify the cause in this test."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/best-practices"
  },
  {
   "id": "3.1.1-19",
@@ -608,14 +608,14 @@
   "answer": [
    0
   ],
-  "explanation": "Give Claude an objective check, such as tests defined in advance, to iterate against.",
+  "explanation": "Give Claude an objective check to iterate against: tests for the specified edge cases, written first and seen to fail, then an implementation that makes them pass. Claude can then run the check itself instead of stopping when the work only looks done.",
   "rationale": [
    "Correct: Tests written from the specification give an objective target, and the loop shows when the work is done.",
    "Incorrect: An explanation is not verification and may repeat the same mistaken assumptions.",
    "Incorrect: Brevity is unrelated to correctness for edge cases.",
    "Incorrect: Edge cases chosen after the fact tend to match what the code already does."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/best-practices"
  },
  {
   "id": "4.1.1-x01",
@@ -708,14 +708,14 @@
   "answer": [
    1
   ],
-  "explanation": "Unattended runs should use a narrow allowlist, not blanket permission bypass.",
+  "explanation": "Unattended runs should pre-approve the exact commands the job needs, for example with --allowedTools, and deny everything else, for example with the dontAsk permission mode, instead of bypassing all permission checks. Bypass mode offers no protection against prompt injection or unintended actions on a runner that holds repository credentials.",
   "rationale": [
    "Incorrect: The runner still has repository access and credentials, and a prompt injection could misuse unrestricted permissions.",
    "Correct: An explicit allowlist keeps the job automatic while limiting what it can do.",
    "Incorrect: A paused job defeats the purpose of an unattended run.",
    "Incorrect: A developer's full account raises the blast radius considerably."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/headless"
  },
  {
   "id": "3.1.1-43",
@@ -744,20 +744,20 @@
   "stem": "Scenario: CI integration. A pipeline step uses Claude Code to classify failing builds. The next step must read the classification and decide whether to notify a team. Currently the step parses prose output with a regular expression and breaks whenever the wording changes. What is the best improvement?",
   "choices": [
    "Ask for more consistent wording in the prompt and keep the regular expression that reads the classification",
-   "Request structured (JSON) output from the non-interactive run, with a schema in the prompt, and parse it",
+   "Run it with --output-format json and --json-schema, and parse the structured_output field",
    "Pass the prose output to the next step and let a person read it and decide about the notification",
    "Run the classification three times and take the wording that appears most often as the result"
   ],
   "answer": [
    1
   ],
-  "explanation": "Automation needs structured output with a defined contract, not parsing of prose.",
+  "explanation": "In non-interactive mode, --output-format json with --json-schema returns output that conforms to the schema in the structured_output field, which gives the next step a parseable contract instead of depending on phrasing. Prompting for consistent wording, voting across runs or a human reader all leave the fragile prose parsing in place or remove the automation.",
   "rationale": [
    "Incorrect: Wording will still vary and the parser stays fragile.",
-   "Correct: Structured output gives the next step a parseable contract instead of depending on phrasing.",
+   "Correct: Schema-validated output in structured_output gives the next step a stable contract, so wording changes no longer break the pipeline.",
    "Incorrect: This removes automation from the pipeline.",
    "Incorrect: Repetition triples the cost and does not remove the parsing problem."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/headless"
  }
 ]

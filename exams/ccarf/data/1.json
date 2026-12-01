@@ -52,7 +52,7 @@
   "answer": [
    2
   ],
-  "explanation": "The result field is only present on the success subtype; error_max_turns, error_max_budget_usd and error_during_execution carry no result, so the orchestrator must branch on the subtype and route every non-success ending to a human. Removing the limits trades empty replies for runaway sessions and still does not cover execution errors. A prompt rule cannot act once a limit has stopped the loop, and on an error result stop_reason only reflects the last assistant response, so it is not a reliable completion signal.",
+  "explanation": "The result field is only present on the success subtype; error subtypes such as error_max_turns, error_max_budget_usd and error_during_execution carry no result, so the orchestrator must branch on the subtype and route every non-success ending to a human. Removing the limits trades empty replies for runaway sessions and still does not cover execution errors. A prompt rule cannot act once a limit has stopped the loop, and on an error result stop_reason only reflects the last assistant response, so it is not a reliable completion signal.",
   "ref": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
  },
  {
@@ -113,14 +113,14 @@
    "Incorrect: A sentinel is better than a keyword, but it still relies on the model emitting text correctly when the response already says whether tools were requested.",
    "Incorrect: An iteration cap bounds runaway loops; it does nothing to stop the loop ending while a tool call is still pending."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
  },
  {
   "id": "1.1.1-03",
   "obj": "1.1",
   "difficulty": "hard",
   "type": "single",
-  "stem": "Scenario: research assistant. In one assistant turn the model returns three tool_use blocks: search_papers, search_news and fetch_dataset_info. Your client runs them concurrently. How should the results be returned so that the next request is valid and the model sees all three outcomes?",
+  "stem": "Scenario: research assistant. In one assistant turn the model returns three tool_use blocks: search_papers, search_news and fetch_dataset_info. Your client runs them concurrently. How should the client return the results so that the model sees all three outcomes and keeps making parallel calls in later turns?",
   "choices": [
    "Return them as three consecutive user messages with one tool_result each, ordered by the time at which each tool finished",
    "Return one tool_result block that concatenates the three outputs and references only the first tool_use_id in the batch",
@@ -130,14 +130,14 @@
   "answer": [
    3
   ],
-  "explanation": "Each tool_use must be answered by a tool_result with the same id, all together in the next user message.",
+  "explanation": "Each tool_use must be answered by a tool_result with the same tool_use_id, all together in the next user message. The documentation names a separate user message for each result as the most common formatting mistake, because it teaches Claude to stop making parallel calls.",
   "rationale": [
-   "Incorrect: Splitting the results across user turns breaks the expected alternation and separates results that belong to one assistant turn.",
+   "Incorrect: One user message per result is the formatting mistake the parallel tool use docs warn about; it teaches Claude to avoid parallel calls, and the finishing order does not matter.",
    "Incorrect: The other two tool_use ids would have no matching result, and the model cannot attribute the combined text to the right tool.",
    "Incorrect: Tool results come from the user side of the conversation; placing them in an assistant message misrepresents what happened.",
    "Correct: Every tool_use needs a matching tool_result by id, and the results for one assistant turn belong together in the next user turn."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
  },
  {
   "id": "1.1.1-42",
@@ -258,7 +258,7 @@
    "Correct: The failure was in decomposition, so the fix belongs there: make the scope explicit, review the split for coverage and iterate on gaps.",
    "Incorrect: A fixed list cannot fit arbitrary topics, so it swaps a flawed decomposition for an inflexible one."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
  },
  {
   "id": "1.1.3-x02",
@@ -475,7 +475,7 @@
    "Correct: The qualifiers the user cared about never left the coordinator; a subagent only knows what it is given.",
    "Incorrect: Temperature does not add information that the subagent never received."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
  },
  {
   "id": "4.1.1-51",
@@ -756,7 +756,7 @@
    "Incorrect: Removing outputs hides what was already checked, which is exactly what the human needs.",
    "Correct: The human can act immediately and the full record is still available for details."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents"
  },
  {
   "id": "1.1.2-x01",
@@ -862,7 +862,7 @@
   "choices": [
    "The system prompt tells the agent to ask the requester 'Are you sure?' before it calls delete_mailbox, and to wait for a yes",
    "The delete_mailbox description states that the tool is dangerous and must be used with great care and only when required",
-   "The delete_mailbox handler requires an approval token from a separate workflow and rejects calls that lack one",
+   "A pre-tool hook or the delete_mailbox handler blocks the call until a separate approval workflow issues a token",
    "The agent writes out its reasoning in the conversation before deleting, so that reviewers can check the decision afterwards"
   ],
   "answer": [
@@ -872,10 +872,10 @@
   "rationale": [
    "Incorrect: Asking the requester is not authorisation, and the agent can skip the step or be talked past it.",
    "Incorrect: Descriptions guide tool choice but enforce nothing.",
-   "Correct: The gate sits outside the model and before the side effect; the agent cannot skip it, and the approver is a different identity from the requester.",
+   "Correct: The gate runs in code before the side effect, so the agent cannot skip it, and the approval comes from a different identity than the requester.",
    "Incorrect: Reviewing reasoning after the fact does not prevent the deletion."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
  },
  {
   "id": "1.1.1-27",
@@ -899,7 +899,7 @@
    "Incorrect: Examples teach the typical order of steps but do not enforce it.",
    "Incorrect: A longer name may nudge the model but is not enforcement."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
  },
  {
   "id": "1.1.1-31",
@@ -982,7 +982,7 @@
    "Incorrect: Model size and temperature change how often a rule is followed, not whether it is guaranteed.",
    "Incorrect: A reviewer model is itself probabilistic, so it narrows but does not close the gap, and it adds cost and latency to every refund."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
  },
  {
   "id": "3.1.1-18",
@@ -993,20 +993,20 @@
   "choices": [
    "A PreToolUse hook that inspects Bash commands and blocks any force-push to the main branch",
    "A CLAUDE.md line saying 'never force-push to main', which every session loads at the start",
-   "A note in the contributing guide that explains the branch policy and the reasons behind it",
-   "Ask developers to watch the terminal and to interrupt Claude if they see a push command start"
+   "Auto mode, because its classifier already blocks force pushes over other people's work",
+   "A project skill that describes the safe push workflow, which Claude loads before it pushes"
   ],
   "answer": [
    0
   ],
-  "explanation": "Block must-never-happen commands with a pre-tool hook, not with guidance.",
+  "explanation": "Block must-never-happen commands with a PreToolUse hook: Claude Code runs it every time, whatever the model decides and whatever was approved earlier. CLAUDE.md lines and skills are read by the model, which can decide they do not apply, and auto mode is a classifier that judges each action, so it can be wrong, tuned or turned off.",
   "rationale": [
    "Correct: The hook runs before the command and can block it deterministically, whatever was approved earlier.",
-   "Incorrect: A guideline can be ignored or overridden by other instructions.",
-   "Incorrect: Documentation does not influence a running session.",
-   "Incorrect: Manual vigilance is unreliable and does not scale."
+   "Incorrect: CLAUDE.md is guidance the model reads and may weigh against other instructions; it fits preferences, not a rule that must never be broken.",
+   "Incorrect: Auto mode's classifier is a model judging each action, not a hard rule; it can be wrong, tuned or disabled by the org, so never-rules belong in hooks or deny rules.",
+   "Incorrect: A skill Claude picks up itself is non-deterministic guidance; it helps Claude follow a workflow but does not stop a force push when Claude does not load it."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://code.claude.com/docs/en/best-practices"
  },
  {
   "id": "4.1.1-32",
@@ -1220,7 +1220,7 @@
    "Incorrect: Splitting a fixed sequence across agents adds coordination overhead and new failure modes without benefit.",
    "Incorrect: The model cannot validate against live data or post to a ledger by itself, and one prompt hides the control flow you need for audit."
   ],
-  "ref": "https://docs.anthropic.com/"
+  "ref": "https://www.anthropic.com/research/building-effective-agents"
  },
  {
   "id": "1.1.1-41",
