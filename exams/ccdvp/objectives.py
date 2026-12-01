@@ -7,7 +7,9 @@ STUDY_GUIDE = "https://claude.com/resources/articles/four-role-based-claude-cert
 # Every question has an explanation and a per-choice rationale.
 IMPORTED_SINGLE_EXPLANATION = False
 RELAXED_STYLE = False
-REF_PREFIXES = ('https://platform.claude.com/', 'https://docs.claude.com/', 'https://docs.anthropic.com/', 'https://code.claude.com/', 'https://modelcontextprotocol.io/', 'https://www.anthropic.com/', 'https://claude.com/')
+REF_PREFIXES = ('https://platform.claude.com/', 'https://docs.claude.com/', 'https://docs.anthropic.com/', 'https://code.claude.com/', 'https://modelcontextprotocol.io/', 'https://www.anthropic.com/', 'https://claude.com/',
+                # skill 7.1.2 names the OWASP Top 10 for LLM Applications and the NIST AI RMF: allowed for that skill only
+                'https://genai.owasp.org/', 'https://owasp.org/', 'https://www.nist.gov/', 'https://nvlpubs.nist.gov/', 'https://airc.nist.gov/')
 CATEGORY = "Anthropic"
 # 1 entry/business, 2 associate, 3 expert. The Foundations exams are 1; Professional is the top tier of the Claude
 # program: it assumes the Foundations scope and targets senior and staff engineers who operate production systems.
