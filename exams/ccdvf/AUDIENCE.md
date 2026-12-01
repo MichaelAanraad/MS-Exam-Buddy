@@ -46,22 +46,22 @@ draws 70 standalone questions weighted by domain and scores all of them.
   guide does; a fictional company name from the WWL list is fine. Never a real company.
 - **Code language:** Python for code snippets; JSON for API requests, tool schemas and configuration files
   (`settings.json`, `.mcp.json`). Snippets only when the syntax is verified in the documentation.
-- **Stable facts:** prefer concepts and design decisions over exact parameter names; name model tiers (Opus,
-  Sonnet, Haiku), never version strings; no prices, no exact limits unless the docs state them and they are
-  central to the skill.
-- **Explanations:** every new question has an `explanation` (2-4 sentences on the concept) and a `rationale` per
+- **Stable facts:** prefer concepts and design decisions over exact parameter names; name model tiers (Haiku,
+  Sonnet, Opus, Fable), never version strings, and do not call Opus the most capable tier (the current docs list
+  Fable above it); no prices, no exact limits unless the docs state them and they are central to the skill.
+- **Explanations:** every question has an `explanation` (2-4 sentences on the concept) and a `rationale` per
   choice ("Correct: ..." / "Incorrect: ...": what the option does, the stem constraint that rules it out, when it
-  would be right). Questions kept from the first bank may have only an `explanation`
-  (`IMPORTED_SINGLE_EXPLANATION = True`).
+  would be right), 150-350 characters each (`IMPORTED_SINGLE_EXPLANATION = False`).
 
 ## Products and names (current)
 
-Claude Developer Platform, Claude Console, Messages API, Message Batches API, Files API, prompt caching, extended
-and adaptive thinking, effort, structured outputs, citations, tool use (client tools, server tools, `tool_choice`),
+Claude Developer Platform, Claude Console, Messages API, Message Batches API, Files API, prompt caching,
+adaptive thinking, effort, structured outputs, citations, tool use (client tools, server tools, `tool_choice`),
 Claude Agent SDK (agents, subagents, hooks, permissions, sessions), Claude Managed Agents, Claude Code (CLAUDE.md,
 settings.json, permission modes, headless mode, Skills, plugins, Rules files, hooks, subagents, slash commands),
 Model Context Protocol (MCP servers with tools, resources and prompts; stdio and Streamable HTTP transports;
-authorization), Amazon Bedrock, Google Cloud Vertex AI, Microsoft Foundry. Use the names the current docs use.
+authorization), and the cloud platforms: Claude in Amazon Bedrock, Claude Models on Google Cloud (formerly
+documented as Vertex AI) and Claude in Microsoft Foundry. Use the names the current docs use.
 
 ## References
 

@@ -4,8 +4,8 @@
 EXAM = "CCDV-F"
 EXAM_TITLE = "Claude Certified Developer - Foundations"
 STUDY_GUIDE = "https://claude.com/resources/articles/four-role-based-claude-certifications"
-# Questions kept from the first bank have one explanation and no per-choice rationale; new questions have both.
-IMPORTED_SINGLE_EXPLANATION = True
+# Every question has an explanation and a per-choice rationale (kept questions were given one in verification).
+IMPORTED_SINGLE_EXPLANATION = False
 RELAXED_STYLE = False
 REF_PREFIXES = ('https://platform.claude.com/', 'https://docs.claude.com/', 'https://docs.anthropic.com/', 'https://code.claude.com/', 'https://modelcontextprotocol.io/', 'https://www.anthropic.com/', 'https://claude.com/')
 CATEGORY = "Anthropic"
