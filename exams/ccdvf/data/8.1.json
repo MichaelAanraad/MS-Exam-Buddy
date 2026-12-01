@@ -4,64 +4,79 @@
   "obj": "8.1.1",
   "difficulty": "medium",
   "type": "single",
-  "stem": "An agent calls an internal tool that returns customer records to answer order-status questions. Each record contains an internal access token, the customer's phone number and the order status. Only the order status is needed, and the token and phone number must not reach the model or the conversation transcripts.\n\nWhat should you do?",
+  "stem": "An HR assistant at Contoso, Ltd. answers questions about remaining vacation days through an internal tool that returns full employee records. Each record holds an internal access token, the employee's home address and the vacation balance. Only the balance is needed, and the token and address must not reach the model or the conversation transcripts.\n\nWhat should the developer do?",
   "choices": [
-   "Tell the model in the system prompt never to repeat tokens or phone numbers",
-   "Filter the final model responses for tokens and phone numbers before display",
-   "Ask the model to replace tokens and phone numbers with XXX in its own output",
-   "Strip the token and phone number in your tool code before returning the result"
+   "Tell the model in the system prompt never to repeat tokens or home addresses",
+   "Filter the final model responses for tokens and addresses before display",
+   "Ask the model to replace tokens and addresses with XXX in its own output",
+   "Strip the token and address in the tool code before returning the result"
   ],
   "answer": [
    3
   ],
-  "explanation": "Removing secrets and data that the task does not need in your own tool code, before the tool result is returned, keeps them out of the model context and the transcripts. A system prompt instruction and model-side redaction both send the data to the model first. Filtering final responses is a useful extra guard against leaks in output, but the data has already entered the context by then.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/bash-tool",
-  "src": "7.1.3-04"
+  "explanation": "Tool response shaping happens in your own code: a tool should return only the high-signal fields Claude needs for its next step. Removing secrets and unneeded personal data before the tool_result is built keeps them out of the model context and the transcripts. Anything that acts later, in the prompt or on the output, works only after the data has already entered the context.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "rationale": [
+   "Incorrect: a system prompt instruction can stop Claude from repeating the values, but the full record is still sent as a tool result, so the token and address enter the context and the transcript, which the stem forbids. Instructions fit tone and behavior, not data exposure.",
+   "Incorrect: output filtering is a useful last guard against leaks in what users see, but it runs after the tool result has already placed the token and address in the model context and the transcript. Add it as a second layer, not as the fix for this requirement.",
+   "Incorrect: model-side redaction relies on Claude handling the raw values, which still reach the model and the stored conversation first. Asking the model to mask data fits text that must be shown in another form, not secrets that must never arrive.",
+   "Correct: the tool handler runs in the application, so it can drop the token and address and return only the vacation balance. Nothing sensitive is placed in the tool_result, which keeps it out of the context and the transcripts, and the response is leaner too."
+  ]
  },
  {
   "id": "8.1.1-02",
   "obj": "8.1.1",
   "difficulty": "medium",
   "type": "single",
-  "stem": "The assistant at Tailspin Toys must answer questions that need current web information and must look up stock levels in an internal inventory system. The team does not want to build or host a search integration.\n\nWhich approach should you use?",
+  "stem": "A developer at Tailspin Toys builds an assistant on the Messages API that must answer questions that need current web information and must look up stock levels in an internal inventory system. The team does not want to build or host a search integration.\n\nWhich approach should the developer use?",
   "choices": [
    "Define both capabilities as client tools and run both of them in the application",
-   "Use the web search server tool that Anthropic runs and define the inventory lookup as a client tool that the application executes",
-   "Use server tools for both capabilities so that Anthropic runs the inventory lookup against the internal system",
-   "Define web search as a client tool backed by a third-party API and run the inventory lookup as a server tool"
+   "Use the web search server tool and define inventory lookup as a client tool",
+   "Use server tools for both so that Anthropic also runs the inventory lookup",
+   "Define web search as a client tool on a search API and inventory as a server tool"
   ],
   "answer": [
    1
   ],
-  "explanation": "Server tools such as web search run on Anthropic infrastructure, so no integration is needed, while tools that reach your own systems are client tools that your code executes and answers with a tool_result. Making both client tools would require building search, and Anthropic cannot run a lookup against an internal system.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools",
-  "src": "8.1.1-02"
+  "explanation": "Tools differ mainly by where the code runs. Server tools such as web search run on Anthropic's infrastructure with no handler code in the application, while tools that reach your own systems are client tools: Claude returns a tool_use block, your code executes it and answers with a tool_result. Anthropic cannot run a lookup against a system inside your network.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview",
+  "rationale": [
+   "Incorrect: client tools run in the application, so the inventory lookup fits, but a client search tool means building and operating a search integration, which the team does not want. Two client tools fit when no server tool covers a need.",
+   "Correct: web search is a server tool that Anthropic runs, so no search integration is built or hosted, and the inventory lookup is a client tool whose handler in the application can reach the internal system and return a tool_result.",
+   "Incorrect: server tools are a fixed set that Anthropic defines and runs on its own infrastructure, such as web search, web fetch and code execution. No server tool can query a company's internal inventory system. Use server tools for capabilities Anthropic provides.",
+   "Incorrect: this reverses the roles. A client search tool on a third-party API is the integration the team wants to avoid, and inventory cannot be a server tool because Anthropic does not run custom code against internal systems."
+  ]
  },
  {
   "id": "8.1.1-03",
   "obj": "8.1.1",
   "difficulty": "medium",
   "type": "single",
-  "stem": "A routing service at Woodgrove Bank sends Claude a request that defines three tools: lookup_account, create_case and escalate. Every turn must end in a tool call and plain-text replies are not allowed, but Claude should decide which of the three tools fits the request.\n\nWhich tool_choice setting should you use?",
+  "stem": "A routing service at Woodgrove Bank sends each customer message to Claude with three tools, lookup_account, create_case and escalate, and a tool_choice of type any so that every turn ends in one of them. After the team moves the service to a newer model, every request fails with a 400 invalid_request_error: tool_choice: type \"tool\" and \"any\" are not supported for this model. The team must stay on the new model, Claude must keep choosing the route, tool inputs must match the schemas, and the service already hands any plain-text reply to a human agent.\n\nWhich change should the team make?",
   "choices": [
-   "A tool_choice of type auto",
-   "A tool_choice of type none",
-   "A tool_choice of type tool that names lookup_account",
-   "A tool_choice of type any"
+   "Merge the three tools into one route tool and force it with tool_choice tool",
+   "Set tool_choice to none and describe the three routes in the system prompt",
+   "Keep tool_choice any and retry each rejected request with exponential backoff",
+   "Set tool_choice to auto, set strict on the three tools, and prompt for a call"
   ],
   "answer": [
    3
   ],
-  "explanation": "The any setting requires Claude to call one of the provided tools without forcing a specific one. Auto lets Claude answer in plain text, none prevents tool use completely, and naming a tool forces that single tool on every turn.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works",
-  "src": "8.1.1-03"
+  "explanation": "tool_choice has four options: auto (the default) lets Claude decide, any requires one of the tools, tool forces a named tool, and none prevents tool use. The newest Opus and Sonnet models reject any and tool with a 400 error; the documented replacement is auto with strict tool use to keep tool inputs schema-valid, plus prompting to steer which tool Claude picks, or structured outputs when the response itself needs a fixed JSON shape. A 400 invalid_request_error describes the request, so retrying it unchanged cannot succeed.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "rationale": [
+   "Incorrect: consolidating related tools is a documented design practice, but a tool_choice of type tool is forced tool use, which this model rejects with the same 400 error. Forcing one tool would also take the routing choice away from Claude, which the stem requires to keep.",
+   "Incorrect: tool_choice none is accepted by every model, but it prevents tool calls entirely, so no route would ever be selected through a tool. Use none when a turn must be answered in plain text while the tool definitions stay in the request.",
+   "Incorrect: retries with backoff fit transient errors such as 429 rate limits, 500 errors and overloaded responses. A 400 invalid_request_error means the request itself is rejected, so every retry fails the same way until the tool_choice setting changes.",
+   "Correct: auto is accepted on the new model, strict guarantees that tool inputs match each schema, and a prompt instruction steers Claude to answer with one of the tools. The occasional plain-text reply is already routed to a human agent, as the stem states."
+  ]
  },
  {
   "id": "8.1.1-04",
   "obj": "8.1.1",
   "difficulty": "medium",
   "type": "single",
-  "stem": "For one request type, you set tool_choice to {\"type\": \"tool\", \"name\": \"create_ticket\"}. Employees also want a short explanation from Claude before the ticket is created, but responses contain no text before the tool_use block, even when the prompt asks for it. What should you change?",
+  "stem": "A developer's application runs on a model that supports forced tool use. For one request type, the developer sets tool_choice to {\"type\": \"tool\", \"name\": \"create_ticket\"}. Employees also want a short explanation from Claude before the ticket is created, but responses contain no text before the tool_use block, even when the prompt asks for it.\n\nWhat should the developer change?",
   "choices": [
    "Use tool_choice auto and tell Claude in the user message to use create_ticket",
    "Keep the forced tool and ask for the explanation in the system prompt instead",
@@ -71,35 +86,45 @@
   "answer": [
    0
   ],
-  "explanation": "When tool_choice is any or tool, the API makes the response start with a tool call, so Claude emits no natural-language text before the tool_use blocks, even if asked. The documented approach is tool_choice auto, the default, with an explicit instruction in the user message to use the tool. none prevents tool use, so the ticket would not be created.",
+  "explanation": "When tool_choice is any or tool, the API makes the response start with a tool call, so Claude emits no natural-language text before the tool_use blocks, even if asked, and a forced call also skips thinking. The documented approach is tool_choice auto, the default, with an explicit instruction in the user message to use the tool. The same pattern works on the newest Opus and Sonnet models, which reject forced tool use.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
-  "src": "8.1.1-07"
+  "rationale": [
+   "Correct: with auto, Claude can write text before its tool_use block, and an explicit instruction in the user message to use create_ticket steers it to the tool. This is the documented way to get an explanation while still requesting a specific tool.",
+   "Incorrect: with a forced tool, the API starts the response with the tool call no matter where the request for an explanation is placed, so moving it to the system prompt changes nothing. Keep a forced tool only when no text before the call is needed.",
+   "Incorrect: any also forces a tool call, only without naming the tool, so the response still starts with a tool_use block and contains no text before it. Use any on supporting models when Claude must call some tool but may choose which one.",
+   "Incorrect: none prevents Claude from calling any tool, so create_ticket would never run and no ticket would be created. Use none when a turn must be answered in plain text while the tool definitions stay in the request."
+  ]
  },
  {
   "id": "8.1.1-05",
   "obj": "8.1.1",
   "difficulty": "easy",
   "type": "single",
-  "stem": "The set_ticket_priority tool takes a ticket_id and a priority. The ticket system accepts only low, medium or high, but Claude sometimes sends values such as urgent, and sometimes omits ticket_id. What should you change in the tool definition?",
+  "stem": "The set_ticket_priority tool declares ticket_id and priority as plain string properties and has no required list. The ticket system accepts only low, medium or high, but Claude sometimes sends values such as urgent and sometimes omits ticket_id. The team wants every call to be guaranteed valid without writing extra validation code.\n\nWhat should the team change in the tool definition?",
   "choices": [
-   "Describe the allowed values in the tool name and leave input_schema empty",
-   "Add input_examples with other priority values and drop ticket_id from required",
-   "Add an enum with the three priority values and list ticket_id under required",
-   "Set tool_choice to any so that each call contains every parameter"
+   "Describe the three allowed values and the ticket_id rule in the tool description",
+   "Add input_examples that show each allowed priority together with a ticket_id",
+   "Add an enum for priority, list ticket_id as required, and set strict to true",
+   "Set strict to true on the tool and keep the two plain string properties as-is"
   ],
   "answer": [
    2
   ],
-  "explanation": "The input_schema is a JSON Schema: an enum restricts priority to the accepted values and the required list states that ticket_id must be present. input_examples help with complex inputs but must be valid against the schema, and dropping ticket_id from required makes the problem worse. tool_choice any only forces a tool call and says nothing about which parameters the call contains. To guarantee that inputs follow the schema exactly, you can also set strict to true on the tool.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
-  "src": "8.1.1-08"
+  "explanation": "The input_schema is a JSON Schema: an enum restricts a property to the accepted values and the required list states which properties must be present. Setting strict to true makes Claude's tool inputs follow that schema exactly through grammar-constrained sampling. Descriptions and input_examples improve how Claude calls a tool, but without strict mode Claude might still send an unexpected value or omit a field.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use",
+  "rationale": [
+   "Incorrect: a detailed description is the most important factor in tool performance and would reduce bad values, but it is guidance that Claude reads, not a guarantee. The stem requires every call to be valid without extra validation code. Use descriptions to explain when and how to call.",
+   "Incorrect: input_examples show schema-valid example inputs and help with complex or format-sensitive parameters, but they only demonstrate usage and do not constrain Claude's output. Use them alongside a clear description for tools with nested or tricky inputs.",
+   "Correct: the enum and the required list put both rules into the schema, and strict set to true guarantees that every tool input matches that schema. Calls then always carry a ticket_id and one of the three priorities, with no validation code needed.",
+   "Incorrect: strict mode guarantees conformance to the schema as written, and a schema with plain strings and no required list still allows urgent and a missing ticket_id. Strict pays off only when the schema itself encodes the rules."
+  ]
  },
  {
   "id": "8.1.1-06",
   "obj": "8.1.1",
   "difficulty": "hard",
   "type": "multi",
-  "stem": "You define 30 tools yourself for three internal systems, and several of them have generic, similar names such as search, find, get_status and status. Claude sometimes calls the tool of the wrong system, although the descriptions are detailed. Rescheduling a delivery now takes three calls in sequence: list_slots, check_slot and book_slot. Which two changes should you make? Each correct answer presents part of the solution.",
+  "stem": "A developer defines 30 tools for three internal systems, and several of them have generic, similar names such as search, find, get_status and status. Claude sometimes calls the tool of the wrong system, although the descriptions are detailed. Rescheduling a delivery now takes three calls in sequence: list_slots, check_slot and book_slot.\n\nWhich two changes should the developer make? Each correct answer presents part of the solution.",
   "choices": [
    "Set tool_choice to any so that Claude must pick a tool on each turn",
    "Prefix each tool name with its system, such as billing_get_status",
@@ -111,9 +136,15 @@
    1,
    3
   ],
-  "explanation": "Prefixing tool names with the service they belong to makes selection unambiguous when tools span several systems. Consolidating related operations or a multi-step workflow into fewer, more capable tools reduces both selection ambiguity and the number of calls. Forcing a tool call does not help Claude choose the right one, shorter descriptions remove the context Claude needs, and more region-specific tools add to the ambiguity.",
+  "explanation": "Prefixing tool names with the service they belong to makes selection unambiguous when tools span several systems. Consolidating related operations or a multi-step workflow into fewer, more capable tools reduces both selection ambiguity and the number of calls. Detailed descriptions stay the most important factor, so they should not be cut to fix naming problems.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
-  "src": "8.1.1-09"
+  "rationale": [
+   "Incorrect: tool_choice any only requires that some tool is called; it does not help Claude tell one system's status tool from another's, and the newest Opus and Sonnet models reject it with a 400 error. Use it on supporting models when every turn must call a tool.",
+   "Correct: when tools span several services, the documented practice is to prefix names with the service, such as billing_get_status. Namespaced names make the right system obvious at selection time, which addresses the wrong-system calls in the stem.",
+   "Incorrect: the documentation calls detailed descriptions the most important factor in tool performance and suggests three to four sentences or more. Cutting them to one sentence removes the context Claude uses to choose, so wrong-system calls would increase.",
+   "Correct: consolidating related operations or a multi-step workflow into fewer, more capable tools reduces selection ambiguity and the number of calls. One reschedule tool replaces three sequential calls, which addresses the second problem in the stem.",
+   "Incorrect: splitting slot tools by region adds more similar tools to a set that is already ambiguous, so selection errors become more likely, and rescheduling would still take several calls. Narrow tools fit when each one has a clearly distinct purpose."
+  ]
  },
  {
   "id": "8.1.1-07",
@@ -123,16 +154,21 @@
   "stem": "A client tool named query_inventory at Fabrikam, Inc. times out when it calls its backend. Claude must be told explicitly that the call failed so that it can try something else.\n\nWhat should the application send back for this tool call?",
   "choices": [
    "A tool_result with is_error set to true that says what failed and what to try next",
-   "An empty tool_result so that Claude assumes the backend has no matching records for the query",
-   "A message that ends the conversation and shows the user the raw exception text",
-   "A normal tool_result that contains the exception text but carries no error flag at all"
+   "An empty tool_result so that Claude assumes the backend has no matching records",
+   "A tool_result sent only after the handler retries the backend until it answers",
+   "A normal tool_result that contains the exception text but carries no error flag"
   ],
   "answer": [
    0
   ],
-  "explanation": "A tool_result with is_error set to true tells Claude the call did not succeed, and a specific message lets it recover or choose another approach. An empty result looks like a successful lookup with no records, and a result without the error flag hides the failure that the stem says Claude must know about.",
+  "explanation": "When a client tool fails, the application still answers the tool_use block with a tool_result, sets is_error to true and explains what went wrong and what Claude could try next. Claude can then recover or choose another approach, and the agent loop should cap how many retries it allows. Results that look successful hide the failure from Claude.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
-  "src": "8.1.2-01"
+  "rationale": [
+   "Correct: is_error true tells Claude that the call did not succeed, and an instructive message, such as the timeout and a suggested next step, gives it what it needs to recover or try another approach, which is what the stem requires.",
+   "Incorrect: an empty result looks like a successful lookup that found nothing, so Claude would report that no stock exists instead of trying something else. An empty result is correct only when the backend really answered with no matches.",
+   "Incorrect: retrying inside the handler can absorb brief glitches, but against a backend that keeps timing out it stalls the turn and Claude never learns that the call failed. Use bounded handler retries for transient errors, then report the failure.",
+   "Incorrect: Claude might read the exception text, but without is_error the result is presented as a successful call, which hides the failure the stem says Claude must be told about. Put the text in the content and also set is_error to true."
+  ]
  },
  {
   "id": "8.1.1-08",
@@ -153,7 +189,13 @@
   ],
   "explanation": "Specific error messages let Claude recover without guessing, and a retry limit in the loop bounds the cost when the same call keeps failing. Removing the flag hides real failures, ending the loop on the first error prevents recovery from transient problems, and tool_choice none blocks tool use for the rest of the session.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
-  "src": "8.1.2-03"
+  "rationale": [
+   "Correct: an instructive error, such as a rate limit message with the wait time, tells Claude what failed and what to do next, so it can wait, adjust or try another approach instead of repeating the identical call. Recovery from transient failures stays possible.",
+   "Incorrect: without is_error, a failed call looks like a successful one, so Claude may treat the error text as data or report a wrong answer. Hiding failures removes the signal Claude needs to recover; the flag belongs on every failed result.",
+   "Correct: after an error result Claude might call the tool again, so the documentation advises limiting how many retries the loop allows. A cap ends or escalates a repeating failure and bounds the token cost the stem describes.",
+   "Incorrect: ending the loop on the first exception stops the wasted retries, but it also prevents recovery from transient failures such as rate limits, which the stem requires. Fail fast only for errors that no retry or alternative can fix.",
+   "Incorrect: tool_choice none blocks every tool call for the rest of the session, including healthy tools and later successful retries, so the agent could no longer do its work. Use none when a single turn must be answered in plain text."
+  ]
  },
  {
   "id": "8.1.2-01",
@@ -171,8 +213,13 @@
    2
   ],
   "explanation": "API failures are tool execution errors: they are returned in the tool result with isError true so the model gets feedback it can act on. A JSON-RPC protocol error fits problems such as an unknown tool or a malformed request and is less likely to help the model recover, and the other two hide the failure or drop the session.",
-  "ref": "https://modelcontextprotocol.io/specification/2025-11-25/server/tools",
-  "src": "8.1.2-02"
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+  "rationale": [
+   "Incorrect: JSON-RPC protocol errors are for problems with the request itself, such as an unknown tool or a malformed call. Clients may pass them to the model, but they are less likely to lead to recovery. An upstream API failure is a tool execution error.",
+   "Incorrect: without isError, the client and the model treat the call as a success, so the failure is hidden and Claude may report that the refund went through. Text that describes a failure belongs in a result that also carries isError set to true.",
+   "Correct: the MCP specification lists API failures as tool execution errors, returned in the tool result with isError true. Clients should pass these to the model, and the 30-second delay gives Claude actionable feedback to wait or choose another step.",
+   "Incorrect: closing the connection drops the in-flight request, so the client must reissue it and the model never sees why it failed. Transport-level recovery fits broken streams or crashed processes, not a business response from the upstream API."
+  ]
  },
  {
   "id": "8.1.2-02",
@@ -191,26 +238,36 @@
   ],
   "explanation": "In MCP, an unknown tool is a protocol error about the request itself and is returned as a standard JSON-RPC error. Business logic errors such as an order that was already refunded are tool execution errors, returned in the tool result with isError set to true. Clients should pass tool execution errors to the model so it can self-correct, while protocol errors are less likely to lead to recovery.",
   "ref": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
-  "src": "8.1.2-06"
+  "rationale": [
+   "Incorrect: this swaps the two mechanisms. An unknown tool name is a problem with the request structure, which the specification returns as a JSON-RPC protocol error, while an already refunded order is a business logic error that belongs in a tool result with isError true.",
+   "Incorrect: a protocol error fits the unknown tool, but the already refunded order is a business logic error. As a protocol error it is less likely to reach the model or help it recover, which defeats the self-correction requirement in the stem.",
+   "Incorrect: isError results are for tool execution errors such as API failures, invalid input values and business rules. A tools/call for a tool that does not exist is a protocol-level problem, which the specification returns as a standard JSON-RPC error.",
+   "Correct: the specification lists an unknown tool as a protocol error returned as a JSON-RPC error, and business logic errors as tool execution errors with isError true. Clients should pass the latter to the model so it can self-correct, as the stem requires."
+  ]
  },
  {
   "id": "8.1.2-03",
   "obj": "8.1.2",
   "difficulty": "easy",
   "type": "single",
-  "stem": "An MCP server at Relecloud exposes company policy documents. The data is read-only, every document is identified by a URI, and the host application decides which documents to attach as context.\n\nWhich MCP feature should you use to expose the documents?",
+  "stem": "An MCP server at Relecloud exposes the schemas of the company's analytics database tables. The schemas are read-only, each one is identified by a URI such as schema://sales/orders, and the host application decides which schemas to attach as context for a conversation.\n\nWhich MCP feature should the server use to expose the schemas?",
   "choices": [
-   "An MCP tool that the model calls to run a policy search",
+   "An MCP tool that the model calls to look up a table schema",
    "MCP resources, each identified by a URI",
    "An MCP prompt template that users trigger from a menu",
-   "An Agent Skill that bundles the documents with a SKILL.md file"
+   "An Agent Skill that bundles the schemas with a SKILL.md file"
   ],
   "answer": [
    1
   ],
-  "explanation": "Resources are read-only context data identified by URIs and loaded by the host application, which matches the stem. Tools are model-invoked actions, prompts are reusable templates that users trigger, and a Skill packages procedural instructions rather than serving live data from a server.",
-  "ref": "https://modelcontextprotocol.io/docs/learn/architecture",
-  "src": "8.1.3-01"
+  "explanation": "MCP servers offer three primitives with different controllers: resources are application-controlled, read-only data identified by URIs, such as file contents or database schemas; tools are model-controlled functions; and prompts are user-controlled templates. When the host application decides what to attach as context, the data belongs in resources.",
+  "ref": "https://modelcontextprotocol.io/docs/learn/server-concepts",
+  "rationale": [
+   "Incorrect: tools are model-controlled, so Claude would decide when to fetch a schema, while the stem says the host application decides what to attach. Expose a lookup as a tool when the model must query data on demand, such as a search with parameters.",
+   "Correct: resources are passive, read-only data sources that the application controls and attaches as context, and each one has a unique URI. Table schemas with URIs such as schema://sales/orders match that model exactly.",
+   "Incorrect: prompts are user-controlled templates that a user invokes explicitly, for example from a slash command or a menu. They structure an interaction rather than serve data that the application attaches. Use prompts for reusable workflows that users start.",
+   "Incorrect: a Skill packages instructions, scripts and reference files that Claude loads when a task matches. Bundled copies would not be served by the MCP server or attached by the host as context, and they would go stale as the schemas change."
+  ]
  },
  {
   "id": "8.1.2-04",
@@ -227,9 +284,14 @@
   "answer": [
    2
   ],
-  "explanation": "A stdio server uses stdout for JSON-RPC messages, so stray printed text corrupts the stream; diagnostics belong on stderr or in a file. Switching transports would drop the stdio requirement, JSON objects on stdout are still not valid protocol messages, and flushing does not stop the text from sharing the protocol channel.",
+  "explanation": "In the stdio transport the client launches the server as a subprocess, reads JSON-RPC messages from its stdout and writes to its stdin, and the server must not write anything else to stdout. Logs belong on stderr, which clients may capture or ignore; in Python, the logging module writes to stderr while print() writes to stdout. HTTP-based servers can log to stdout because it does not share a channel with responses.",
   "ref": "https://modelcontextprotocol.io/docs/2026-07-28/develop/build-server",
-  "src": "8.1.3-03"
+  "rationale": [
+   "Incorrect: on Streamable HTTP, stdout logging does not interfere with HTTP responses, but the stem requires the stdio transport. Changing transports to hide a logging mistake also changes how clients launch and reach the server. Use HTTP for a shared remote server.",
+   "Incorrect: on stdio the server must not write anything to stdout that is not a valid MCP message. Debug output wrapped in JSON is still not a JSON-RPC message, so the host still fails to parse the stream. Structured logs fit stderr or a log file.",
+   "Correct: on stdio, stdout carries only JSON-RPC messages, and the server may write logs to stderr. Python's logging module writes to stderr by default, so replacing print() with a logger keeps the diagnostics while the protocol stream stays clean.",
+   "Incorrect: flushing changes when text is written, not where. The debug text still lands on stdout between JSON-RPC messages and corrupts the stream. Flushing matters for timely delivery of valid messages, not for separating logs from protocol traffic."
+  ]
  },
  {
   "id": "8.1.2-05",
@@ -248,14 +310,19 @@
   ],
   "explanation": "Resources are application-controlled, read-only data sources that provide context, such as documents. Prompts are user-controlled, reusable templates that a user invokes explicitly, for example from a slash command or a menu. Tools are model-controlled functions that the model decides to call, which fits actions rather than passive documents or user-selected templates.",
   "ref": "https://modelcontextprotocol.io/docs/learn/server-concepts",
-  "src": "8.1.3-05"
+  "rationale": [
+   "Correct: resources are application-controlled, read-only context such as documents, and prompts are user-controlled templates that a user picks explicitly from a menu or a slash command. Each requirement in the stem maps to one of these primitives.",
+   "Incorrect: tools are model-controlled functions that Claude decides to call, which fits actions rather than documents the application attaches. A resource serves data, so it cannot act as a template that employees choose from a menu.",
+   "Incorrect: this swaps the roles. A prompt is a template that users invoke, not a container for read-only documents, and a tool is called at the model's discretion, so employees could not choose the summary template explicitly as the stem requires.",
+   "Incorrect: tools would let Claude decide when to fetch policies and when to draft summaries, but the stem needs the application to control context and employees to pick the template. Use tools for actions or queries that the model should trigger."
+  ]
  },
  {
   "id": "8.1.2-06",
   "obj": "8.1.2",
   "difficulty": "hard",
   "type": "single",
-  "stem": "Your team builds an MCP server that wraps a command-line utility on each developer machine; the client must launch it, and it must not listen on a network port. Another team runs a ticket MCP server as one central service that many clients connect to. Which transport should each server use?",
+  "stem": "A team builds an MCP server that wraps a command-line utility on each developer machine; the client must launch it, and it must not listen on a network port. Another team runs a ticket MCP server as one central service that many clients connect to.\n\nWhich transport should each server use?",
   "choices": [
    "Utility server: stdio. Ticket server: Streamable HTTP.",
    "Utility server: Streamable HTTP. Ticket server: stdio.",
@@ -266,15 +333,20 @@
    0
   ],
   "explanation": "With stdio, the client launches the MCP server as a subprocess and exchanges messages over standard input and output, so no network port is opened. With Streamable HTTP, the server runs as an independent process that can handle multiple client connections, which fits a central service. A central service cannot be launched as a subprocess by each client, and Streamable HTTP for the local utility would need a listening port.",
-  "ref": "https://modelcontextprotocol.io/specification/2025-06-18/basic/transports",
-  "src": "8.1.3-06"
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports",
+  "rationale": [
+   "Correct: with stdio the client launches the server as a subprocess and talks over standard input and output, so no port is opened. Streamable HTTP runs the server as an independent process at one HTTP endpoint that many clients can reach, which fits the central service.",
+   "Incorrect: this swaps the transports. Streamable HTTP for the utility would need a listening HTTP endpoint, which the stem forbids, and stdio cannot serve a central service because each client launches its own private subprocess.",
+   "Incorrect: stdio suits the local utility, but a stdio server is a subprocess of one client, so many clients cannot share one central ticket service over it. A shared remote service needs an HTTP endpoint that each client connects to.",
+   "Incorrect: Streamable HTTP suits the central ticket service, but for the utility it would require the server to listen on a port, even one bound to localhost, which the stem rules out. Local servers that a client launches fit stdio."
+  ]
  },
  {
   "id": "8.1.2-07",
   "obj": "8.1.2",
   "difficulty": "medium",
   "type": "single",
-  "stem": "The assistant calls the Messages API directly, and you do not want to implement an MCP client. Another team's ticket MCP server is reachable over HTTPS, and you need only its tools. Its delete_ticket tool must not be available to Claude. Which approach should you use?",
+  "stem": "A developer builds an internal operations assistant that calls the Messages API directly, and the team does not want to implement an MCP client. Another team's ticket MCP server is reachable over HTTPS, and the assistant needs only its tools. The server's delete_ticket tool must not be available to Claude.\n\nWhich approach should the developer use?",
   "choices": [
    "Launch the server as a stdio subprocess and pass its output in the request",
    "Use the MCP connector with an mcp_toolset that disables delete_ticket",
@@ -286,8 +358,12 @@
   ],
   "explanation": "The MCP connector lets the Messages API connect to a remote MCP server through mcp_servers and an mcp_toolset, without a separate MCP client, and the toolset can denylist individual tools by disabling them. The connector supports tool calls on servers exposed over HTTP, which matches the stated needs, while a local stdio process cannot be connected directly. A prompt instruction leaves the tool available, and forwarding calls yourself means building the client you wanted to avoid.",
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector",
-  "src": "8.1.3-07",
-  "case_src": "C-agents"
+  "rationale": [
+   "Incorrect: the Messages API cannot launch a local process, and the MCP connector cannot connect to local stdio servers directly. Bridging a stdio server would mean writing the MCP client the team wants to avoid. stdio fits local clients such as Claude Code.",
+   "Correct: the MCP connector connects the Messages API to a remote MCP server through mcp_servers and an mcp_toolset, with no MCP client of your own. Setting enabled to false for delete_ticket denylists that tool, so Claude cannot call it.",
+   "Incorrect: the connector would give access without an MCP client, but a prompt instruction leaves delete_ticket defined and callable, so Claude could still use it. Prompts steer behavior; the toolset configuration removes the tool from what Claude can call.",
+   "Incorrect: copying schemas and forwarding each call works and controls which tools are exposed, but it means building the MCP client logic the team wants to avoid. Client-side MCP helpers fit when you need local servers, prompts or resources."
+  ]
  },
  {
   "id": "8.1.3-01",
@@ -300,35 +376,365 @@
    "Build an MCP server that exposes the inventory database through a tool",
    "Add the full procedure to the system prompt of every request",
    "Package the release-notes procedure as an Agent Skill",
-   "Enable a built-in server tool such as web search to reach the inventory data"
+   "Give each application the code execution tool to query the inventory database"
   ],
   "answer": [
    1,
    3
   ],
-  "explanation": "MCP provides reusable connectivity to external systems, and a Skill carries procedural knowledge that loads only when it is relevant. A custom tool in one application is not reusable across applications, a system prompt procedure consumes context on every request, and web search cannot reach an internal database.",
+  "explanation": "Choosing a capability mechanism turns on where the capability lives, who maintains it and how Claude discovers it. An MCP server lives outside any one application, is maintained once by its owner and is discovered by every MCP client through the protocol, so it suits shared data access. A Skill carries procedural knowledge: only its short description is always loaded, and Claude reads the full instructions when a request matches.",
   "ref": "https://claude.com/resources/articles/skills-explained",
-  "src": "8.1.3-04"
+  "rationale": [
+   "Incorrect: a client tool lives in the application that defines it, so its schema and handler code would have to be copied and maintained in every application, which breaks the reuse requirement. A client tool fits a capability that only one application needs.",
+   "Correct: an MCP server is built and maintained once, and every MCP-capable application discovers its tools through the protocol. Exposing the inventory database this way gives all the AI applications the same access without duplicate integration code.",
+   "Incorrect: the system prompt is sent with every request, so a 12-step procedure would consume context even when no release notes are being written, which the stem rules out. Put guidance in the system prompt only when nearly every request needs it.",
+   "Correct: a Skill keeps only its name and description in context and loads the procedure when a request about release notes matches. That avoids spending context on other requests, as required, and keeps the procedure in one versioned package.",
+   "Incorrect: the code execution tool runs in an Anthropic-managed container with no internet access, so it cannot reach an internal database. Code execution fits analysis of uploaded files or of data already in the conversation."
+  ]
  },
  {
   "id": "8.1.3-02",
   "obj": "8.1.3",
   "difficulty": "hard",
   "type": "multi",
-  "stem": "An Agent SDK agent already searches its working directory with the built-in Grep tool. The team that owns the ticket system maintains an MCP server for it. A long procedure for writing incident reports is needed for only some requests and should load only when relevant. Which two actions should you perform? Each correct answer presents part of the solution.",
+  "stem": "An Agent SDK agent already searches its working directory with the SDK's built-in tools. The team that owns the ticket system maintains an MCP server for it. A long procedure for writing incident reports is needed for only some requests and should load only when relevant.\n\nWhich two actions should the team perform? Each correct answer presents part of the solution.",
   "choices": [
    "Package the incident report procedure as a Skill",
    "Write a custom tool that reimplements the ticket system API",
    "Connect the existing ticket MCP server to the agent",
    "Put the full incident report procedure in the system prompt",
-   "Replace the built-in Grep tool with a custom search MCP server"
+   "Replace the built-in file search with a custom search MCP server"
   ],
   "answer": [
    0,
    2
   ],
-  "explanation": "A Skill holds procedural knowledge that loads progressively: Claude sees short metadata first and loads the full instructions only when they are needed. MCP connects Claude to external systems and data, so the existing ticket server gives access without new code. Reimplementing the ticket API or the built-in search duplicates what already exists, and putting the procedure in the system prompt loads it on every request.",
+  "explanation": "A Skill holds procedural knowledge that loads progressively: Claude sees short metadata first and loads the full instructions only when they are needed. MCP connects Claude to external systems and data, and an existing server keeps maintenance with the team that owns the system. Built-in tools already cover work on the agent's own machine, so rebuilding them or an owned integration duplicates effort.",
   "ref": "https://claude.com/resources/articles/skills-explained",
-  "src": "8.1.3-08"
+  "rationale": [
+   "Correct: a Skill loads progressively: Claude sees its name and description first and reads the full procedure only when a request matches. The incident report procedure therefore costs context only for the requests that need it, as the stem requires.",
+   "Incorrect: a custom tool would live in the agent's code, and the team would build, authenticate and update a second integration that duplicates the one the ticket owners already maintain. Write a custom tool when no maintained integration exists.",
+   "Correct: the ticket team maintains the MCP server, so connecting it gives the agent the ticket tools without new code, and the owners keep it current. The Agent SDK connects MCP servers through its configuration and discovers their tools at runtime.",
+   "Incorrect: the system prompt is loaded on every request, so the long procedure would consume context even for requests that do not need it, which the stem rules out. Keep only guidance that nearly every request needs in the system prompt.",
+   "Incorrect: the built-in tools already search the agent's working directory with no code to maintain. A custom search server would duplicate that and add a service to run. Build a search MCP server when the data lives outside the agent's machine."
+  ]
+ },
+ {
+  "id": "8.1.1-09",
+  "obj": "8.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer at Margie's Travel builds a trip-planning assistant on the Messages API. Its get_forecast tool has the description \"Returns the weather forecast for a city.\" The weather provider covers only the next 10 days, so when a traveler asks about a trip in three weeks, Claude calls the tool, gets an empty result and says that no weather data exists for the destination. Claude should instead explain, without calling the tool, that forecasts beyond 10 days are not available.\n\nWhich change should the developer make?",
+  "choices": [
+   "Add input_examples that show calls with dates within the next 10 days",
+   "Set strict to true so that every call matches the input schema exactly",
+   "Extend the description with the 10-day coverage and when not to call it",
+   "Trim the tool result to the forecast fields that Claude needs to answer"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The tool description is the main input Claude uses to decide whether and how to call a tool, so it should say what the tool does, when to use it and when not to, what each parameter means, and its caveats or limitations. A limitation that Claude only discovers from an empty result leads it to treat the gap as a fact. Examples, strict mode and lean results improve how a call is made or read, but none tells Claude beforehand what the tool cannot answer.",
+  "rationale": [
+   "Incorrect: input_examples show well-formed inputs for complex or format-sensitive parameters. They demonstrate usage but do not state that later dates are unsupported, so Claude would still call the tool for a trip in three weeks. Use them when Claude formats inputs wrongly.",
+   "Incorrect: strict tool use guarantees that tool inputs match the schema, which prevents missing or mistyped parameters. The calls here are valid; the gap is that Claude does not know the data covers only 10 days. Use strict when inputs break the schema.",
+   "Correct: the documented best practice is a detailed description that covers when the tool should and should not be used and any important limitations. Stating the 10-day coverage lets Claude answer questions about later trips without a call, as the stem requires.",
+   "Incorrect: returning only high-signal fields is good response shaping that saves context. It changes what Claude reads after a call, but the stem requires Claude to recognize the limit before calling. Use it when bloated results crowd the context."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "8.1.1-10",
+  "obj": "8.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A support agent at Wingtip Toys runs a manual tool loop on the Messages API. Before the application executes the client tool issue_refund, it pauses and shows the proposed refund to a supervisor; lookup tools run without approval. When a supervisor declines, the application appends the user message below, and the next request fails with a 400 error saying that tool_use ids were found without tool_result blocks immediately after. Claude must learn that the refund was declined so it can offer the customer another option, and the transcript must keep the proposed call for audit.\n\n```json\n{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"The supervisor declined this refund.\"}]}\n```\n\nWhich change should the developer make?",
+  "choices": [
+   "Drop the assistant turn that holds the issue_refund call, then send the decline text",
+   "Answer the issue_refund call with a tool_result, is_error true, stating the decline",
+   "Keep the decline text block and add an empty tool_result for that id after it",
+   "Resend the decline text and set tool_choice to none on the follow-up request"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "In an approval pattern for a client tool, the application decides whether to execute each call, but every tool_use block still needs a matching tool_result in the next user message, even when the tool does not run. A declined call is reported as a tool_result, typically with is_error set to true and the reason, so Claude can adapt. Tool results must immediately follow the tool_use turn and come first in the user content; any text goes after them.",
+  "rationale": [
+   "Incorrect: removing the assistant turn makes the history valid again, but the proposed refund disappears from the transcript, which breaks the audit requirement, and Claude loses the record of what was declined. Pruning history fits context management, not recording an approval decision.",
+   "Correct: each tool_use needs a tool_result even if the tool failed or did not run. A result with is_error true that says the supervisor declined keeps the call in the transcript for audit and tells Claude to offer another option, which the stem requires.",
+   "Incorrect: in a user message that answers tool calls, tool_result blocks must come first and any text must follow them, so text before the result still returns a 400 error. An empty result also hides the decline. Text after the results is the valid layout.",
+   "Incorrect: tool_choice none stops Claude from calling tools on the next turn, but it does not answer the earlier tool_use block, so the request still fails validation. Use tool_choice none when a turn must be answered in plain text while tools stay defined."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "8.1.2-08",
+  "obj": "8.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A platform team at Adventure Works wants every developer who clones a repository to get the same remote MCP server for the team's issue tracker in Claude Code. The server configuration must live in the repository so that changes to it are reviewed like code.\n\nWhich installation scope should the team use?",
+  "choices": [
+   "User scope, stored in ~/.claude.json across one developer's projects",
+   "Local scope, stored in ~/.claude.json for one developer in this project",
+   "Managed MCP configuration that administrators deploy to every machine",
+   "Project scope, stored in a .mcp.json file at the root of the repository"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude Code offers three installation scopes for MCP servers. Local scope (the default) and user scope are stored in ~/.claude.json and stay private to one developer, for one project or for all projects. Project scope writes the server to .mcp.json at the project root, which is meant to be checked into version control so that the whole team gets the same servers; Claude Code asks for approval before it uses project-scoped servers in interactive sessions.",
+  "rationale": [
+   "Incorrect: user scope makes a server available in all of one developer's projects, but it stays private to that account in ~/.claude.json. Teammates would not get it and the configuration would not be in the repository. Use it for a personal tool you want everywhere.",
+   "Incorrect: local scope is the default and loads the server only in the current project for the developer who added it, stored in ~/.claude.json. It is not shared or reviewed with the code. Use it for personal or experimental servers in one project.",
+   "Incorrect: a managed-mcp.json file is deployed by administrators to a system path on each machine, outside the repository, so the team could not review changes with the code. Use it when IT must enforce a fixed set of approved servers for the organization.",
+   "Correct: project scope stores the server in .mcp.json at the project root, which is designed to be checked into version control so every teammate gets the same MCP tools. Changes go through normal code review, which matches both requirements in the stem."
+  ],
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "8.1.2-09",
+  "obj": "8.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer at Trey Research builds a local MCP server that Claude Code launches over the stdio transport. The server calls a third-party REST API that requires an API key, and the key must not appear in the model's context.\n\nHow should the server obtain the API key?",
+  "choices": [
+   "Read it from an environment variable that the client sets when it starts the server",
+   "Run the MCP OAuth authorization flow and publish protected resource metadata",
+   "Require it in an Authorization header on every request that reaches the server",
+   "Add an api_key parameter to each tool input schema so that Claude passes it in"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The MCP authorization specification defines an OAuth-based flow for HTTP-based transports. Implementations that use stdio should not follow it and should instead retrieve credentials from the environment, which the host sets when it launches the server process (in Claude Code, for example, with the --env option or an env block). Secrets passed as tool arguments travel through the model's context, so they do not belong in a tool schema.",
+  "rationale": [
+   "Correct: the MCP specification says stdio implementations should retrieve credentials from the environment rather than run the OAuth flow. The client sets the variable when it starts the server, so the key never passes through the model, as the stem requires.",
+   "Incorrect: the OAuth flow with protected resource metadata is what the specification defines for HTTP-based transports such as Streamable HTTP, and it says stdio implementations should not follow it. Use it for a remote server that many users reach over HTTP.",
+   "Incorrect: an Authorization header carries a bearer token on each HTTP request to a remote server. A stdio server exchanges JSON-RPC messages over standard input and output, so there is no HTTP header to read. Use headers when the server runs over Streamable HTTP.",
+   "Incorrect: a tool parameter is filled in by Claude, so the key would have to be in the model's context and would appear in transcripts, which the stem rules out. Tool parameters suit values the model should choose, such as a ticket ID or a date range."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization"
+ },
+ {
+  "id": "8.1.2-10",
+  "obj": "8.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Alpine Ski House runs one central MCP server over Streamable HTTP that many MCP clients use to work with its CRM. The server accepts any bearer token that the CRM API would accept and forwards that token unchanged on its CRM calls. A security review requires the server to follow the MCP authorization specification while it stays a single shared remote service.\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Validate that each access token was issued for this MCP server and reject the rest",
+   "Switch to the stdio transport and read the CRM credentials from environment variables",
+   "Accept the access token in the URL query string when a client cannot set headers",
+   "Call the CRM API with a separate token that the CRM authorization server issues",
+   "Return HTTP 403 Forbidden when a request carries an expired or invalid access token"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "A protected MCP server acts as an OAuth 2.1 resource server: it must validate that each access token was issued specifically for it as the audience and must not accept or transit any other tokens. When it calls an upstream API, it acts as an OAuth client there and uses a separate token from the upstream authorization server; passing the client's token through is explicitly forbidden. Tokens travel in the Authorization header, never in the query string, and invalid or expired tokens get HTTP 401.",
+  "rationale": [
+   "Correct: the specification requires MCP servers to validate that access tokens were issued specifically for them as the intended audience and to reject tokens meant for other resources. That closes the audience gap the review found in the shared HTTP service.",
+   "Incorrect: with stdio, each client launches its own server process, so it cannot be one shared remote service, which the stem requires. Reading credentials from the environment is the right pattern for a local stdio server, not for a central HTTP one.",
+   "Incorrect: the specification says access tokens must not be included in the URI query string; clients send them in the Authorization header on every request. Query strings end up in logs and proxies, so the specification offers no query-string fallback.",
+   "Correct: when an MCP server calls an upstream API, the token it uses there is a separate token issued by the upstream authorization server, and it must not pass through the token it received from the client. This removes the token passthrough the review flagged.",
+   "Incorrect: the specification requires HTTP 401 for invalid or expired tokens, with a WWW-Authenticate header that points to the protected resource metadata. 403 is for insufficient scope or permissions, where the client can step up to the scopes the server names."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations"
+ },
+ {
+  "id": "8.1.3-03",
+  "obj": "8.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Analysts at Fourth Coffee upload CSV sales exports to an internal application built on the Messages API and ask Claude for statistics and charts. The team does not want to build, secure or operate any sandbox of its own for running the code that Claude writes.\n\nWhich capability mechanism should the team use?",
+  "choices": [
+   "A run_python client tool that executes code in a container the team manages",
+   "The Anthropic-schema bash tool, with commands executed by the application",
+   "The code execution server tool, with the CSV files uploaded via the Files API",
+   "A remote MCP server with a run_python tool, attached with the MCP connector"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Built-in server tools such as code execution run on Anthropic's infrastructure, so the application handles no execution: Claude runs Python and Bash in a sandboxed container, can read files uploaded through the Files API and returns analysis and charts. Client tools, including Anthropic-schema tools such as bash, run in the application's own environment, so the team would have to provide and secure that environment. Where the code runs is the deciding factor.",
+  "rationale": [
+   "Incorrect: a custom client tool runs in the application, so the team would have to build and harden the container that executes Claude's code, which the stem rules out. A custom runner fits when code must run next to private data or with custom packages.",
+   "Incorrect: Anthropic publishes the bash tool schema and trains Claude on it, but it is a client tool: the application runs each command in its own environment. The team would still operate the sandbox. Use it when Claude must act on a machine you control.",
+   "Correct: the code execution tool is a server tool that runs in an Anthropic-managed, sandboxed container, so the team operates nothing. The CSV files are uploaded with the Files API and referenced in the request, and Claude returns statistics and charts.",
+   "Incorrect: an MCP server is a separate service, and the team would host it and secure the runtime behind its run_python tool. The MCP connector also requires the server to be publicly reachable over HTTP. MCP fits when many clients reuse one maintained integration."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool"
+ },
+ {
+  "id": "8.1.3-04",
+  "obj": "8.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer at Northwind Traders adds a shopping assistant to the company's web shop with the Messages API. Claude must read the signed-in shopper's current cart, which the web shop backend already loads on every request. No other application needs this capability, and the team does not want to deploy or operate another service.\n\nWhich capability mechanism should the developer use?",
+  "choices": [
+   "A remote MCP server for carts that each request attaches with the MCP connector",
+   "A client tool whose handler in the web shop backend returns the shopper's cart",
+   "The code execution tool, so that Claude queries the cart database from its sandbox",
+   "A custom Skill whose bundled script reads the cart from the web shop's database"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A custom client tool lives in the application that defines it: the application sends the tool definition with each request, Claude returns a tool_use block, and the application's own code runs the call and returns a tool_result. That fits a capability used by one application whose team already owns the backend. An MCP server pays off when several clients reuse one integration, and Anthropic-hosted sandboxes cannot reach a private database.",
+  "rationale": [
+   "Incorrect: an MCP server is a separate service that the team would deploy and run, and the MCP connector needs it exposed over HTTP. That overhead buys reuse across clients, which the stem says is not needed. Choose MCP when several applications share the capability.",
+   "Correct: a client tool is defined in the request and executed by the application's own code, so the web shop backend can return the cart it already loads. Nothing new is deployed, and only this application uses the tool, which matches both constraints in the stem.",
+   "Incorrect: the code execution tool runs in an Anthropic-managed container with internet access disabled and no outbound network requests, so it cannot reach the web shop's database. Use it for computation on data that is uploaded or already in the conversation.",
+   "Incorrect: on the Claude API, Skills run in the code execution container, which has no network access, so a bundled script cannot reach the shop database. Skills package procedures, scripts and reference files that Claude loads when a task matches."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview"
+ },
+ {
+  "id": "8.1.3-05",
+  "obj": "8.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailspin Toys sells a project-tracking service. It wants customers to work with their project data from Claude Code, Claude Desktop and their own MCP-capable agents, while Tailspin Toys maintains a single integration that it updates whenever its API changes.\n\nWhich capability mechanism should Tailspin Toys provide?",
+  "choices": [
+   "Tool definitions in JSON that each customer adds to requests and implements",
+   "A remote MCP server that exposes the project operations as tools",
+   "A Skill with API reference files that customers install on each surface",
+   "Guidance for customers to enable web search on the Tailspin Toys domain"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "MCP is an open standard for connecting AI applications to external systems: the service owner builds and maintains one server, and any MCP client discovers its tools through the protocol. That makes it the fit when the capability belongs to a third-party service and must work across many clients. Custom tool definitions put the execution code in every consuming application, and Skills carry procedural knowledge rather than a maintained connection to live data.",
+  "rationale": [
+   "Incorrect: custom tool definitions are executed by the application that sends them, so every customer would write and maintain handler code and update it when the API changes, which the stem rules out. Custom tools fit capabilities that one application owns.",
+   "Correct: an MCP server is built once by the service owner and works with any MCP client, including Claude Code, Claude Desktop and custom agents, which discover its tools through the protocol. Tailspin Toys updates one server when its API changes, as required.",
+   "Incorrect: a Skill packages instructions, scripts and reference files, and custom Skills do not sync across surfaces, so customers would install and update it in each place. It does not give a maintained connection to project data. Skills fit procedures.",
+   "Incorrect: the web search tool finds public web pages, such as product documentation, but it cannot act on a customer's own project data behind authentication. Web search fits questions that need current public information."
+  ],
+  "ref": "https://modelcontextprotocol.io/docs/getting-started/intro"
+ },
+ {
+  "id": "8.1.3-06",
+  "obj": "8.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer at Proseware, Inc. builds a reporting assistant on the Messages API with the code execution tool enabled. For board reports, Claude must follow a 20-step layout procedure and run a Python script that formats the workbook. Most requests are not about board reports, so the procedure must load only when needed, and the script's source code should never enter the context.\n\nWhich capability mechanism should the developer use?",
+  "choices": [
+   "Add the full procedure and the script source to the system prompt of every request",
+   "Upload the procedure and script as a custom Skill and attach it to the container",
+   "Serve the procedure as an MCP prompt and attach that server with the MCP connector",
+   "Define a client tool that returns the procedure and script whenever Claude calls it"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A Skill packages instructions, scripts and resources that load progressively: only its name and description sit in the system prompt, Claude reads SKILL.md when a request matches, and bundled scripts run through bash so only their output enters the context. On the Messages API, custom Skills are uploaded through the Skills API and listed in the container, together with the code execution tool. A system prompt or a tool that returns the material puts all of it into the context.",
+  "rationale": [
+   "Incorrect: a system prompt is sent with every request, so the procedure and the script source would occupy context even for unrelated requests, which the stem rules out. Put guidance in the system prompt when it applies to nearly every request.",
+   "Correct: a Skill loads in stages: metadata always, SKILL.md only when a request matches, and the bundled script runs through bash with only its output entering context. Uploaded through the Skills API and attached to the container, it meets both constraints.",
+   "Incorrect: the MCP connector supports only MCP tool calls, not prompts, and MCP prompts are templates that users invoke explicitly, for example from a slash command. It would also add a server to host. Use MCP prompts in clients that let users pick templates.",
+   "Incorrect: a client tool that returns the material would load the procedure only when called, but the script's source code would enter the context as tool output, which the stem forbids. A custom tool fits live data or actions that the application performs."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "id": "8.1.3-07",
+  "obj": "8.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A patient-support assistant at Lamna Healthcare runs on the Messages API. When a user pastes a link to a public help-center article, Claude must read the full article. The team does not want to write, host or maintain code that downloads and parses pages, and Claude must not retrieve pages from any other site.\n\nWhich approach should the team use?",
+  "choices": [
+   "Add the web fetch server tool and set allowed_domains to the help center",
+   "Define a client tool that downloads the link and rejects other domains",
+   "Upload a Skill whose script downloads the article in the code execution sandbox",
+   "Host a fetch MCP server and attach it to each request with the MCP connector"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Web fetch is a server tool: Anthropic retrieves the full content of web pages and PDFs during the request, so the application runs no fetching code, and allowed_domains limits fetches to known domains. Claude can fetch only URLs that already appeared in the conversation, such as a link the user pasted. Building the same capability as a client tool or MCP server means owning the download and parsing code, and the API's Skill sandbox has no network access.",
+  "rationale": [
+   "Correct: the web fetch tool runs on Anthropic's infrastructure and retrieves the full text of a page whose URL appeared in the conversation, such as a pasted link. Setting allowed_domains to the help-center domain keeps Claude from fetching any other site.",
+   "Incorrect: a client tool could download pages and enforce a domain check, but the application would own the download and parsing code, which the team does not want to write or maintain. A custom fetcher fits pages that need your own credentials or network.",
+   "Incorrect: on the Claude API, Skills run in the code execution container, which has no network access and allows no outbound requests, so the script could not download the article. Skills fit bundled procedures and scripts that work on data already provided.",
+   "Incorrect: an MCP server is a service the team would host and maintain, and the MCP connector needs it publicly reachable over HTTP. That contradicts the constraint against hosting fetch code. MCP fits integrations that several clients reuse."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool"
+ },
+ {
+  "id": "8.1.3-08",
+  "obj": "8.1.3",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A team builds an incident-triage agent with the Claude Agent SDK. The agent runs on a build server where the service repository is checked out. It must search the repository for the code that logs an error, run the service's diagnostic script in the shell, read current error rates through the MCP server that the observability vendor maintains, open tickets through the MCP server that the ticket team maintains, and follow a long write-up procedure needed for only some incidents.\n\nWhich two capabilities should the team cover with the SDK's built-in tools? Each correct answer presents part of the solution.",
+  "choices": [
+   "Searching the checked-out repository for the code that logs the error",
+   "Opening tickets in the ticket system that the ticket team integrates",
+   "Running the service's diagnostic script in the build server's shell",
+   "Following the long write-up procedure for the incidents that need it",
+   "Reading current error rates from the observability vendor's platform"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "The Agent SDK ships the same built-in tools as Claude Code, such as Read, Edit, Write, Bash and file search, so capabilities that act on the machine where the agent runs need no code of your own. Systems that another team or vendor already exposes through an MCP server are best connected through that server, which its owner maintains. Procedural knowledge needed only for some tasks fits a Skill, which loads when the task matches.",
+  "rationale": [
+   "Correct: the repository is checked out on the machine where the agent runs, so the built-in search tools, or find and grep through the built-in Bash tool, can search it with no extra code. A custom search tool or MCP server would duplicate what the SDK provides.",
+   "Incorrect: the ticket team maintains an MCP server for the ticket system, so connecting that server reuses its tools and keeps maintenance with the owners. Rebuilding ticket calls through shell commands would duplicate their integration and its authentication.",
+   "Correct: the built-in Bash tool executes shell commands in the agent's environment, which is the build server where the diagnostic script lives. No custom tool is needed, and SDK permissions still control which tools run automatically and which need approval.",
+   "Incorrect: a long procedure needed for only some incidents fits a Skill, which keeps only its description in context until a task matches and then loads the instructions. Built-in tools provide actions such as file search and shell access, not procedures.",
+   "Incorrect: the observability vendor already maintains an MCP server for error rates, so the agent should connect that server instead of scripting calls to the vendor API itself. The vendor then keeps the integration current as its API changes."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/overview"
+ },
+ {
+  "id": "8.1.3-09",
+  "obj": "8.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer at Coho Winery builds a code-maintenance assistant on the Messages API. Claude must view and edit source files that live in a container the team operates; the container is not reachable from the internet and the files must not leave it. The team does not want to design or version its own schemas for file operations.\n\nWhich approach should the developer use?",
+  "choices": [
+   "Declare the Anthropic-schema text editor tool and run its commands in the container",
+   "Define read_file, write_file and replace_text client tools with custom schemas",
+   "Enable the code execution tool and upload the source files with the Files API",
+   "Expose file tools from an MCP server in the container through the MCP connector"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Anthropic-schema client tools, such as the text editor and bash tools, combine a schema that Anthropic publishes and trains Claude on with execution in your own environment. The text editor tool is schema-less in the request: you declare its type and implement its view, str_replace, create and insert commands against your files. Server tools such as code execution run on Anthropic's infrastructure instead, and the MCP connector reaches only publicly exposed HTTP servers.",
+  "rationale": [
+   "Correct: the text editor tool's schema is built into the model, so the team designs no schema, and the application runs each command against files inside its own container. The files never leave the container, which satisfies both constraints in the stem.",
+   "Incorrect: custom file tools would work in the container, but the team would design, document and version its own schemas, which the stem rules out. Custom tools fit operations that no Anthropic-schema tool covers, such as calls to your internal APIs.",
+   "Incorrect: the code execution tool runs in an Anthropic-managed sandbox, so the source files would have to be uploaded and would leave the team's container, which the stem forbids. Use code execution when data may be uploaded for analysis or file generation.",
+   "Incorrect: the MCP connector can reach only servers that are publicly exposed over HTTP, and the container is not reachable from the internet. A server inside it would also still need file tool schemas. MCP fits integrations reused by several clients."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool"
+ },
+ {
+  "id": "8.1.3-10",
+  "obj": "8.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Wide World Importers runs a Messages API application in its own data center. Claude must answer questions from the company's pricing database, which is reachable only inside the corporate network and is used by no other application. Security policy forbids exposing any new endpoint to the internet, and the team does not want to run an additional service. A developer has proposed four mechanisms.\n\nWhich mechanism should the team use?",
+  "choices": [
+   "A local stdio MCP server next to the database, listed in the request's mcp_servers",
+   "The web fetch tool with the database's internal REST address in allowed_domains",
+   "A custom Skill whose bundled script connects to the database from its container",
+   "A client tool whose handler in the application queries the pricing database"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Where a capability must run decides the mechanism. Server tools, Skills on the API and the MCP connector all act from Anthropic's side: the code execution container that Skills use has no network access, web fetch refuses private addresses, and the MCP connector reaches only publicly exposed HTTP servers. A client tool runs in the application's own environment, so it can reach systems inside a private network without exposing them.",
+  "rationale": [
+   "Incorrect: the MCP connector can connect only to servers publicly exposed over HTTP, and local stdio servers cannot be connected directly. A stdio server also adds a process to run. Use a stdio server when a local MCP client, such as Claude Code, launches it.",
+   "Incorrect: web fetch runs on Anthropic's servers, and fetches to private addresses are blocked with a url_not_allowed error, so it cannot reach an address inside the corporate network. Use web fetch for public pages whose URLs appear in the conversation.",
+   "Incorrect: on the Claude API, Skills run in the code execution container, which has no network access, so the script could not reach the database. Skills fit bundled procedures and scripts that work on files and data provided to the container.",
+   "Correct: a client tool executes in the application, which already runs inside the corporate network, so it can query the database without a new public endpoint or another service. Only this application uses the capability, so the reuse that MCP offers is not needed."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
  }
 ]
