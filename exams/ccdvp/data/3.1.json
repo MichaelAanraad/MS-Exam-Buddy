@@ -1,0 +1,890 @@
+[
+ {
+  "id": "3.1.1-01",
+  "obj": "3.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso, Ltd. runs a support-triage agent on the Claude Agent SDK. An HTTP handler in the ticket API puts each ticket on a queue, and a worker process calls query() for it. Traces are enabled, and both services export to the same backend. The team wants one trace per ticket, from the HTTP handler down to each tool execution, so that the latency waterfall shows where the time goes. The backend shows:\n\n```\ntrace 7f3a  POST /tickets/{id}/triage     212 ms   service ticket-api\ntrace c91e  claude_code.interaction      48.6 s   service support-triage-agent\n              claude_code.llm_request x6\n              claude_code.tool        x5\n```\n\nThe worker calls query() with no active span. Which change should the team make?",
+  "choices": [
+   "Filter both services on the session.id attribute in the backend, because spans that carry the same session ID are shown by the backend as one timeline per ticket.",
+   "Add the ticket ID to OTEL_RESOURCE_ATTRIBUTES for each query() call, because a shared resource attribute lets the backend merge the two traces into one waterfall.",
+   "Carry the trace context of the request to the worker and call query() inside a span that continues it, because the SDK then passes that context to the agent process.",
+   "Lower the trace export interval of the agent process to one second, because spans that are exported late are attached by the backend to a new root trace."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The Agent SDK propagates W3C trace context into the CLI process: when query() runs while a span is active, TRACEPARENT and TRACESTATE are injected and the claude_code.interaction span becomes a child of that span. Without an active span the agent run is a separate root trace. Attributes such as session.id or resource attributes help with filtering, but they do not create parent-child links.",
+  "rationale": [
+   "Incorrect: session.id links several query() calls of one agent session into a timeline. The spans of ticket-api do not carry it and the two traces keep separate trace IDs, so there is still no single waterfall. It is the right filter when one session spans several calls.",
+   "Incorrect: Resource attributes tag every span, metric and event of the agent, which is useful to filter by ticket or tenant. They do not set a parent span, so the backend still shows two root traces. Use them for attribution next to trace context, not in place of it.",
+   "Correct: The excerpt shows two root traces because query() runs with no active span. When a span is active, the SDK injects TRACEPARENT and TRACESTATE into the agent process and claude_code.interaction becomes its child, which gives one trace from the handler to each tool.",
+   "Incorrect: Shorter export intervals help short-lived processes to flush spans before they exit. Export timing does not decide the parent of a span; the interaction span is a root because no trace context reached the agent. The spans in the excerpt arrived complete."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/observability"
+ },
+ {
+  "id": "3.1.1-02",
+  "obj": "3.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A government permits agency runs a case-handling agent on the Claude Agent SDK with OpenTelemetry log events enabled. Tool failures have doubled, but the events do not show which MCP tool failed or what the error message was. The privacy office approved the export of tool names, tool arguments and error messages, because the arguments hold case numbers and no personal data. It did not approve the export of tool outputs, which contain citizen files. A current event:\n\n```\nevent claude_code.tool_result\n  success           \"false\"\n  duration_ms       412\n  error             (not present)\n  tool_parameters   (not present)\n```\n\nWhich telemetry setting should the team change?",
+  "choices": [
+   "Set OTEL_LOG_TOOL_DETAILS=1 and leave the other content flags unset, because it adds MCP names, tool arguments and error messages to events without tool outputs.",
+   "Set OTEL_LOG_TOOL_CONTENT=1 and enable tracing, because the tool.output span event then shows what each MCP tool returned at the moment that the call failed.",
+   "Set OTEL_LOG_RAW_API_BODIES=1 with a low content length limit, because truncated request bodies show the failing tool call and keep most of a case file out.",
+   "Set OTEL_LOG_USER_PROMPTS=1 and leave the tool flags unset, because the prompt that led to a failing tool call is enough to reproduce the error in a test session."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Agent SDK telemetry is structural by default: durations, model names, tool names and token counts are exported, and content is not. Separate opt-in flags add prompt text, tool details (arguments, MCP server and tool names, error messages), tool content (outputs) and raw API bodies. Choose the narrowest flag that answers the debugging need and that matches what the backend is approved to store; arguments can still hold sensitive values.",
+  "rationale": [
+   "Correct: The event lacks the MCP names, the arguments and the error text, and these are what OTEL_LOG_TOOL_DETAILS adds to tool_result events. Tool outputs travel through other flags that stay unset, so the citizen files remain outside the export, as the privacy office requires.",
+   "Incorrect: OTEL_LOG_TOOL_CONTENT adds a tool.output span event with file contents and what MCP tools return. That is the tool output the privacy office did not approve, and it still gives no error message on the event. It fits a backend that is approved for the data the tools read.",
+   "Incorrect: Raw API bodies hold the conversation history, tool results included, and enabling them implies consent to everything the other content flags reveal. Truncation shortens a body but does not select what is left out. It suits short debugging sessions in an approved store.",
+   "Incorrect: OTEL_LOG_USER_PROMPTS adds prompt text to user_prompt events and to the interaction span. It reveals neither the MCP tool that failed nor its error message, and prompt text was not among the approved items. It helps when the question is what users asked."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/observability"
+ },
+ {
+  "id": "3.1.1-03",
+  "obj": "3.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "City Power & Light runs a tariff question service on the Messages API. Each request sends a tariff manual of about 41,000 tokens in the system prompt with a cache breakpoint at its end, followed by the user question. The cost per request is far above the forecast. The usage of three consecutive requests, each sent after the previous response had completed, within one minute in total:\n\n```\nrequest  input_tokens  cache_creation_input_tokens  cache_read_input_tokens\n1        212           41,850                       0\n2        198           41,850                       0\n3        240           41,850                       0\n```\n\nWhat should the engineer do first?",
+  "choices": [
+   "Change the cache lifetime of the manual from five minutes to one hour, because cache entries that expire between requests have to be written again on every call.",
+   "Move the cache breakpoint from the end of the manual to the user question, because a breakpoint on the last block lets every request read the longest prefix.",
+   "Check the manual against the minimum cacheable length of the model, because a prompt below that length is processed without caching and returns no error.",
+   "Compare consecutive requests to find what changes ahead of the breakpoint, because the manual is written to the cache each time and is not read back within a minute."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The usage fields show how the cache behaves: cache_creation_input_tokens counts tokens written, cache_read_input_tokens counts tokens read, and input_tokens counts what follows the last breakpoint. A prefix that is written on every request and not read inside the cache lifetime means that something ahead of the breakpoint changes between requests, such as a timestamp in the system prompt. Cache diagnostics can compare a request with the previous one and report where they diverge.",
+  "rationale": [
+   "Incorrect: A one-hour lifetime helps when requests arrive further apart than five minutes. These three requests were sent within one minute and still read nothing, so expiry is not the cause, and one-hour writes cost more than five-minute writes on each of these requests.",
+   "Incorrect: A breakpoint on the final block suits a growing conversation in which the earlier turns repeat. Here the last block is the user question, which differs per request, so a write at that position is not read by the next request. The stable manual would still miss.",
+   "Incorrect: A prompt below the minimum cacheable length is processed without caching and shows zero for both cache counters. Here 41,850 tokens are written on every request, so the manual is being cached. The length check fits a case in which both counters stay at zero.",
+   "Correct: Each request writes 41,850 tokens and reads none within one minute, so the cached prefix does not match the next request. Something ahead of the breakpoint differs per request. Comparing consecutive requests, for example with cache diagnostics, shows where they diverge."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"
+ },
+ {
+  "id": "3.1.1-04",
+  "obj": "3.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank runs a credit-memo assistant on the Messages API. For incident reviews, the risk team wants a readable record of the reasoning behind each recommendation, stored next to the answer. Thinking is on, the request sets no display option, and the service logs every content block of the response. A logged block:\n\n```json\n{\"type\": \"thinking\", \"thinking\": \"\", \"signature\": \"EosnCkYICxIM...\"}\n```\n\nThe usage of the same response reports several thousand output tokens more than the visible answer contains. An engineer suspects that the logger truncates the block. Which change should the team make?",
+  "choices": [
+   "Decode the signature field in the logging pipeline and store its content, because the signature holds the full reasoning that the model produced for this response.",
+   "Set the display option of thinking to summarized and log the returned text, because the block is empty by default on this model and the signature is not readable.",
+   "Add an instruction to the system prompt to explain the reasoning in the answer text, because reasoning in the answer is logged with no change to the API settings.",
+   "Raise the size limit of the log field for content blocks, because a thinking block of several thousand tokens is cut to an empty string by the current limit."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A thinking block returns a summary of the reasoning or no readable text, depending on the display setting; on many current models the default is omitted, which returns an empty thinking field. The signature is an encrypted copy that is passed back unchanged for multi-turn continuity. Thinking tokens are billed in full as output tokens whatever is displayed, so usage can exceed the visible text.",
+  "rationale": [
+   "Incorrect: The signature is an encrypted copy of the reasoning that the API accepts back unchanged in later turns. It is not a format that a client can decode, so the pipeline has nothing to extract. Storing it unmodified is still required when the block is sent back to the API.",
+   "Correct: The block has an empty thinking field with a signature, and usage reports more output tokens than the visible answer: thinking ran and its text was omitted. With display set to summarized the block carries a readable summary of the reasoning that can be stored with the answer.",
+   "Incorrect: Asking for reasoning in the answer text yields an explanation written for the reader, not the summary of the thinking that took place, and some models refuse requests to reveal internal reasoning in the response text. It fits when users need a rationale in the answer itself.",
+   "Incorrect: A size limit in the logger would cut long text short; it would not produce an empty string next to an intact signature. The API returned the block in this form. Raising the limit is right when stored blocks end mid-sentence while the API response holds the full text."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "id": "3.1.1-05",
+  "obj": "3.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. runs a contract-review service for law firms on the Messages API under a zero data retention arrangement. To debug slow requests, an administrator added an OpenTelemetry destination for API tracing:\n\n```\nprovider       third-party observability platform\ncontent mode   Full content\nworkspaces     All\nplatform side  span retention 400 days, readable by every engineer\n```\n\nCompany policy allows client documents in systems that the privacy office has approved, and this platform is not one of them. The on-call team needs timing, status, token counts and request identifiers per model request in production. Which change should the administrator make?",
+  "choices": [
+   "Keep Full content, because under the zero data retention arrangement prompts are not stored after the response and the exported spans fall under that same arrangement.",
+   "Switch the destination to Metadata only, because delivered spans are held by the platform under its own retention and that mode still carries timing, status and token counts.",
+   "Keep Full content and lower the maximum content size per span, because spans over the limit are shortened and so the client documents stay out of the platform.",
+   "Limit the destination to the workspaces of the test environment, because spans with client documents then stop while the destination keeps its content mode for debugging."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Zero data retention governs what Anthropic stores after the API response. Spans that are exported to an observability platform are held by that platform under its own retention and access settings, outside the arrangement. The content mode of a destination decides whether spans include prompts and responses; Metadata only, the default, still carries identifiers, timing, status and token counts.",
+  "rationale": [
+   "Incorrect: The arrangement covers storage by Anthropic. With Full content the exported prompts are delivered to the platform, which keeps them for 400 days, readable by every engineer, and policy forbids client documents there. Full content fits a platform that is approved for them.",
+   "Correct: After delivery the spans are held by the platform under its own retention and access controls, which the policy does not allow for client documents. Metadata only leaves out prompts and responses and still gives the on-call team timing, status, token counts and request identifiers.",
+   "Incorrect: The content limit shortens spans that are too large; request spans lose the system prompt and the earliest messages first. The remaining messages are still exported, so client text reaches the platform. The limit exists to fit payload sizes that a platform accepts.",
+   "Incorrect: The workspace selection decides whose spans a destination receives. Dropping production removes the traces that the on-call team needs for slow production requests, and any test traffic with real documents would still be exported in full. It fits a pilot of a destination."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/opentelemetry"
+ },
+ {
+  "id": "3.1.1-06",
+  "obj": "3.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Relecloud runs a multi-tenant analytics assistant on the Messages API. About 4,000 tenants share one workspace and one API key per environment, and new tenants sign up every day. Finance needs the monthly token usage per tenant, split into uncached input, cache writes, cache reads and output. The application traces 10% of its requests. Two findings from last month:\n\n```\nUsage and Cost Analytics API, grouped by api_key_id   1 row (the production key)\ntokens per request, by tenant plan                    starter 3,100   enterprise 61,400\n```\n\nWhich approach should the platform team take?",
+  "choices": [
+   "Split the monthly total over the tenants by their request counts from the gateway log, because the request count per tenant is complete and already available.",
+   "Send the tenant ID as the user.id baggage entry and sum the token attributes of the exported spans per tenant, because spans carry the usage of each request.",
+   "Emit one structured event per response with the tenant ID, the model and the usage token counts and aggregate those events, because every tenant shares one key.",
+   "Group the Usage and Cost Analytics API by workspace and by model, because the cost endpoint then returns one row per tenant with every token type priced."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Provider-side usage data is broken down by dimensions such as model, workspace, API key and actor. A tenant of your own application is not one of them unless each tenant has its own key or workspace. For per-tenant figures, record the usage fields of every response (input_tokens, cache_creation_input_tokens, cache_read_input_tokens, output_tokens) with the tenant ID in your own telemetry, and reconcile the totals against the provider data.",
+  "rationale": [
+   "Incorrect: Request counts are complete, but tokens per request differ by a factor of about 20 between starter and enterprise tenants, so a split per request misstates usage, and it cannot separate cache reads from uncached input. It suits tenants with uniform requests.",
+   "Incorrect: A user.id baggage entry does put an end-user ID on API spans. The application traces 10% of requests and span delivery is best effort, so spans are not a complete record of usage. Spans suit debugging and per-user views, not a monthly usage statement.",
+   "Correct: Every tenant shares one workspace and one key, so provider-side grouping returns a single row. An event per response with the tenant ID, the model and the four usage counts covers every request and gives the split by token type that finance asks for.",
+   "Incorrect: Grouping by workspace and model splits usage across workspaces and models. The 4,000 tenants share one workspace, so no row corresponds to a tenant. It would be the right query if each tenant had a workspace, which is impractical with daily sign-ups."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api"
+ },
+ {
+  "id": "3.1.1-07",
+  "obj": "3.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs an assistant that answers questions from nurses, based on clinical guideline documents that are passed as document blocks with citations enabled. Auditors must be able to trace each sentence of an answer to the exact passage and document version, up to two years later. Guidelines are revised every month, and the order of the documents in a request follows the retrieval ranking. The service stores this record per answer:\n\n```json\n{\"answer_text\": \"Adults over 65 receive the reduced dose ... within 30 days.\",\n \"retrieved_doc_ids\": [\"GL-114\", \"GL-027\", \"GL-203\"]}\n```\n\nWhich change should the team make to the record?",
+  "choices": [
+   "Store the text blocks with their citations and, per request, the document ID and version behind each document index, because the index is a position in that request.",
+   "Store the full text of every retrieved document with each answer, because an auditor can then search the stored documents for the passage behind each sentence.",
+   "Instruct the model to end each answer with a list of the document IDs that it used, because a source list in the answer text survives in the stored record.",
+   "Store the summarized thinking of each response with the answer, because the reasoning shows which document the model relied on for each sentence of the answer."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "With citations enabled, the response is a list of text blocks, and each block carries citations with the cited text, a document index and a location such as a character range or a page range. The document index is the position of the document in that request, so it is meaningful only together with the list of documents that was sent. Traceability therefore needs the citation structure plus a stable mapping from each index to a document ID and version.",
+  "rationale": [
+   "Correct: A flattened answer loses which passage supports which sentence. Citations hold the cited text, a location and a document index, and that index is a position in one request whose order follows the retrieval ranking. Storing the ID and version per index keeps it resolvable after revisions.",
+   "Incorrect: Stored documents show what the model could have used, not which passage supports each sentence, so an auditor would have to search by hand and could match the wrong passage. Keeping the document version is useful, but only next to the citations that point into it.",
+   "Incorrect: A source list written by the model names documents, not passages, and nothing ties its entries to sentences. The citations feature extracts the cited text and returns pointers that are valid for the provided documents, which a prompted list does not offer.",
+   "Incorrect: Summarized thinking describes the reasoning of the model in prose. It is a summary, it does not point to character or page ranges, and it is not tied to sentences of the answer. It helps to review how a conclusion was reached, not where a statement comes from."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "id": "3.1.1-08",
+  "obj": "3.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Fabrikam, Inc. runs a loan-servicing assistant on the Messages API with SDK tracing in metadata-only mode and API tracing to the same observability platform. Engineers must be able to follow one customer conversation across calls and to count requests per end user. The privacy office forbids customer identifiers such as account numbers and email addresses in that platform. A review finds:\n\n```python\nconv = client.with_options(open_telemetry={**client.open_telemetry,\n    \"conversation_id\": f\"{account_number}-{date}\"})\n# baggage entry sent with each request: user.id=<customer email address>\n# API spans in the platform: user.id attribute absent on every request\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Set conversation_id to an opaque internal conversation key, because the SDK exports this ID in both content modes and it must hold no personal data.",
+   "Send an opaque internal user key as user.id, because the API drops a user.id that contains an email address and the spans then lack the attribute.",
+   "Turn off propagation in the SDK client, because requests then carry no trace context and no baggage and the identifiers stay inside the application.",
+   "Switch the SDK to content mode with a small content limit, because a conversation can then be followed from its message text in place of an identifier.",
+   "Keep the account number in conversation_id, because metadata-only mode removes prompts, responses and identifiers of this kind from the exported spans."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Metadata-only mode leaves prompts and responses out of spans, but identifiers that you choose are exported as they are. The conversation ID is written to gen_ai.conversation.id in both content modes, and a user.id baggage entry becomes an attribute on API spans unless it contains an email address, in which case the API drops it. Use opaque internal keys for both, so that spans can be grouped without carrying personal data.",
+  "rationale": [
+   "Correct: The conversation ID is exported in both content modes, so the account number in it reaches the platform today. An opaque internal key still links the calls of one conversation through gen_ai.conversation.id and takes the customer identifier out of the spans.",
+   "Correct: The API drops a user.id that contains an email address, which is why the attribute is absent on every API span and requests cannot be counted per end user. An opaque internal user key is kept on the spans and meets the rule against customer identifiers.",
+   "Incorrect: With propagation off the SDK sends no trace context and no baggage, so API spans no longer nest under the application spans and carry no user.id. The SDK spans would still export the account number in the conversation ID. It fits when another instrumentation sends the headers.",
+   "Incorrect: Content mode adds prompts and responses to spans, and a content limit shortens them without removing customer data. That breaks the rule of the privacy office more than an identifier does. Content mode fits a platform that is approved to store the conversations.",
+   "Incorrect: Metadata-only mode leaves out prompts and responses. It does not inspect or remove values that the application supplies as identifiers, so the account number stays on every SDK span of the conversation. The mode is necessary here, but it is not sufficient."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk"
+ },
+ {
+  "id": "3.1.1-09",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Tailspin Toys runs an order-support agent with a custom loop on the Messages API. A release moved the product catalog out of the system prompt into a lookup tool, which cut the fixed part of each request from about 21,000 to about 1,400 tokens. Since then the cache-read share of input tokens fell from 88% to 52%, and the team suspects that the new harness also rewrites earlier messages. The cache breakpoint is on the last block of each request, and every request includes the diagnostics object with the ID of the previous response. One conversation, in which each turn follows the previous one within a minute:\n\n```\nturn  input_tokens  cache_read_input_tokens  cache_creation_input_tokens  total input  diagnostics\n2     1,920         0                        0                            1,920        null\n3     3,150         0                        0                            3,150        null\n4     4             0                        4,606                        4,610        null\n5     4             4,606                    1,270                        5,880        null\n```\n\nThe minimum cacheable length of the model is 4,096 tokens. What should the engineer conclude?",
+  "choices": [
+   "The harness rewrites earlier messages on turns 2 and 3, because cache reads are zero on those turns although each request repeats the earlier history.",
+   "The comparison could not be made on turns 2 and 3, because a missing fingerprint for the previous response leaves the diagnostics result empty.",
+   "The cache entries expired between the turns, because a null result with zero cache reads means that the requests match and no entry could be read.",
+   "The prefix is unchanged and turns 2 and 3 are below the minimum cacheable length, because the result is null and nothing is written on those turns."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Cache diagnostics compares the structure of a request with the previous one, independent of whether the cache hit, and usage shows whether the cache was read. A null result with high cache reads is a hit. A null result with zero reads means that the requests match but no entry could be read, because it had expired or the prompt is below the minimum cacheable length; a prompt under the minimum is not cached at all, so both cache counters are zero. A changed prefix is reported with a reason type such as messages_changed.",
+  "rationale": [
+   "Incorrect: A rewritten history is the right suspicion when diagnostics reports messages_changed with low cache reads. Here every turn passes the previous response ID and the result is null, which means that no divergence was found. Turn 5 also reads the full prefix that turn 4 wrote.",
+   "Incorrect: When no fingerprint exists for the previous response, the result carries the type previous_message_not_found. It is not null. Null on a turn with a real previous ID means that the comparison ran and found the requests to match up to the last breakpoint.",
+   "Incorrect: Expiry is one documented cause of a null result with zero reads, and an expired prefix is written again on that turn. Turns 2 and 3 write nothing and follow the previous turn within a minute, inside the default lifetime of five minutes. Expiry fits long gaps with a new cache write.",
+   "Correct: Null with zero reads means that the requests match but there was no entry to read. Turns 2 and 3 hold 1,920 and 3,150 tokens, under the 4,096 minimum, so nothing is written or read. Turn 4 passes the minimum and writes 4,606 tokens, which turn 5 reads. The harness is not at fault."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"
+ },
+ {
+  "id": "3.1.1-10",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Coho Vineyard runs a code-analysis agent on the Claude Agent SDK and exports an input-token metric per step that it computes from the message stream, to see at which step the context grows. Summed over a run, the metric is about 1.9 times the value on the result message, and an engineer proposes to subtract cache reads. The run below used no subagents:\n\n```\nassistant  message id msg_A  usage.input_tokens   9,120   tool_use Read\nassistant  message id msg_A  usage.input_tokens   9,120   tool_use Grep\nassistant  message id msg_A  usage.input_tokens   9,120   tool_use Glob\nassistant  message id msg_B  usage.input_tokens  11,480   text\nresult                       usage.input_tokens  20,600\nteam metric, summed over the assistant messages  38,840\n```\n\nWhich change should the team make to the metric?",
+  "choices": [
+   "Subtract cache_read_input_tokens from each assistant message before summing, because input_tokens repeats the cached prefix on every step of the run.",
+   "Count the usage of each message ID once, because the three messages of the parallel tool calls belong to one response and repeat its usage.",
+   "Skip assistant messages that have a parent tool use ID, because messages of nested agents are added to the stream and are counted again in the result.",
+   "Report the usage of the result message and drop the values per message, because the result holds the cumulative input tokens of the whole run."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "In the Agent SDK message stream, one API response can produce several assistant messages, for example one per parallel tool call. They share a message ID and each repeats the usage of that response, so per-step accounting must count each ID once. The result message holds cumulative totals for the call, and input_tokens excludes tokens that were read from or written to the cache.",
+  "rationale": [
+   "Incorrect: input_tokens holds the tokens after the last cache breakpoint; cache reads and cache writes are reported in their own fields. Subtracting cache reads would push the metric below the real value and leave the triple count of msg_A in place. Add the fields when total prompt size is wanted.",
+   "Correct: msg_A appears three times with the same 9,120 input tokens because Read, Grep and Glob were requested in one response. Counted once, the steps give 9,120 + 11,480 = 20,600, which equals the result message, and the value per step is preserved.",
+   "Incorrect: Filtering on the parent tool use ID separates subagent messages from the main loop and is needed when subagents run. This run used none, and the surplus of 18,240 tokens is exactly two extra copies of msg_A, so nested agents do not explain it.",
+   "Incorrect: The result message does give a correct cumulative total and is the simplest source for a figure per run. The team needs the value per step to see where the context grows, and the result message carries no breakdown per step."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/cost-tracking"
+ },
+ {
+  "id": "3.1.1-11",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Adatum Corporation runs a multi-agent underwriting system with its own orchestrator on the Messages API: a lead agent delegates to subagents through a dispatch tool, and each agent calls client tools. Some runs cost five times the median, and nobody can tell which model request of which agent is responsible. The tracing backend is approved for metadata but not for prompt or document content. Today each run emits one span:\n\n```\nspan underwriting.run   duration 184 s   status OK   total_tokens 412,300\n```\n\nWhich two instrumentation changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Emit one span per model request with the serving model, stop reason, request ID and the four usage token counts, because cost is then attributable to a single call.",
+   "Start the spans of each subagent under the dispatch tool span of the lead and tag them with agent and parent agent IDs, because the delegation is then one trace.",
+   "Attach the full prompt and response of each model request to the run span, because the content shows which agent produced the expensive calls of the run.",
+   "Give each subagent its own root trace and tie it to the run through a shared tenant attribute, because separate traces keep the waterfall of the lead agent short.",
+   "Record the tokens of each model request as the sum of input_tokens and output_tokens, because cached tokens are already contained in the input_tokens field."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "A trace of an agent run is useful when each model request and each tool execution is its own span and the delegation chain is preserved. Model request spans should carry the serving model, the stop reason, the request ID and the token counts by type, since input tokens exclude cache reads and writes. Subagent spans belong under the tool span that dispatched them, tagged with agent and parent agent IDs, so that one trace shows who did what at what cost without any message content.",
+  "rationale": [
+   "Correct: One span for the whole run hides where 412,300 tokens went. A span per model request with model, stop reason, request ID and the four token counts shows the cost of each call, and these are metadata that the backend is approved to store.",
+   "Correct: When subagent spans nest under the dispatch tool span of the lead and carry agent and parent agent IDs, the whole delegation appears as one trace, and an expensive call can be assigned to the agent that made it and to the delegation that caused it.",
+   "Incorrect: Prompts and responses would show what each agent did, and content capture is the right tool on a backend that may store it. This backend is approved for metadata and not for prompt or document content, and content on one run span still does not split the cost per call.",
+   "Incorrect: Separate root traces per subagent break the parent-child link that shows which delegation led to which calls. A tenant attribute is shared by every run of that tenant, so it cannot tie a subagent to one run. Links fit work that outlives the run that started it.",
+   "Incorrect: input_tokens excludes tokens that were read from or written to the cache; they are reported in separate fields. Summing input and output alone hides cache writes and reads, which can be most of the tokens in an agent run, so costly runs would look cheap."
+  ],
+  "ref": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "id": "3.1.1-12",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Fincher Architects runs a permit-research agent on the Claude Agent SDK and exports its log events over OTLP. Analysts try to reconstruct what a single user prompt triggered, but their timeline query, which orders events by event.sequence within a session.id, produces impossible orders for sessions that were resumed. Events of one session:\n\n```\nevent.name    event.timestamp        event.sequence   prompt.id\nuser_prompt   2026-11-03T09:14:02Z   41               a1f0...\napi_request   2026-11-03T09:14:05Z   42               a1f0...\ntool_result   2026-11-03T09:14:09Z   43               a1f0...\n(session resumed in a new process)\nuser_prompt   2026-11-03T13:40:11Z   0                7c2e...\napi_request   2026-11-03T13:40:13Z   1                7c2e...\n```\n\nWhich two changes should the analysts make to the query? Each correct answer presents part of the solution.",
+  "choices": [
+   "Order the events by event.timestamp and use event.sequence to break ties, because the sequence counter starts again in each process of a resumed session.",
+   "Group the events by prompt.id, because that ID links the user_prompt, api_request and tool_result events that were produced while one prompt was processed.",
+   "Group the events by request_id, because every event that one prompt produces carries the ID of the API request that was made to answer that prompt.",
+   "Add prompt.id as an attribute of the token usage metric and join on it, because metrics and events then share one key for each prompt of a session.",
+   "Join the events to the session transcript on message.uuid and take the order from the transcript, because the transcript keeps the true order of a session."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Claude Code and Agent SDK log events carry several join keys. prompt.id links every event that is produced while one user prompt is processed; request_id identifies one API request; tool_use_id identifies one tool call. event.sequence is a counter per process, so within a resumed session it can start again; order events by event.timestamp and use the sequence as a tiebreaker. prompt.id is not attached to metrics because of its cardinality.",
+  "rationale": [
+   "Correct: The sequence restarts at 0 after the resume, so sorting by it puts the afternoon events ahead of the morning ones. The counter is per process, and a resumed session can hold non-monotonic values. Timestamp order with the sequence as tiebreaker is the documented way to order events.",
+   "Correct: prompt.id is a UUID that links the user_prompt, api_request, tool_result and other events produced while one prompt is processed. Filtering on a single prompt.id reconstructs what that prompt triggered, which is the unit that the analysts want.",
+   "Incorrect: request_id identifies one API request and appears on API events and on tool results. One prompt can lead to several API requests, each with its own ID, and the user_prompt event has none, so the group would split a prompt into fragments. Use it to follow one model call.",
+   "Incorrect: prompt.id is carried by events and is not attached to metrics, because one value per prompt would create unbounded cardinality. Metrics are meant for aggregates by attributes such as model or team. The join for a single prompt belongs in the event data.",
+   "Incorrect: The events already carry what the query needs. Joins against transcript files depend on internal formats that can change between versions, and they add a second data source to fix an ordering that event.timestamp solves. message.uuid helps to locate a transcript entry."
+  ],
+  "ref": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "id": "3.1.2-01",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A platform team at Trey Research runs a fleet of coding agents on the Claude Agent SDK and builds its cost dashboard from the claude_code.cost.usage metric, tagged per team through resource attributes. Finance compares the figures for October:\n\n```\ndashboard, sum of claude_code.cost.usage   41,200 USD\ninvoice for the same organization          43,900 USD\n```\n\nThe collector reports no dropped data points. Finance asks which number goes into the chargeback report and whether the gap of 2,700 USD is a telemetry fault. What should the platform team do?",
+  "choices": [
+   "Open a billing dispute for 2,700 USD, because the metric is computed from the usage of every response and so states what the organization should be charged.",
+   "Switch the metric exporter from delta to cumulative temporality, because delta data points that arrive late are a common cause of sums that come out too low.",
+   "Scale the dashboard by 43,900 / 41,200 from now on, because a fixed correction factor brings the telemetry in line with the invoice for the months that follow.",
+   "Take the totals from the billing data and use the metric to split them per team, because the metric is an estimate that is computed on the client side."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Cost values in Claude Code and Agent SDK telemetry are estimates that the client computes from token counts and a price table, so they can differ from the invoice when pricing or billing rules differ from what the client models. They are well suited for trends and for attributing spend to teams, agents or skills through attributes. Official totals come from billing data.",
+  "rationale": [
+   "Incorrect: A dispute fits a case in which billing data contradicts itself or the contract. The metric is an approximation that the client computes, so a gap of about 6% against the invoice is expected behavior and no evidence of an overcharge.",
+   "Incorrect: Temporality decides how a backend interprets successive data points, and a mismatch can distort sums in some backends. The collector reports no dropped points, and the gap is explained by the metric being an estimate. Check temporality when sums jump or reset.",
+   "Incorrect: A fixed factor fits October alone. The gap moves with the model mix, with price changes and with billing rules that the client does not model, so the factor goes stale without notice. Reconciling against billing data each month does the same job without that risk.",
+   "Correct: The documentation describes the cost metric as an approximation and points to billing data for official figures. The invoice total of 43,900 USD is authoritative; the metric, tagged per team, gives the proportions for splitting that total in the chargeback report."
+  ],
+  "ref": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "id": "3.1.2-02",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fourth Coffee runs an ordering assistant on the Messages API. The configuration requests a Haiku model through an alias that points to the most recent dated snapshot of that model. On Tuesday the output length and the number of tool calls per request changed, with no deployment by the team. The request log stores the model field of each request and of each response:\n\n```\nday   requested model   model in response   median output tokens   tool calls per request\nMon   alias             dated snapshot A    212                    1.4\nTue   alias             dated snapshot B    388                    2.3\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Request a dated snapshot ID in the configuration and alert when the model in responses changes, because the alias moved to a new snapshot with no deployment.",
+   "Lower max_tokens to the former median output length, because a hard output limit restores the response length that the downstream consumers were built for.",
+   "Report the change to the provider with the logged figures, because a change on a fixed model ID points to an update of the serving infrastructure around the model.",
+   "Add an instruction for brevity and fewer tool calls to the system prompt, because the new behavior can be steered back to the old values through the prompt."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "An alias for an earlier model points to the most recent dated snapshot, so the model can change without any deployment on your side. The response reports the model that served the request, which differs from the requested value when an alias is used. Recording both makes an alias move visible, and requesting a snapshot ID keeps model changes inside your own rollout, where behavior before and after can be compared.",
+  "rationale": [
+   "Correct: The requested value stayed the alias while the model in responses changed from snapshot A to snapshot B on the day the behavior shifted. A dated snapshot ID fixes the model until the team migrates on purpose, and an alert on the served model makes any such change visible at once.",
+   "Incorrect: A lower max_tokens cuts responses off at the limit, which truncates content and does nothing about the rise in tool calls from 1.4 to 2.3 per request. It treats one symptom of a model change. It is right as a hard bound on answers that are short by design.",
+   "Incorrect: Infrastructure updates around a model are the likely cause when behavior shifts on an ID that stayed fixed. Here the log shows a different snapshot in the responses, so the model itself changed through the alias, and that choice is under the control of the team.",
+   "Incorrect: Prompt adjustments are part of migrating to a new model on purpose, after it has been evaluated. Applied now, they tune production against a model that the team did not choose and that the alias may replace again. First make the model a deliberate choice."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "id": "3.1.2-03",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. runs a document-drafting agent for enterprise customers on the Claude Agent SDK. Each query() call sets tenant.id and enduser.id as resource attributes. The single usage alert fires when the fleet tokens per day rise more than 25% above the 7-day average; normal day-to-day variation is about 12%. Yesterday no alert fired:\n\n```\n                 7-day average    yesterday\nfleet            1,840 M tokens   2,005 M tokens   (+9%)\ntenant T-311         4 M tokens     165 M tokens   (one enduser.id, 02:00-05:00 UTC)\n```\n\nWhich alert should the team add?",
+  "choices": [
+   "An alert on fleet tokens per day at 5% above the 7-day average, because a lower threshold would have caught the rise of 9% that was missed yesterday.",
+   "An alert on the month-to-date cost of the fleet against the monthly budget, because runaway usage of any tenant ends up in the total spend of the fleet.",
+   "An alert on tokens per tenant against the baseline of that tenant, because a rise of about 40 times in one tenant is 9% of the fleet and stays under the threshold.",
+   "An alert on the p95 duration of model requests for the fleet, because a tenant that sends unusual volumes slows the requests of the other tenants down."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Fleet totals hide anomalies that are large for one tenant and small for the fleet. Telemetry that carries tenant and end-user attributes can be segmented, and alerts on unusual token consumption or high session volume from specific users belong at that level, relative to the baseline of each tenant. Fleet-level alerts remain useful for capacity and budget, not for a single runaway or abusive tenant.",
+  "rationale": [
+   "Incorrect: A 5% threshold sits inside the normal day-to-day variation of about 12%, so it would fire on most days and be ignored. It also still measures the fleet, where a tenant of this size barely registers. A fleet alert is right for capacity planning.",
+   "Incorrect: A budget alert is a sound backstop for total spend. It reacts when the month-to-date cost approaches the budget, which can be weeks after a tenant starts to misbehave, and it does not say which tenant or user is responsible.",
+   "Correct: T-311 went from 4 M to 165 M tokens, about 41 times its average, from one end user in three night hours, while the fleet rose 9%, inside its 12% variation. An alert per tenant against its own baseline uses the tenant.id attribute and catches exactly this pattern.",
+   "Incorrect: Latency alerts detect slow model requests, which can follow from overload or long prompts. Nothing in the figures shows other tenants slowing down, and one tenant can consume 40 times its usual tokens without moving the p95 of the fleet."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/observability"
+ },
+ {
+  "id": "3.1.2-04",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A city government runs a multi-agent research assistant for residents: a lead agent plans the work and spawns subagents that search municipal records. A privacy rule forbids staff to read resident conversations for routine monitoring. The team wants to detect behavioral regressions after prompt and model changes. Its telemetry holds these fields per run, with no message content:\n\n```\nprompt_version, model, subagents_spawned, tool_calls_by_tool, turns, stop_reason, duration_ms, tokens\n```\n\nToday the dashboard charts the error rate and the latency. Which monitoring approach should the team take?",
+  "choices": [
+   "Review a 1% random sample of transcripts each week, because reading what the agents wrote is the reliable way to notice a change in how they behave.",
+   "Track the distributions of subagent counts, tool-call patterns, turns and stop reasons per version, because these show decision patterns without message content.",
+   "Enable content capture for the on-call rotation and nobody else, because a small group with full transcripts can investigate regressions that metrics do not explain.",
+   "Tighten the alert thresholds on error rate and latency, because a behavioral regression of the agents shows up first as slower or failing requests."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Behavioral regressions of agents show up in the structure of their runs: how many subagents are spawned, which tools are called in which pattern, how many turns a run takes and why it stops. These can be monitored per prompt and model version without the content of conversations, which respects privacy rules. Error rate and latency stay necessary, but they do not describe agent behavior.",
+  "rationale": [
+   "Incorrect: Reading sampled transcripts builds intuition for failure modes and is a sound practice where it is permitted. The privacy rule forbids staff to read resident conversations for routine monitoring, so this approach is not available to the team.",
+   "Correct: The telemetry already holds subagent counts, tool calls per tool, turns and stop reasons per run with the prompt version and the model. Comparing these distributions across versions monitors decision patterns and interaction structure without any message content.",
+   "Incorrect: Restricting access to a small group reduces exposure, and controlled access fits the investigation of a specific incident. Routine capture of resident conversations for monitoring is what the rule forbids, whoever reads them, and it stores content that is not needed.",
+   "Incorrect: Error rate and latency catch failed and slow requests. An agent that spawns three times as many subagents or stops for a different reason can still return HTTP 200 inside the latency target, so tighter thresholds add pages without adding sight of behavior."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "3.1.2-05",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Margie's Travel runs a trip-planning assistant on the Messages API and requests a fixed model ID. The refusal alert fired on day 8. An engineer concludes that the provider replaced the model weights behind the ID and wants to move to an older version. Request logs and the change log:\n\n```\nperiod      requests per day   stop_reason refusal   requested model equals model in response\ndays 1-7    118,000            0.4%                  yes\ndays 8-12   121,000            1.9%                  yes\nchange log of the team, days 1-12: no change to prompt, tools, SDK or gateway\nrequest mix by tenant and by intent category, days 1-12: unchanged\n```\n\nWhat should the team conclude?",
+  "choices": [
+   "The weights are fixed for this ID, so an update of the serving infrastructure, such as safety classifiers or routing, is the most likely cause to raise with the provider.",
+   "The weights behind the ID were replaced by a newer snapshot, so the team should request an older dated ID to return to the behavior of days 1 to 7.",
+   "The rise is inside the normal variation of a rate this low, so the team should widen the alert band for refusals and look at the trend again next month.",
+   "The assistant reaches the model through an alias that moved on day 8, so the team should compare the two snapshots on a sample before it accepts the new one."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A model ID maps to a fixed snapshot: the weights and configuration behind it are not updated, and a new version ships under a new ID. The serving infrastructure around the model, such as the request router, safety classifiers and sampling logic, can change and occasionally produces differences in observable behavior. Monitoring should therefore record the served model and your own changes, so that a shift on an unchanged ID can be attributed correctly.",
+  "rationale": [
+   "Correct: Requested and served model are identical in both periods, the request mix is unchanged and the team changed nothing, so neither an alias, the traffic nor a release explains the step to 1.9%. The documentation names infrastructure updates as the most likely cause of a shift on a stable ID.",
+   "Incorrect: The documentation states that the weights and configuration of an existing model ID are not updated; a new version gets a new ID. Requesting an older ID changes the model on purpose and would be a migration of its own, with behavior that has to be evaluated.",
+   "Incorrect: At about 120,000 requests per day the rate went from about 470 to about 2,300 refusals per day and stayed there for five days. A step of this size and duration is not noise. Widening the band would hide a real change in what users receive.",
+   "Incorrect: An alias can move to a newer snapshot, and then the model in responses differs from the requested value. The log shows that both are equal on every day, and the team requests a fixed ID, so no alias is involved in this shift."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "id": "3.1.2-06",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Bellows College runs a streaming research assistant for its law faculty on the Messages API with thinking set to summarized display. The summaries are stored for audit and are not shown in the user interface. The service has an SLO on time to first token, and users complain that they wait a long time before any text appears:\n\n```\nSLI: time to the first content_block_delta event        p95 0.8 s    target 2 s: met\nclient measurement: time until the first visible text   p95 11.4 s\nfirst content_block_delta in sampled streams            thinking_delta 96%, text_delta 4%\n```\n\nWhich change should the team make to the SLI?",
+  "choices": [
+   "Replace it with the p95 of the total response time, because the duration of the whole response covers the thinking phase and the text phase of a request.",
+   "Keep the definition and move the target from 2 s to 12 s, because the target then matches the wait that the client measurements report for users.",
+   "Keep the definition and set the display of thinking to omitted, because the first content_block_delta is then no longer a summary of the thinking.",
+   "Measure the time to the first text_delta event, because thinking deltas arrive first and the present SLI stops at an event that users do not see."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A latency SLI has to measure what the user experiences. With thinking, the stream first carries thinking blocks, whose deltas arrive as content_block_delta events, and the text blocks follow. A metric that stops at the first content_block_delta therefore measures the start of thinking; time to the first text delta is the user-facing time to first token when thinking is not displayed.",
+  "rationale": [
+   "Incorrect: Total response time is a useful second SLI for the duration of a whole answer. In a streaming interface the complaint is about the wait before text starts, and a long answer that starts quickly is fine, so total time would both miss and misreport this problem.",
+   "Incorrect: A target of 12 s on the present definition would still be measured at the first thinking delta, which arrives after 0.8 s, so the SLO would stay met while users wait 11 s. Moving a target does not repair an indicator that watches the wrong event.",
+   "Incorrect: With display omitted no thinking text is streamed, but each thinking block still sends a thinking_delta with an empty string ahead of its signature, so the SLI would still stop at a thinking event. The audit requirement for summaries also rules this out.",
+   "Correct: In 96% of sampled streams the first content_block_delta is a thinking_delta, which the interface does not show. Thinking blocks stream ahead of text blocks, so timing the first text_delta measures the wait that users report: 11.4 s at p95, not 0.8 s."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "id": "3.1.2-07",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Consolidated Messenger runs several internal assistants on the Messages API. Its usage-anomaly alerts are computed from application telemetry, which records the token usage of every response that the services receive. Yesterday no alert fired, but the totals do not agree:\n\n```\napplication telemetry, every service          212 M tokens\nUsage and Cost Analytics API, organization    273 M tokens\n```\n\nThe organization has 14 API keys; some were issued to contractors and CI jobs years ago. Which monitoring change should the team make?",
+  "choices": [
+   "Raise the share of traced requests in the services to 100%, because full tracing closes the gaps through which usage escapes the application telemetry.",
+   "Lower the monthly spend limit of the organization, because requests are refused once the limit is reached and unexpected usage then stops by itself.",
+   "Query provider-side usage grouped by API key in time buckets and alert on deviations per key, because it also counts traffic that bypasses the services.",
+   "Add an alert per service on tokens per request, because a service that sends unusually large prompts explains a gap between the two totals."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Application telemetry and exported spans see the requests that pass through your own services, and spans are delivered on a best-effort basis. Usage that bypasses the application, for example through a leaked or forgotten API key, is visible in provider-side usage data, which can be grouped by API key and time bucket. That data typically refreshes within hours, so it serves detection within a day and reconciliation, not alerting by the second.",
+  "rationale": [
+   "Incorrect: Full tracing raises coverage of requests that the services make. The 61 M tokens that are missing did not pass through the services, so no sampling rate in the application can see them. Higher sampling helps when the gap lies inside the traced services.",
+   "Incorrect: A spend limit is a backstop that stops requests once the organization reaches the cap, production included. It does not show which of the 14 keys causes the gap, and it acts at the cap, not when a key starts to deviate. It complements detection.",
+   "Correct: The organization total exceeds application telemetry by 61 M tokens, so some usage does not pass through the services. Provider-side usage grouped by API key counts every request, also those without spans, and a deviation per key points to the key that is misused.",
+   "Incorrect: Tokens per request per service detects prompts that grow inside a service. Those tokens are already part of the 212 M that the application records. The gap consists of usage that the application did not observe, so no application-side alert can explain it."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/opentelemetry"
+ },
+ {
+  "id": "3.1.2-08",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Wide World Importers runs a contract-summary agent on the Messages API. A prompt change in week 15 went unnoticed for nine days. The service alerts on the HTTP 5xx rate and on the p95 latency. Figures from before and after the change:\n\n```\n                               week 14   week 15 (prompt v19)\nHTTP 5xx rate                  0.2%      0.2%\np95 latency                    9.1 s     9.4 s    (normal weekly range 8.6 s to 9.8 s)\nstop_reason max_tokens         0.6%      7.9%\ntool calls per task (median)   3         7\nthumbs-down rate               1.1%      1.3%     (2% of sessions leave feedback)\n```\n\nWhich two signals should the team alert on, per prompt version? Each correct answer presents part of the solution.",
+  "choices": [
+   "The distribution of stop reasons, because a response that ends at the output limit is a successful HTTP response that the error rate does not count.",
+   "The number of tool calls per task, because a change in how the agent uses its tools is visible in the call pattern while requests still succeed.",
+   "The HTTP 5xx rate with a threshold of 0.1%, because a tighter threshold on server errors catches a regression earlier than the present one does.",
+   "The thumbs-down rate with a page on any rise, because feedback from users is the direct measure of whether the summaries have become worse.",
+   "The p95 latency with a threshold of 9.2 s, because a tighter threshold catches the extra model requests that a longer tool loop causes."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "A stop reason is part of a successful response: it says why generation ended, and it is not an HTTP error. A response that ends with max_tokens is truncated, yet it counts as a success for an error-rate alert. For agents, the pattern of tool calls is a second behavioral signal that changes while requests still succeed. Both should be tracked per prompt and model version, next to error rate and latency.",
+  "rationale": [
+   "Correct: The share of responses that stop at max_tokens rose from 0.6% to 7.9% while the 5xx rate stayed at 0.2%. A stop reason belongs to a successful response body, so error-rate alerts cannot see truncation. Its distribution per prompt version shows the change in the first hours.",
+   "Correct: The median number of tool calls per task went from 3 to 7 with prompt v19 while requests kept succeeding. The call pattern is a direct measure of how the agent behaves, and a shift per prompt version is visible without waiting for errors or complaints.",
+   "Incorrect: The 5xx rate was 0.2% in both weeks, so no threshold on it would have reacted to this change. Server errors measure failed requests, and the truncated summaries were successful requests. A tighter threshold fits a service whose error budget is too loose.",
+   "Incorrect: Feedback surfaces problems that nobody anticipated, but 2% of sessions leave any, and the rate moved from 1.1% to 1.3%. A page on any rise would fire on noise and still lag by days. Feedback suits a dashboard and a weekly review.",
+   "Incorrect: The p95 moved from 9.1 s to 9.4 s, inside its normal weekly range of 8.6 s to 9.8 s. A threshold of 9.2 s would page in ordinary weeks and says nothing about truncation. Latency alerts suit regressions that slow users down."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "3.1.2-09",
+  "obj": "3.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A platform team at Northwind Traders runs a coding-agent service on the Claude Agent SDK behind an LLM gateway. The pager rule fires on any HTTP 429 or 529 response in the gateway log. On-call engineers have started to ignore it, and last week a real stall of customer sessions was acknowledged 50 minutes late. Figures for the last 7 days:\n\n```\n429 and 529 responses in the gateway log               4,812\nclaude_code.api_error events                              37\nsessions with an api_error and no later api_request       29\npages sent                                                34   (acted on: 2)\n```\n\nWhich alert design should the team adopt?",
+  "choices": [
+   "Keep the rule on gateway responses and page above 1,000 per day, because a higher threshold removes most pages and still reacts when upstream errors grow.",
+   "Page on the rate of sessions with an api_error and no later api_request and chart the gateway responses, because that event is emitted after retries are spent.",
+   "Page on every claude_code.api_error event, because each event marks a request that failed after retries and so each one is a session that has stalled.",
+   "Lower the retry limit of the agent and keep the rule, because fewer retries per request shrink the number of 429 and 529 responses that reach the pager."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Alert on what users experience, not on intermediate events that the client absorbs. Claude Code and the Agent SDK retry failed API requests internally and emit a single api_error event when they give up, so that event marks the terminal failure of a request. Whether a session recovered or stalled is visible from a later api_request event in the same session. Raw upstream status codes belong on a dashboard as context.",
+  "rationale": [
+   "Incorrect: A threshold on gateway responses still counts attempts that the agent retries with success: 4,812 responses stood against 37 terminal errors last week. The count moves with traffic and retry settings, not with user impact, so any threshold is noisy or blind.",
+   "Correct: The agent retries internally and emits api_error after it gives up, and a session without a later api_request has stalled: 29 last week. Paging on the rate of such sessions follows customer impact, and the 4,812 gateway responses become context on a chart.",
+   "Incorrect: The event is the right raw signal, since it marks a request that failed after retries. Of 37 events, 8 were followed by a later api_request in the same session, so a page per event wakes people for sessions that recovered and does not scale with traffic.",
+   "Incorrect: Fewer retries would shrink the count in the gateway log and at the same time turn transient errors into failed requests for customers. It makes the service worse to quiet an alert. A lower limit fits a caller that must fail fast, not this pager problem."
+  ],
+  "ref": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "id": "3.1.2-10",
+  "obj": "3.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Woodgrove Bank runs a loan-application assistant on a fixed model ID. Its offline evaluation suite has scored between 93% and 95% for three months, so the team regards quality as stable. The rate of conversations that the assistant hands to a human rose from 6.0% to 10.8% over the same period, and an engineer proposes to remove that alert as noisy. Production telemetry by loan type:\n\n```\nloan type            share of traffic         hand-off rate\n                     3 months ago    now      3 months ago    now\nmortgage and car     100%            80%      6.0%            6.0%\nsmall business       0%              20%      -               30.0%\ntasks in the evaluation suite: mortgage and car 400, small business 0\n```\n\nWhat should the team conclude?",
+  "choices": [
+   "The model has drifted on the fixed ID, because the hand-off rate rose while the prompt, the tools and the model ID stayed the same for three months.",
+   "The hand-off alert is noisy and can be removed, because the evaluation suite is the controlled measurement and its score has stayed in its band.",
+   "The traffic has drifted to a loan type that the suite does not cover, because the whole rise comes from business loans and the other loans are flat.",
+   "The suite has become too easy for the assistant, because a score that stays near 94% for three months no longer separates good versions from bad ones."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "An offline suite measures the tasks that it contains. Production monitoring exists to detect distribution drift and failures that the suite did not anticipate, so a stable suite score and a moving production signal are not in conflict. Segment the production signal by cohort and compare the traffic mix with the coverage of the suite before blaming the model or dismissing the alert.",
+  "rationale": [
+   "Incorrect: Behavior on a fixed ID can shift through serving infrastructure, and that would be the suspect if every cohort moved. Mortgage and car loans hand off at 6.0% then and now. The rise is confined to a loan type that did not exist in the traffic before.",
+   "Incorrect: The suite is controlled, but it holds 400 mortgage and car tasks and none for small-business loans, which are now 20% of traffic. It cannot see the cohort that changed. Removing the one production signal that moved would leave the drift unobserved.",
+   "Correct: Mortgage and car loans stay at 6.0%, and small-business loans, 20% of traffic with a 30% hand-off rate, lift the total to 0.8 x 6.0 + 0.2 x 30.0 = 10.8%. The suite has no such tasks, so its stable score and the rising production rate describe different populations.",
+   "Incorrect: A suite can saturate when scores approach 100% and stop separating versions. A band of 93% to 95% is not saturated, and saturation would not explain a production signal that rises in one new cohort. The gap is coverage, not difficulty."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "3.1.2-11",
+  "obj": "3.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "A regional hospital group runs a streaming assistant on the Messages API that drafts replies to patient messages for clinicians, with clinical guidance passed as documents with citations enabled. Its two SLOs are the share of requests without an HTTP 5xx response and the p95 of the total response time. Three incidents of the last quarter:\n\n```\nincident                                             5xx SLI   total-time SLI   affected\ndrafts cut off at the output limit                   silent    silent           14% of drafts\nfirst text after 14 s, total response time normal    silent    silent           every streaming user\ndrafts that cite guidance marked as withdrawn        silent    silent           6% of drafts\n```\n\nWhich three service level indicators should the team add? Each correct answer presents part of the solution.",
+  "choices": [
+   "The share of responses that end with the expected stop reason, because a draft that stops at the output limit is returned as a successful response.",
+   "The time from the request to the first text event of the stream, because clinicians experience the wait for the first text and not the total time.",
+   "The share of drafts whose citations all point to guidance with a current status, because it turns grounding quality into a rate that can carry a target.",
+   "The share of requests without HTTP 5xx with a target that is one nine stricter, because a stricter availability target leaves less room for bad drafts.",
+   "The p99 of the total response time, because the slowest requests are the ones in which clinicians notice that the assistant is slow to start.",
+   "The rate of HTTP 429 responses that the SDK receives ahead of its retries, because rate limiting is the first sign that drafts are about to degrade."
+  ],
+  "answer": [
+   0,
+   1,
+   2
+  ],
+  "explanation": "Success criteria for an LLM-backed service are multidimensional: availability and total latency are two of several, next to criteria such as task fidelity, context utilization and responsiveness. Each criterion has to be specific and measurable to carry a target. For a streaming, grounded drafting service that means indicators for complete responses, for the wait before the first text, and for a quality property that can be computed for every response.",
+  "rationale": [
+   "Correct: A draft that stops at max_tokens arrives as a successful response with that stop reason, which the 5xx indicator counts as good. The share of responses with the expected stop reason turns the first incident, 14% of drafts, into a measurable rate with a target.",
+   "Correct: In the second incident the total time was normal while text began after 14 s. Time to the first text event is what a clinician at a streaming interface experiences, and it is a separate measurement from the total response time, with its own target.",
+   "Correct: Citations identify the documents behind each statement, so the share of drafts whose citations all resolve to current guidance can be computed for every response. That makes a quality criterion specific and measurable and would have exposed the third incident.",
+   "Incorrect: The 5xx indicator was silent in every incident because the responses were successful at the HTTP level. A stricter target on the same indicator sees the same nothing. Raising it fits a service whose availability target is looser than what users need.",
+   "Incorrect: The p99 of the total response time looks at the slowest complete responses. In the second incident the total time was normal and the delay sat before the first text, and the other two incidents are not about speed. A tail percentile fits slow outliers.",
+   "Incorrect: Rate-limit responses that the SDK retries with success are not experienced by clinicians, and none of the three incidents involved rate limiting. The rate is useful on a capacity dashboard. As an SLI it would report on quota headroom, not on the drafts."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "3.1.2-12",
+  "obj": "3.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Nod Publishers runs a document-question service with an SLO: 99.5% of the answers in a 30-day window pass an automated grounding check. The one alert pages when the failure rate exceeds 5% for 10 minutes. A routing fault sent a small share of requests to a misconfigured backend for 12 days, and no alert fired:\n\n```\nfailure rate of the grounding check, days 1-12    0.9% (steady)\nnormal 10-minute failure rate on a healthy day    0.1% to 1.6%\nfailure rate over a healthy 7-day period          0.3%\nerror budget of the window                        0.5% of answers\n```\n\nWhich alert should the team add?",
+  "choices": [
+   "A ticket when the burn rate of the error budget stays above 1 over a window of several days, because a steady 0.9% is a burn rate of 1.8 that used 72% of the budget.",
+   "A page when the failure rate exceeds 0.8% for 10 minutes, because a threshold just under the faulty rate would have fired on the first day of the fault.",
+   "A tighter SLO of 99.9% with the present alert kept as it is, because a smaller error budget makes a low but steady failure rate count as a breach sooner.",
+   "A page when the failure rate exceeds 5% for 1 minute in place of 10, because a shorter window reacts faster when a backend starts to return bad answers."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A threshold alert on a short window catches sharp failures and is blind to a low, steady failure rate, which is how degradations that affect a small share of requests can last for weeks and be hard to tell from normal variation. Expressing the failure rate as error-budget burn over a longer window makes such a degradation visible: a burn rate above 1 exhausts the budget before the window ends. Fast, severe burns page a person; slow burns open a ticket.",
+  "rationale": [
+   "Correct: The budget is 0.5% of answers, so a steady 0.9% is a burn rate of 0.9 / 0.5 = 1.8, and 12 of 30 days at that rate use 12 / 30 x 1.8 = 72% of the budget. A healthy week at 0.3% burns at 0.6, so a window of days separates the two, and a ticket fits its pace.",
+   "Incorrect: Healthy days already reach 1.6% in 10-minute windows, so a page at 0.8% would fire many times a day and be ignored. Short windows suit sharp failures. A rate that sits inside normal short-term variation needs a longer window, not a lower threshold.",
+   "Incorrect: A stricter SLO changes the size of the budget. The present alert compares a 10-minute failure rate with 5% and does not read the budget, so it stays silent at 0.9% whatever the target is. Tightening a target fits a service that users find too unreliable.",
+   "Incorrect: A shorter window makes the 5% alert faster for severe faults and more sensitive to brief spikes. The fault ran at 0.9%, far under 5% in any window length, so this alert would still not have fired during the 12 days."
+  ],
+  "ref": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues"
+ },
+ {
+  "id": "3.1.3-01",
+  "obj": "3.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Southridge Video runs a recommendation-support agent that handles 2.1 million sessions per week. To save storage, the trace pipeline keeps a trace when the session had an error or a thumbs-down and drops the rest. A product manager wants to know how common a loop on the search tool is and reads the kept traces:\n\n```\nsessions per week           2,100,000\ntraces kept                    31,000\nkept traces with the loop      11,800   (38%)\n```\n\nThe draft report states that 38% of sessions loop on the search tool. What should the analyst do before the figure is reported?",
+  "choices": [
+   "Report 0.56% in place of 38%, because 11,800 looping sessions out of 2,100,000 sessions is the share of the weekly traffic that shows the loop.",
+   "Estimate the share from a uniform random sample of every session, because the kept traces were selected by outcome and say nothing about the rest.",
+   "Report 38% with a 95% confidence interval, because an interval around the figure expresses how far the kept traces can be from the true share.",
+   "Add slow sessions to the kept traces and compute the share again, because a wider set of problem sessions gives a more complete picture of the loop."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A sample that is selected by outcome, such as sessions with errors or negative feedback, over-represents problems and cannot give the prevalence of anything in the whole population. User feedback in particular is sparse, self-selected and skewed toward severe issues. Rates need a uniform random sample of every session, or known sampling probabilities to weight by; outcome-biased samples are for finding and studying failures.",
+  "rationale": [
+   "Incorrect: 11,800 of 2,100,000 is 0.56%, but it counts loops in the kept traces alone. The 2,069,000 dropped sessions were not inspected and may contain loops without an error or a thumbs-down, so 0.56% is a lower bound and not the share.",
+   "Correct: The kept traces are the sessions with an error or a thumbs-down, 1.5% of the traffic, chosen because something went wrong. Loops are likely to be far more common there than elsewhere. A uniform random sample of every session gives an unbiased estimate of the share.",
+   "Incorrect: A confidence interval expresses random sampling error. The problem here is selection: the kept traces are not a random draw from the sessions, so an interval around 38% would look precise and still describe the wrong population.",
+   "Incorrect: Adding slow sessions makes the kept set larger and useful for studying more kinds of problems. It is still selected by outcome, so the share of loops in it says nothing about sessions that were fast, error-free and without feedback."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "3.1.3-02",
+  "obj": "3.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Wingtip Toys runs a document pipeline in which Claude extracts order data into a JSON schema. Over the last week 3.1% of the outputs failed schema validation, and the team plans to add a validation retry to every request. The traces carry the input length:\n\n```\ninput length (tokens)   requests   schema-invalid outputs\nunder 20k                61,200       410   (0.7%)\n20k to 100k              30,100       395   (1.3%)\nover 100k                 8,700     2,290  (26.3%)\ntotal                   100,000     3,095   (3.1%)\n```\n\nWhat should the team do next?",
+  "choices": [
+   "Add the validation retry to every request, because a second attempt repairs most invalid outputs at a cost that is spread over the whole week.",
+   "Move the pipeline to a larger model tier, because a failure rate of 3.1% on structured output shows that the present tier is at its limit.",
+   "Lower the alert threshold on the fleet failure rate to 2%, because an earlier alert on the overall rate shortens the time to detect the next rise.",
+   "Investigate the requests over 100k tokens ahead of any fleet-wide change, because 8.7% of the traffic produces about 74% of the failures."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A fleet-level failure rate is an average over cohorts that can behave very differently. Slicing traces by attributes such as input length, model version, prompt version, tenant, tool or language shows whether failures are spread evenly or concentrate in one cohort. A concentrated failure points to a specific cause and a targeted fix, and it is cheaper to confirm that before changing the whole fleet.",
+  "rationale": [
+   "Incorrect: A validation retry is a sound safety net once the cause is known. Applied to every request it adds cost and latency for the 91% of traffic that fails about 1% of the time, and it may not help long inputs if they fail for the same reason on each attempt.",
+   "Incorrect: A larger tier can help when failures are spread across inputs and track task difficulty. Here two cohorts fail at about 1% and one at 26.3%, which points to something specific to long inputs. A tier change for every request is costly and untargeted.",
+   "Incorrect: An earlier alert on the fleet rate shortens detection of the next rise. The present question is why 3.1% of outputs fail, and the table already shows where. A fleet threshold also stays blind to a cohort this small until its rate is extreme.",
+   "Correct: Requests over 100k tokens are 8.7% of the traffic and produce 2,290 of 3,095 failures, about 74%, at a rate of 26.3% against about 1% elsewhere. The cause lies in that cohort, so it should be examined before retries are added to every request."
+  ],
+  "ref": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues"
+ },
+ {
+  "id": "3.1.3-03",
+  "obj": "3.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso Pharmaceuticals wants to learn which topics drive failed conversations in its patient-support assistant, across 400,000 conversations per month. Policy forbids analysts to read raw conversations. The team builds a pipeline in which Claude extracts a topic summary per conversation, clusters the summaries and writes a title per cluster; analysts browse the clusters. A test run shows:\n\n```\ncluster title                                        conversations   unique users\ndosing schedule after a missed dose                    18,420          9,310\nreimbursement appeals for specialty drugs               6,075          3,902\nrare enzyme disorder, patient of the Harbor clinic          3              1\n```\n\nWhich control should the team add before analysts get access?",
+  "choices": [
+   "A minimum number of unique users per visible cluster and a check of titles for identifying detail, because a small cluster can point to one person.",
+   "A hash of the user ID on every conversation before clustering, because analysts can then browse each cluster without a direct link to a patient account.",
+   "A link from each small cluster to its raw conversations for a named reviewer, because a person has to confirm that a rare topic is real before it is shown.",
+   "A keyword count per conversation in place of the summaries, because counts of terms hold less personal detail than text that a model has written."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Privacy-preserving analysis of conversations at scale works on aggregates: a model extracts facets per conversation while omitting private details, conversations are clustered, and analysts see cluster-level summaries. The protection is layered. Minimum thresholds on the number of unique users or conversations keep rare topics that are specific to individuals from being shown, and summaries are checked for overly specific or identifying information.",
+  "rationale": [
+   "Correct: The third cluster holds 3 conversations of 1 user and its title names a rare condition and a clinic, which can identify a person without any raw text. A minimum cluster size and a check of titles for identifying detail keep such clusters out of the view.",
+   "Incorrect: Hashing user IDs removes a direct link to an account and is a sensible baseline. The exposure in the test run is in the cluster title itself: a rare disorder and a named clinic identify the patient whatever the ID looks like.",
+   "Incorrect: A reviewer who opens raw conversations is reading patient text, which the policy forbids for analysts. Confirmation by reading also scales poorly. Controlled access to raw data fits narrowly authorized investigations, not routine topic analysis.",
+   "Incorrect: Keyword counts drop the summaries and with them most of the insight into why conversations fail. Rare terms such as a disorder or a clinic name are keywords too, so a count per conversation can still single out one person."
+  ],
+  "ref": "https://www.anthropic.com/research/clio"
+ },
+ {
+  "id": "3.1.3-04",
+  "obj": "3.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Adatum Corporation exports SDK spans and API spans for its Messages API traffic to one backend and builds a token report by summing gen_ai.usage.input_tokens over every span. The report shows between two and three times the usage that the Usage and Cost Analytics API reports. The spans of one request:\n\n```\nspan name                   kind       gen_ai.usage.input_tokens\nanthropic.messages.create   CLIENT     48,200\nanthropic.messages.create   SERVER     48,200\nanthropic.model_request     INTERNAL   48,200\n```\n\nSome services call the API without SDK tracing. Which change should the team make to the report?",
+  "choices": [
+   "Divide the summed tokens by three, because each request is represented by a client span, a server span and a model request span with equal counts.",
+   "Subtract the cache read and cache write attributes from each span, because the input token attribute counts the cached tokens a second time.",
+   "Sum the SERVER spans of anthropic.messages.create and no other level, because the same usage repeats on the client span and on the model request span.",
+   "Remove duplicate spans by span name within each trace, because the repeated usage comes from spans that share a name inside one trace."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The same token usage appears on several spans of one request: the SDK client span, the API server span with the same name, and the model request spans beneath it. To count each token once, sum one source and one level, for example the API spans for a request, and remove redelivered spans by trace ID and span ID. The input token attribute of these spans already includes cache reads and writes.",
+  "rationale": [
+   "Incorrect: Dividing by three matches this one request. Services without SDK tracing produce no CLIENT span, so their requests appear twice, not three times, and a fixed divisor would undercount them. A rule per span kind is robust; a divisor is not.",
+   "Incorrect: On these spans the input token attribute includes cache reads and writes, and the cache attributes are a breakdown of it, so they must not be added on top. Subtracting them removes real usage and leaves the repeated count across span levels in place.",
+   "Correct: The three spans report the same 48,200 tokens because usage repeats per source and per level. Summing the SERVER spans of anthropic.messages.create counts each request once, whether or not the caller has SDK tracing, so this request adds 48,200 and not 144,600.",
+   "Incorrect: The CLIENT and SERVER spans share a name, so dropping duplicates by name keeps one of them plus the model request span and still counts 96,400. Duplicates should be removed by trace ID and span ID, which handles a span that is delivered twice."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/opentelemetry"
+ },
+ {
+  "id": "3.1.3-05",
+  "obj": "3.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "The Phone Company runs a billing assistant on the Messages API that handles 500,000 requests per day. Its tracer decides at the start of each request whether to sample it, keeps 2%, and sends that decision in the traceparent header, so unsampled requests produce no spans at all. Support reports that the billing tool returns an error that rejects the invoice total in about 0.3% of the requests of one tenant; it is unknown whether other tenants are affected. Storage allows about 3% of the traces. After one week:\n\n```\nrequests of the tenant per day    4,000\nrejected totals per day (0.3%)       12\nfailing traces found in 7 days        2\nrequests with a tool error, fleet     0.5%\n```\n\nThe team wants to close the report as not reproducible. Which sampling change should the team make?",
+  "choices": [
+   "Raise the uniform sampling rate from 2% to 3%, because the storage budget allows it and a higher rate yields more failing traces of the tenant.",
+   "Sample the affected tenant at 100% and stop sampling the other tenants, because the budget is then spent on the traffic in which the failure occurs.",
+   "Keep traces that contain a tool error and drop the uniform sample, because the budget is then spent on the failures that the team has to study.",
+   "Decide after each trace completes: keep each trace with a tool error plus a uniform baseline, because failures are then complete and rates stay measurable."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Sampling at the start of a request is decided before the outcome is known, so rare failures are kept at the same low rate as everything else; when the sampled flag in the traceparent header is off, the API emits no spans for the request. Deciding after a trace completes makes it possible to keep every trace with an error or another marked outcome. A uniform baseline next to it is still needed, because rates and comparisons with healthy traffic cannot be computed from failures alone.",
+  "rationale": [
+   "Incorrect: At 3% the team would expect 12 x 0.03 = 0.36 failing traces per day in place of 0.24, about one more per week. A uniform rate spends almost the whole budget on healthy requests, so it is a poor way to collect a failure that occurs 12 times a day.",
+   "Incorrect: Full capture of one tenant yields its 12 failures per day. It is unknown whether other tenants are affected, and with no traces from them the team can neither find out nor compare the tenant with the fleet. It fits a fault that is known to be local.",
+   "Incorrect: Keeping failures and nothing else captures every rejected total, but without a random baseline the team cannot compute a failure rate, compare failing with healthy requests of the same tenant, or notice problems that do not end in a tool error.",
+   "Correct: Head sampling at 2% yields 12 x 0.02 = 0.24 failing traces per day, about two per week. A decision after completion keeps the 12 daily failures; tool errors are 0.5% of requests, so they fit the 3% budget next to a 2% baseline that keeps rates measurable."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/opentelemetry/api"
+ },
+ {
+  "id": "3.1.3-06",
+  "obj": "3.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Coho Winery runs an order assistant that handles 1.2 million sessions per week. Customers must be notified when a defect affects more than 5% of sessions. For a suspected wrong-currency defect, reviewers labeled a uniform random sample of the sessions of last week:\n\n```\nsessions labeled            400\nsessions with the defect     28   (7.0%)\nstandard error              1.3 percentage points\n```\n\nA manager wants to announce that 7% of sessions are affected and to start the notification. What should the analyst report?",
+  "choices": [
+   "About 7%, with a 95% interval from about 4.5% to 9.5%, and label more sessions, because the interval still includes the 5% line.",
+   "Exactly 7%, or 84,000 sessions per week, because a uniform random sample gives the true share and the notification rule is met.",
+   "At least 28 sessions, because the labeled defects are the confirmed cases and a share cannot be stated for sessions that nobody reviewed.",
+   "About 7%, and label the thumbs-down sessions next, because sessions with negative feedback contain more defects per hour of review."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A rate that is measured on a sample is an estimate with uncertainty. Report it with its standard error and a 95% confidence interval, the estimate plus and minus 1.96 standard errors, and compare the interval, not the point estimate, with a decision threshold. When the interval includes the threshold, the sample is too small for that decision and more observations are needed; the sample must stay random for the interval to mean anything.",
+  "rationale": [
+   "Correct: 28 of 400 is 7.0% with a standard error of 1.3 points, so the 95% interval is 7.0 plus and minus 1.96 x 1.3, about 4.5% to 9.5%. The 5% line lies inside it. Labeling more sessions from the same random sample narrows the interval.",
+   "Incorrect: A uniform random sample gives an unbiased estimate, not the true share. With 400 sessions the plausible range runs from about 54,000 to 114,000 sessions per week, and its lower end is under the notification line. Stating exactly 7% hides that.",
+   "Incorrect: The purpose of a random sample is to state a share for sessions that nobody reviewed, with a quantified uncertainty. Reporting 28 confirmed cases discards that inference and understates a defect that plausibly affects tens of thousands of sessions.",
+   "Incorrect: Thumbs-down sessions yield more defects per hour and are useful for studying the defect. They are selected by outcome, so they cannot be pooled with the random sample to estimate the share of sessions affected; the estimate would be inflated."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "3.1.3-07",
+  "obj": "3.1.3",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Best For You Organics Company runs a pipeline in which Claude extracts totals from about 40,000 finance documents per week. Prompt v32 replaced v31 for every document on Monday. The fleet-level alert fires when the wrong-total rate rises by 2 percentage points, and it stayed silent. An analyst slices one week of traces before and one week after the change:\n\n```\nwrong-total rate   prompt v31   prompt v32   share of documents\ninvoices            0.8%         0.8%        63%\npurchase orders     1.1%         1.0%        28%\ncredit notes        1.0%        11.6%         9%\n```\n\nWhich two conclusions should the analyst report? Each correct answer presents part of the solution.",
+  "choices": [
+   "The regression is limited to credit notes under v32, because the other two document types have about the same rates under both prompt versions.",
+   "The fleet rate rose by about 0.9 points, below the alert threshold, because credit notes are 9% of the documents; the alert needs a view per type.",
+   "Prompt v32 is worse for every document type, because the fleet rate rose after the change and the change applied to every document in the pipeline.",
+   "Credit notes were a weak document type before the change, because their wrong-total rate is the highest of the three under both prompt versions.",
+   "The rise for credit notes is within sampling noise, because a fleet rate that moves by less than 1 point cannot support a claim about a version."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "A regression can be confined to the combination of one change and one cohort. Slicing by version and by an input attribute separates a general effect of a change from an interaction, and weighting each cohort by its share of traffic shows how much of it reaches the fleet-level number. A small cohort with a large regression moves the fleet rate little, which is why a degradation can look mild or inconsistent from the top.",
+  "rationale": [
+   "Correct: Invoices stay at 0.8% and purchase orders move from 1.1% to 1.0%, while credit notes go from 1.0% to 11.6%. With about 3,600 credit notes per week that is roughly 36 against 418 wrong totals, so the effect is real and specific to this type under v32.",
+   "Correct: Weighted by share, the fleet rate goes from about 0.9% to about 1.8%: 0.09 x 10.6 points is about 0.95, less the small gain on purchase orders. That stays under the 2-point threshold, so an alert per document type is needed to see a cohort of this size.",
+   "Incorrect: A change that applies to every document can still affect one type. The table shows unchanged or slightly better rates for 91% of the documents under v32. Reverting may still be the mitigation, but the finding is an interaction with credit notes.",
+   "Incorrect: Under v31 credit notes had a wrong-total rate of 1.0%, below the 1.1% of purchase orders, so they were not a weak type before the change. The elevenfold difference appears with v32, which makes the prompt change the trigger.",
+   "Incorrect: Noise is judged in the cohort where the effect occurs. Credit notes went from about 36 to about 418 wrong totals per week on about 3,600 documents, far beyond chance. The small fleet movement reflects their 9% share, not a weak effect."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "3.1.3-08",
+  "obj": "3.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Alpine Ski House runs a booking agent with a custom harness. After harness release 4.2 the cost per task rose by 22%. An engineer read 20 randomly chosen traces of the new release, found each of them reasonable and proposes to close the question as a pricing effect. Aggregates over every task of one week per release:\n\n```\ntool calls per task   release 4.1   release 4.2\nmedian                 6             7\np90                   14            31\np99                   22            58\ntask success rate     91%           91%\n```\n\nWhat should the engineer do next?",
+  "choices": [
+   "Read 20 more random traces of release 4.2, because a sample of 40 traces is large enough to show a problem that affects the release as a whole.",
+   "Close the question, because the median rose by one call and the success rate is the same, so the release behaves like the previous one.",
+   "Alert on the mean tokens per request of each release, because the mean reflects the long tasks and would have shown the change on the first day.",
+   "Pull traces from above the p90 of release 4.2 and compare them with 4.1, because the shift sits in the tail that random reading mostly misses."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Some regressions are properties of a distribution and cannot be seen in any single trace: each run looks reasonable, yet the tail of tool calls, turns or tokens per task has moved. Aggregating decision patterns per version and comparing percentiles, not only the median or a success rate, exposes such shifts. The traces to read are then the ones from the part of the distribution that changed.",
+  "rationale": [
+   "Incorrect: Reading more traces is right when nothing is known about where to look. About one random trace in ten lies above the p90, and each of those can look reasonable in isolation, since tasks still succeed. The aggregates already show where the difference sits.",
+   "Incorrect: Median and success rate are nearly unchanged, which is why the release looks fine at first sight. The p90 rose from 14 to 31 calls and the p99 from 22 to 58, and those long tasks are where a 22% rise in cost per task comes from.",
+   "Incorrect: An alert on an aggregate per version is a sensible follow-up so that the next shift is caught early. It does not explain the present one, and extra tool calls add requests more than they enlarge each request, so the mean per request may hardly move.",
+   "Correct: The median moved by one call while the p90 and p99 more than doubled, with success flat at 91%. The change is in the tail, which 20 random traces barely sample. Reading traces from above the p90 and comparing them with 4.1 shows what the long runs do."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "3.1.3-09",
+  "obj": "3.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Blue Yonder Airlines runs a baggage-claims agent. Prompt v12 went live on 1 October; in the same week a routing change began to send most complex claims straight to human staff. The rule picks those claims by arrival time and not by content, so the claims within each group are comparable across the two months. The dashboard shows the resolution rate rising from 66.0% to 78.6%, and the team wants to record v12 as an improvement. Traces sliced by claim complexity:\n\n```\n           September (v11)          October (v12)\n           claims   resolved        claims   resolved\nsimple      4,000   3,600 (90%)      4,000   3,480 (87%)\ncomplex     6,000   3,000 (50%)      1,000     450 (45%)\ntotal      10,000   6,600 (66.0%)    5,000   3,930 (78.6%)\n```\n\nWhat should the team conclude?",
+  "choices": [
+   "Prompt v12 is an improvement, because the resolution rate over the whole traffic is what customers experience and it rose by 12.6 points.",
+   "The comparison is inconclusive, because the two months have different numbers of claims per group and so the groups cannot be compared.",
+   "Prompt v12 is worse in both groups and the overall gain comes from the change in claim mix, because at the September mix v12 would resolve 61.8%.",
+   "Prompt v12 is worse for complex claims alone, because the drop for simple claims from 90% to 87% is too small to be more than chance."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "An aggregate rate depends on the mix of cases as well as on performance within each kind of case. When the mix shifts between two periods, the aggregate can rise while every cohort gets worse. Compare versions on the same kind of input: within cohorts, or standardized to one fixed mix, in the same way that comparing two models on the same questions removes the variance that comes from question difficulty.",
+  "rationale": [
+   "Incorrect: The overall rate is what the agent now handles, but its rise reflects the routing change that removed 5,000 complex claims from the mix. Credited to v12, it would keep a prompt that resolves fewer simple and fewer complex claims than v11.",
+   "Incorrect: Different group sizes do not prevent a comparison of rates within a group. Each group has at least 1,000 claims in both months. The group rates are the comparable figures here; the totals are the ones distorted by the change in mix.",
+   "Correct: Simple claims fell from 90% to 87% and complex claims from 50% to 45%. The total rose because simple claims went from 40% to 80% of the mix. At the September mix, v12 gives 0.4 x 87 + 0.6 x 45 = 61.8%, below the 66.0% of v11.",
+   "Incorrect: A drop of 3 points on 4,000 claims in each month is about four standard errors, so it is unlikely to be chance. Both groups declined under v12. Treating the simple group as unchanged would understate the regression for 80% of the present traffic."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "3.1.3-10",
+  "obj": "3.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "School of Fine Art runs an enrollment assistant in which each session is pinned to one backend for its lifetime. A misconfigured backend returned garbled answers for one day. The trace store keeps every request of a uniform random 10% of the sessions. From those traces an analyst counts failing requests and drafts this line for the incident report: 4.0% of users were affected, plus or minus 0.2 points. Aggregates of the stored traces for the day:\n\n```\nsessions in the sample                        3,000\nrequests in those sessions                   60,000\nfailing requests                              2,400   (4.0%)\nsessions with at least one failing request      150\nfailing requests per affected session        16 of 20 on average\n```\n\nWhat should the analyst report?",
+  "choices": [
+   "4.0% of users, plus or minus 0.2 points, because 60,000 requests are a large sample and the interval follows from that count.",
+   "5.0% of sessions, about 4.2% to 5.8%, with about 80% of their requests failing, because requests inside one session are not independent.",
+   "2,400 affected users, because each failing request is one user who received a garbled answer from the assistant on that day.",
+   "4.0% of requests, with the interval taken from a random subsample of 3,000 requests, because a smaller sample gives a more careful interval."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Standard errors assume independent observations. Requests of one session share a backend, a user and a history, so they are clustered, and treating them as independent makes an interval far too narrow. Compute rates and uncertainty on the unit that was sampled and assigned to the fault, here the session, and describe the severity inside affected units separately.",
+  "rationale": [
+   "Incorrect: The interval of 0.2 points treats 60,000 requests as independent draws. Failures arrive in blocks of about 16 inside 150 sessions, so the effective sample is closer to 3,000 sessions. Requests are also not users, so the sentence answers a different question.",
+   "Correct: Sessions were sampled and pinned to a backend, so the session is the unit: 150 of 3,000 is 5.0%, with a 95% interval of about 4.2% to 5.8%. Inside an affected session 16 of 20 requests failed, 80%, which is far worse for those users than 4.0% suggests.",
+   "Incorrect: 2,400 is the number of failing requests in the sample. They belong to 150 sessions with about 16 failures each, so counting each request as a user overstates the number of people sixteenfold. Request counts suit capacity questions, not impact on users.",
+   "Incorrect: A subsample of 3,000 requests has a wider interval because it holds less data, not because it respects the session structure; its requests still cluster by session. The fix is to change the unit of analysis, not to discard observations."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "3.1.3-11",
+  "obj": "3.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "First Up Consultants runs a multi-tenant agent platform that produces 3 million traces per day; storage allows 3% of them, and the pipeline keeps a uniform random 3%. The analysis team has two needs: fleet-level rates, such as the share of tasks with a tool loop, and about 40 traces per day from each of 900 small tenants, which together send 4% of the traffic, to find failures that are specific to one tenant. A one-day trial kept 40 traces per small tenant and filled the rest of the budget with a random share of the other tenants. Figures:\n\n```\nuniform 3%: traces kept per small tenant per day   4 on average\ntool-loop rate in a one-day full capture           small tenants 6.0%   other tenants 1.0%   fleet 1.2%\ntrial: traces kept                                 small tenants 36,000   other tenants 54,000\ntrial: tool-loop rate over every kept trace        3.0%\n```\n\nWhich two sampling rules should the team adopt? Each correct answer presents part of the solution.",
+  "choices": [
+   "Keep a fixed number of traces per small tenant per day next to a random share of the rest, because the uniform 3% yields about 4 traces per small tenant.",
+   "Record the sampling probability of each kept trace and weight by its inverse in fleet rates, because the trial over-represents the small tenants.",
+   "Compute fleet rates over every kept trace of the trial without weights, because 90,000 traces per day make a fleet estimate precise enough.",
+   "Keep every trace of a random 3% of the tenants, because full histories of the chosen tenants make comparisons between cohorts more reliable.",
+   "Keep the uniform 3% and read each small tenant over a longer period, because ten days of traces add up to about 40 traces per small tenant."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Each sampling scheme hides something. A uniform sample gives unbiased rates and under-represents small cohorts; stratified sampling guarantees coverage per cohort and then over-represents those cohorts in the kept set. Fleet estimates from a stratified sample are valid when the sampling probability of each trace is recorded and its inverse is used as a weight. Traces that were selected by outcome, such as errors or negative feedback, stay a separate, biased set.",
+  "rationale": [
+   "Correct: Small tenants send 120,000 traces per day, about 133 each, so a uniform 3% keeps about 4 per tenant, far from the 40 that the team needs. A fixed number per small tenant guarantees that coverage, and 36,000 such traces fit the budget of 90,000 next to a random share of the rest.",
+   "Correct: The trial holds 40% small-tenant traces although they are 4% of traffic, so its unweighted rate is 3.0% against a true 1.2%. Weighting each trace by the inverse of its sampling probability gives (7,200 + 28,800) / 3,000,000 = 1.2%, and that needs the probability on every trace.",
+   "Incorrect: Precision is not the problem. Small tenants loop at 6.0% and fill 40% of the trial, so the unweighted rate is 3.0%, 2.5 times the 1.2% of the full capture, however many traces are kept. Unweighted pooling is valid when every trace has the same chance to be kept.",
+   "Incorrect: Whole tenants at 3% leave about 97% of the tenants with no trace, which fails the need for traces from each small tenant, and a few large tenants can dominate fleet estimates. It suits a study that needs complete histories of a few accounts.",
+   "Incorrect: Ten days at about 4 traces per day do reach 40 traces, but the team needs them per day, to find a tenant-specific failure while it happens. The uniform sample stays right for fleet rates; it cannot cover cohorts this small at a 3% budget."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "3.1.3-12",
+  "obj": "3.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lucerne Publishing runs a writing assistant for business customers. Its per-conversation policy classifier flags almost nothing, but support suspects automated accounts that mass-produce search-engine spam. Analysts may not read raw conversations; a clustering pipeline with privacy filters gives them aggregated views:\n\n```\ncluster (filtered summary)                      conversations   accounts   median conversations per account per day\nproduct page text with repeated keyword lists      48,300          212      228\nevery other cluster (median)                            -            -        6\nclassifier flags inside the first cluster: 0.02%\n```\n\nWhat should the trust and safety lead do?",
+  "choices": [
+   "Close the investigation, because the classifier inspects every conversation and flags 0.02% of this cluster, so the content is within policy.",
+   "Suspend the 212 accounts automatically on the cluster label, because a cluster of this size and rate is sufficient proof of coordinated abuse.",
+   "Send the cluster to authorized reviewers for account-level review under access controls, because the pattern exists across accounts and not in one conversation.",
+   "Open the 48,300 conversations to the analyst team for reading, because the cluster summary has to be confirmed against the raw text by the analysts."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Some misuse is invisible at the level of one conversation: each request is within policy, and the pattern exists across many conversations and accounts. Aggregated, privacy-filtered clustering can surface such patterns without analysts reading raw text. Cluster findings are leads: they go to authorized reviewers who examine accounts under strict access controls, and they are not used for automatic enforcement.",
+  "rationale": [
+   "Incorrect: The classifier judges conversations one at a time, and each product text may be within policy. 212 accounts that produce a median of 228 similar conversations a day, against 6 elsewhere, form a pattern that a per-conversation check cannot register.",
+   "Incorrect: A cluster label is an aggregate signal with false positives; some of the 212 accounts may be legitimate catalog teams. Automatic enforcement on cluster output removes the review step that makes such signals safe to act on. It needs confirmation per account.",
+   "Correct: The signal is cross-account volume and similarity, so it has to be judged at account level. Reviewers with a legitimate trust and safety role and controlled access can examine those accounts, which keeps raw conversations away from the analyst team and avoids blind enforcement.",
+   "Incorrect: Confirmation is needed, but 48,300 conversations read by the analyst team is the broad access that the privacy design exists to prevent, and the analysts are not permitted to read raw text. Review belongs with a small authorized group, at account level."
+  ],
+  "ref": "https://www.anthropic.com/research/clio"
+ }
+]
