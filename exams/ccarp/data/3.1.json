@@ -1,0 +1,1544 @@
+[
+ {
+  "id": "3.1.1-01",
+  "obj": "3.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Northwind Traders runs Claude Code with a project .mcp.json that connects two servers: inventory, with the tools query_stock, list_warehouses, adjust_stock, and delete_sku, and github. A developer added this subagent definition for weekly stock reports:\n\n```yaml\n---\nname: stock-reporter\ndescription: Summarizes weekly stock levels for each warehouse\nmodel: haiku\n---\nRead the latest stock levels and write a short summary per warehouse.\n```\n\nA security review requires that the subagent can read inventory data and nothing else, and that it can never change stock records.\n\nWhich change should the developer make to the frontmatter?",
+  "choices": [
+   "Add tools: mcp__inventory__* so that the subagent keeps the full inventory toolset",
+   "Add disallowedTools: mcp__github so that the subagent keeps every other inherited tool",
+   "Add tools: mcp__inventory__query_stock, mcp__inventory__list_warehouses",
+   "Add a sentence to the prompt body that forbids calls to adjust_stock and delete_sku"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A subagent that omits the tools field inherits every tool available to subagents, including MCP tools. The tools field works as an allowlist and disallowedTools as a denylist, so a read-only role gets a list of exactly the read tools it needs. Server-wide entries such as mcp__server__* are convenient but also grant that server's write tools.",
+  "rationale": [
+   "Incorrect: mcp__inventory__* grants every tool on the inventory server, including adjust_stock and delete_sku, so the subagent could still change stock records. A server-wide entry fits when every tool on that server is safe for the role.",
+   "Incorrect: disallowedTools removes the GitHub tools from the inherited pool, but the subagent keeps adjust_stock, delete_sku, and the shell and write tools. A denylist suits withholding one risky server when the rest of the inherited pool is acceptable.",
+   "Correct: a tools list is an allowlist, so the subagent gets the two inventory query tools and nothing more. adjust_stock, delete_sku, the GitHub tools, and the shell and file-writing tools are no longer available to it, which meets both review conditions.",
+   "Incorrect: a prompt instruction is guidance that the model weighs, not an enforced restriction, so the write tools stay callable. Put conventions in the prompt, and use the tools field when a capability must be unavailable."
+  ],
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "3.1.1-02",
+  "obj": "3.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Adatum Corporation owns the internal MCP server behind its support agent. To check a customer's history, the agent calls list_customer_tickets, which returns every ticket the customer has ever opened, about 300 on average, with internal UUIDs, MIME types, and full message bodies. Each call adds about 45,000 tokens, although the agent needs the handful of tickets related to the current issue. The team wants to cut the tokens each call produces at the source.\n\nWhat should the architect change?",
+  "choices": [
+   "Have a Haiku subagent read the full ticket list and return a short summary to the agent",
+   "Replace the list tool with search_tickets, which filters and returns concise fields",
+   "Defer list_customer_tickets behind the tool search tool until the agent needs it",
+   "Add a cache breakpoint after each list_customer_tickets result in the conversation"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Tools that return everything push the filtering work, and the tokens, onto the model. Anthropic's guidance for writing tools is to prefer targeted tools such as search over list-everything tools, to return high-signal fields instead of low-level identifiers, and to offer a concise response format with sensible filtering or pagination defaults. Changing what the tool returns cuts context at the source, while caching, deferral, or a summarizing subagent leaves the large result in play.",
+  "rationale": [
+   "Incorrect: a summarizing subagent shrinks the main agent's context, but the subagent still reads about 45,000 tokens on every call, so the tokens are moved, not removed. It fits when you cannot change the tool and only the main context size matters.",
+   "Correct: a search tool that takes filters such as keywords, status, or dates returns the few relevant tickets, and a concise default response with readable names instead of UUIDs and MIME types keeps each result small. Adatum owns the server, so it can change the tool itself.",
+   "Incorrect: deferring a tool keeps its definition out of context until Claude searches for it, but this agent still calls the tool and still receives the 45,000-token result. Tool search fits large catalogs with many rarely used tools.",
+   "Incorrect: caching makes later turns cheaper to process when they repeat the same prefix, but every result still occupies about 45,000 tokens of context. Caching fits large, stable content that repeats across requests."
+  ],
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+ },
+ {
+  "id": "3.1.1-03",
+  "obj": "3.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Consolidated Messenger runs a shipment-exceptions agent on the Messages API with a custom get_scan_events tool. Each call returns about 10,000 rows of scan events for one day, and every row enters Claude's context before the agent picks out shipments delayed more than 48 hours and groups them by depot. Runs often approach the context limit. The team wants to cut the total tokens each run consumes, not just the size of the main conversation, and the team that owns get_scan_events will not change its output.\n\nWhat should the architect change?",
+  "choices": [
+   "Have a Haiku subagent call get_scan_events and return the delayed shipments per depot",
+   "Wrap get_scan_events with pagination so that the agent reads the events in pages of 500 rows",
+   "Defer the get_scan_events definition behind the tool search tool until it is needed",
+   "Enable programmatic tool calling for get_scan_events so that Claude filters the rows in code"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "When every intermediate result passes through the model, large tool outputs dominate token use and crowd the context window. Programmatic tool calling lets Claude call tools from code in a sandboxed container and process the results there, so intermediate results never enter its context and only the final output counts. Summarizing subagents and pagination move or split the tokens instead of removing them.",
+  "rationale": [
+   "Incorrect: a subagent keeps the rows out of the main conversation, but it still reads all 10,000 rows in its own context, so total tokens per run barely change. Delegating to a subagent fits when main-context size is the concern.",
+   "Incorrect: pagination limits the size of each response, but the agent still reads every page to find delayed shipments, so all 10,000 rows still pass through context over several turns. Paging fits when the agent needs the first relevant page.",
+   "Incorrect: deferring a definition saves the tokens of the tool description, not of its results, and this agent calls the tool on every run anyway. Tool search fits large tool catalogs where most definitions go unused.",
+   "Correct: Claude writes code that calls get_scan_events in the code execution container, keeps rows delayed over 48 hours, and groups them by depot. Results of programmatic calls are not added to Claude's context; the final output is, so total tokens drop without any change to the tool's output."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+ },
+ {
+  "id": "3.1.1-04",
+  "obj": "3.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Southridge Video analysts use Claude Code with a project-scoped MCP server named media-db that connects to the production licensing database. The server exposes one tool, execute_sql, which accepts any SQL statement, and its connection string uses the database owner account. The analysts run read-only reporting queries, about 200 a day, and the data team requires that no statement Claude runs can modify licensing data. Analysts will not accept an approval prompt for each query.\n\nWhat should the architect change?",
+  "choices": [
+   "Add an ask rule for mcp__media-db__execute_sql so that each query needs approval to run",
+   "Replace the connection string with one for a database user that can read but not write",
+   "Add a deny rule for Bash(psql *) so that Claude cannot reach the database through the shell",
+   "Move the media-db server from project scope to local scope on each analyst's machine"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Least privilege applies to the credentials behind a tool as well as to the tool list. When one tool accepts free-form input such as SQL, permission rules can allow or deny the whole tool but cannot inspect what each call does, so the restriction belongs at the data layer. Claude Code's guidance for database MCP servers is to connect with a read-only database user so that queries cannot modify data.",
+  "rationale": [
+   "Incorrect: an ask rule makes every execute_sql call wait for approval, which the analysts will not accept for 200 queries a day, and an approver can still miss a modifying statement. Ask rules suit rare, high-impact tool calls.",
+   "Correct: execute_sql takes arbitrary SQL, so a tool-level rule cannot separate reads from writes. A read-only database user enforces the restriction at the data layer: any modifying statement fails, and reporting queries run without prompts.",
+   "Incorrect: a Bash deny rule blocks the psql client in the shell, but the write path in the stem is the execute_sql MCP tool running as the owner account, which the rule does not touch. Use shell deny rules when the risky path is a command.",
+   "Incorrect: local scope changes who loads the server configuration, not what the connection can do, so the owner account can still modify data. Choose scopes to control sharing, and credentials to control privilege."
+  ],
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "3.1.1-05",
+  "obj": "3.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. uses Claude Code with three custom subagents: researcher, drafter, and publisher. Publisher is the one that posts release announcements to Slack. The Slack MCP server is defined in the project .mcp.json, so its tools load into the main conversation and are inherited by all three subagents. A review sets two requirements: publisher must be the one agent that can post to Slack, and the Slack tool descriptions must stop consuming context in the main conversation.\n\nWhat should the team change?",
+  "choices": [
+   "Add disallowedTools: mcp__slack to the researcher and drafter definitions and keep .mcp.json",
+   "Add a deny rule for mcp__slack__* to the project settings and keep the server in .mcp.json",
+   "Move the Slack server definition from .mcp.json into each developer's user scope",
+   "Remove the server from .mcp.json and define it inline in the mcpServers field of publisher"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude Code subagents inherit the MCP tools available in the main conversation unless their definitions restrict them. Defining a server inline in one subagent's mcpServers field scopes both the capability and its context cost to that subagent. Denylists and deny rules restrict use, but they do not keep a server that is configured for the whole session out of the main conversation.",
+  "rationale": [
+   "Incorrect: this withholds Slack from researcher and drafter, but the main conversation still loads the Slack tools, so they still consume its context and the main agent can still post. A subagent denylist fits when the main session should keep the server.",
+   "Incorrect: a deny rule in settings applies to the main conversation and to every subagent, so publisher could no longer post either. Use a settings deny rule when nobody in the session may use a tool.",
+   "Incorrect: user scope loads the server in every project for that developer, so the main conversation and all three subagents still get the Slack tools. User scope suits personal servers that you want available everywhere.",
+   "Correct: an inline server in a subagent's mcpServers field connects when publisher runs, so the main conversation and the other subagents never receive the Slack tools. Claude Code documents this to keep a server's tool descriptions out of the main conversation's context."
+  ],
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "3.1.1-06",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs an unattended overnight Agent SDK job that writes a read-only summary of one pending insurance claim per run for a human reviewer; the job passes the claim ID in the prompt. The privacy office applies a minimum-necessary rule: the agent may read the patient record linked to that claim and no other patient data. The current configuration is:\n\n```python\noptions = ClaudeAgentOptions(\n    mcp_servers={\"ehr\": ehr_server, \"claims\": claims_server},\n    allowed_tools=[\"mcp__ehr__*\", \"mcp__claims__*\", \"Read\"],\n    permission_mode=\"dontAsk\",\n)\n```\n\nThe ehr server exposes get_patient_summary, search_patients, update_allergy, and export_full_record. The claims server exposes get_claim, list_claims, and approve_claim.\n\nWhat should the architect change?",
+  "choices": [
+   "Replace both wildcards with mcp__claims__get_claim and mcp__ehr__get_patient_summary",
+   "Keep both wildcards and add disallowed_tools for update_allergy and approve_claim",
+   "Change permission_mode to default and let a canUseTool callback decide the other calls",
+   "Keep the configuration and add a PreToolUse hook that logs every ehr call to the audit store"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Wildcard allow rules such as mcp__server__* approve every tool on a server, including tools the server adds later. For a locked-down headless agent, the Agent SDK guidance pairs a narrow allowed_tools list with dontAsk mode, which denies any call that is not pre-approved. Least privilege covers data scope as well as write access, so read tools that reach beyond the task are removed too.",
+  "rationale": [
+   "Correct: allow rules for exactly the two read tools that the summary needs, combined with dontAsk, approve those calls and deny, without prompting, every other call that would need approval. Search, export, and write tools are no longer reachable, and the job still runs unattended.",
+   "Incorrect: denying the two write tools stops changes, but search_patients and export_full_record stay approved, so the agent can read records unrelated to the claim and break the minimum-necessary rule. Denylists fit when a few known tools are the risk.",
+   "Incorrect: in default mode, calls that need approval go to canUseTool, which needs logic or a person to decide, and the wildcards would still approve search and export without reaching it. A callback suits interactive apps with runtime approval.",
+   "Incorrect: an audit hook records each call, which supports investigation, but it still lets the agent search patients and export full records. Logging complements least privilege; it does not replace it."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "id": "3.1.1-07",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Woodgrove Bank gives its analysts a research agent connected to two MCP servers. The warehouse server exposes run_query, describe_table, and list_tables; the crm server exposes search_accounts, get_account, and update_account. The agent produces aggregate figures such as balances by region. A review finds three problems: tasks average 180,000 tokens because run_query returns thousands of rows into context, the agent has update_account although its work is read-only, and query results include customer email addresses and phone numbers that policy says must not enter the model's context.\n\nWhich two changes should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Move the agent to a model tier with a larger context window so that full query results fit",
+   "Remove update_account from the agent's tools so that the agent keeps the read tools of both servers",
+   "Defer both servers behind the tool search tool so that their tool definitions load on demand",
+   "Run warehouse queries from code in a sandbox that aggregates rows and tokenizes PII before returning",
+   "Add a cache breakpoint after the tool definitions and system prompt to lower the cost per task"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "A least-privilege review asks three questions: which tools the role needs, how much data each tool pushes into context, and what that data contains. Removing tools beyond the role addresses privilege, while code execution keeps intermediate results in a sandbox so that filtered output reaches the model. In that environment the MCP client can also tokenize PII, so sensitive values can flow between tools without entering the model's context.",
+  "rationale": [
+   "Incorrect: a larger window lets the rows fit, but it keeps the token cost and still puts customer email addresses and phone numbers into the model's context. A bigger window suits tasks where the model must read large inputs in full.",
+   "Correct: the agent's work is read-only, so removing update_account takes away a write capability it never needs. This addresses the privilege finding; the token and PII findings need a separate change.",
+   "Incorrect: deferring definitions trims the tool descriptions, which are small next to the query results that drive the 180,000 tokens, and it leaves update_account callable. Tool search fits large catalogs where most tools go unused.",
+   "Correct: in a code execution environment, query results stay in the sandbox, the code returns aggregates, and the client can tokenize PII before anything reaches the model. This addresses both the 180,000-token tasks and the PII policy.",
+   "Incorrect: caching lowers the price of repeated prefixes such as instructions and tool definitions, but the large, changing query results are not cached, and the write tool and PII exposure remain. Caching fits stable, repeated context."
+  ],
+  "ref": "https://www.anthropic.com/engineering/code-execution-with-mcp"
+ },
+ {
+  "id": "3.1.1-08",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Contoso, Ltd. runs a Claude Code orchestrator with three custom subagents. None of the subagent definitions sets a tools field, the session connects 11 MCP servers, and the deployment runs with ENABLE_TOOL_SEARCH=false. Telemetry from the last 30 days shows:\n\n```text\nsubagent       tools available  tools called                     definition tokens per run\nweb-research   186              WebSearch, WebFetch              52,000\ncode-review    186              Read, Grep, Glob                 52,000\nticket-writer  186              jira_search, jira_create_issue   52,000\n```\n\nLast week web-research created duplicate Jira tickets during a research run. The architect must cut the per-run definition overhead and stop each subagent from acting outside its role, and ticket-writer must keep its Jira tools.\n\nWhich change should the architect make?",
+  "choices": [
+   "Re-enable tool search for the session so that the 186 definitions load when a subagent searches",
+   "Add disallowedTools: mcp__jira to web-research and code-review and keep the rest of the pool",
+   "Give each subagent a tools field listing the tools it called, with Jira tools for ticket-writer",
+   "Move the 11 servers into the mcpServers field of ticket-writer so that it alone connects to them"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Subagents that omit the tools field inherit every tool in the session, which inflates context and grants capabilities far beyond each role. Comparing the tools available with the tools actually called is a direct way to set an allowlist per subagent. Tool search reduces context but not privilege, and a targeted denylist fixes one incident but not the footprint.",
+  "rationale": [
+   "Incorrect: tool search would cut the definition overhead, but every subagent could still find and call any of the 186 tools, so web-research could still create Jira tickets. It fits when context size is the problem and every tool suits the agent.",
+   "Incorrect: withholding Jira from two subagents stops the observed incident, but each still inherits about 180 other tools and their definitions, so the overhead remains. A targeted denylist fits when the inherited pool is otherwise appropriate.",
+   "Correct: a tools allowlist per subagent removes everything outside each role, so web-research can no longer reach Jira, and each run loads a handful of definitions instead of 186. ticket-writer keeps the two Jira tools it needs.",
+   "Incorrect: scoping servers to ticket-writer removes them from the other subagents, but ticket-writer then connects to all 11 servers and loads their definitions, far beyond the two Jira tools that its role needs."
+  ],
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "3.1.2-01",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fabrikam, Inc. built an order-tracking agent on the Messages API. To let the agent query a shipping partner, the developers placed the partner's API key in the system prompt and told Claude to pass it as an argument to a generic http_request tool. Fabrikam logs full transcripts, including tool inputs, to an observability platform that 40 support engineers can read.\n\nWhat should the architect change?",
+  "choices": [
+   "Add a system prompt instruction that tells Claude not to repeat the key in any of its replies",
+   "Replace http_request with a track_shipment tool that reads the key from a secrets manager",
+   "Replace the partner key with a key that has a shorter expiry and keep it in the system prompt",
+   "Encrypt the transcript store at rest and keep the key in the system prompt for http_request"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Anything placed in a prompt or passed as a tool argument can surface in transcripts, logs, and model output. Credentials belong outside the agent's context: a custom tool or proxy makes the authenticated call, so the agent sees the tool interface and never the credential. A secrets manager then keeps the key in one place where it can be rotated without changing prompts.",
+  "rationale": [
+   "Incorrect: the instruction might keep the key out of replies, but the key still sits in every prompt and appears in each http_request tool input, which the logs capture. Prompt instructions shape output; they cannot keep a secret out of context or logs.",
+   "Correct: the tool's code reads the key from a secrets manager when it runs and calls the partner API itself, so the key leaves the system prompt and never appears in a tool input or the transcript. Claude sees the tool interface and its result, not the credential.",
+   "Incorrect: a shorter expiry limits how long a leaked key works, but the key still travels in the prompt and the tool inputs into logs that 40 engineers read. Rotation and expiry complement secret handling; they do not stop the exposure.",
+   "Incorrect: encryption at rest protects stored logs if the storage is stolen, but the 40 engineers who read transcripts still see the key, and the key still enters the model's context. Encrypt stores in addition to keeping secrets out of them."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "id": "3.1.2-02",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Adatum Corporation hosts a remote MCP server that exposes HR reporting tools and acts as an OAuth resource server. The server currently accepts any unexpired access token that the corporate authorization server signed, including tokens that were issued for other internal applications such as the expense portal.\n\nWhat should the server check before it processes a request?",
+  "choices": [
+   "That the client used PKCE when it exchanged the authorization code for this token",
+   "That the token expires no more than 15 minutes after the authorization server issued it",
+   "That the token includes a scope whose name matches the HR reporting tools",
+   "That the token's audience names this MCP server as the resource it was issued for"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "In MCP authorization, the server is an OAuth resource server and must accept tokens issued for it and no others. Clients include the resource parameter (RFC 8707) to bind a token to a specific MCP server, and the server validates the audience before processing a request. Without this check, a token for any other service could be replayed against the server.",
+  "rationale": [
+   "Incorrect: PKCE protects the authorization code exchange from interception, and MCP clients must implement it, but a token issued for the expense portal would still pass. Check PKCE support when the risk is code interception.",
+   "Incorrect: short-lived tokens limit how long a stolen token works, which the spec recommends, but a fresh token issued for another application would still be accepted. Lifetime limits complement audience validation.",
+   "Incorrect: scopes decide what an accepted token may do, but they do not prove the token was issued for this server, and another application's token could carry a matching scope name. Validate the audience first, then use scopes to authorize each operation.",
+   "Correct: the MCP authorization spec requires servers to validate that a token was issued specifically for them, for example through the audience claim, and to reject tokens issued for other resources such as the expense portal. Clients bind tokens to the server with the resource parameter."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization"
+ },
+ {
+  "id": "3.1.2-03",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Consolidated Messenger has three teams that call the Claude API from development, staging, and production services. Every service uses the same Developer API key, which is scoped to the organization, and selects a workspace with a header on each request. A key copied from a developer laptop was used to list and download Files API uploads that belonged to the production workload.\n\nWhich change should the architect make to limit what a leaked key can reach?",
+  "choices": [
+   "Store the shared key in a secrets manager and inject it into each service at startup",
+   "Set an organization spend limit so that a leaked key cannot run up unexpected charges",
+   "Issue separate keys scoped to a workspace for each environment and team",
+   "Rotate the shared key every 30 days and revoke the old key after each rotation"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Workspaces separate environments and teams within an organization, and a Developer API key scoped to a workspace can access resources in that workspace alone, including files, batches, and skills. One organization-scoped key shared across environments gives every leak the widest possible reach. Narrow scope limits the blast radius, while secrets managers, rotation, and spend limits each address a different part of the exposure.",
+  "rationale": [
+   "Incorrect: a secrets manager protects how the key is stored and delivered, but the same organization-scoped key still reaches every workspace once it leaks from any service. Use a secrets manager in addition to narrowing each key's scope.",
+   "Incorrect: a spend limit bounds the cost of misuse, but a leaked key can still read files and batches in every workspace. Spend limits address cost exposure, not access to data such as production uploads.",
+   "Correct: a key scoped to a workspace can access the resources of that workspace and no others, such as its Files API uploads and Message Batches. A leaked development key then cannot reach production data, and each team's usage is separated.",
+   "Incorrect: rotation shortens how long a leaked key works, but until the next rotation the shared key still reaches production files from any environment. Rotate keys on a schedule in addition to scoping them."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "id": "3.1.2-04",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Southridge Video runs a remote MCP server in front of its media-asset API. The server lists every scope in scopes_supported, including assets:read, assets:write, assets:delete, and admin:full, and the MCP clients request all of them at first sign-in. Most users browse and tag assets; a few delete assets each month. Last week an access token turned up in a debug log, and it carried delete and admin rights. The security team wants any future leaked token to grant as little as possible, without blocking the users who occasionally delete assets.\n\nWhat should the architect change?",
+  "choices": [
+   "Request a minimal read scope at sign-in and elevate through scope challenges when needed",
+   "Shorten the access token lifetime to 10 minutes and keep requesting every scope at sign-in",
+   "Remove the debug logging that captured the token and keep the current scope requests",
+   "Split admin:full into narrower admin scopes and request each of them at sign-in"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Scope design decides the blast radius of every token. The MCP security best practices call for a progressive, least-privilege model: a minimal initial scope set for low-risk read operations, incremental elevation through targeted scope challenges, and no omnibus scopes requested up front. Short lifetimes and log hygiene reduce exposure, but they do not limit what a leaked token can do.",
+  "rationale": [
+   "Correct: with a minimal initial scope, a typical token carries read access, and the server sends a targeted WWW-Authenticate scope challenge when a user first attempts a delete, so occasional deleters elevate on demand. A leaked token then grants far less than delete and admin rights.",
+   "Incorrect: short-lived tokens limit how long a leaked token works, which the authorization spec recommends, but during that window the token still grants delete and admin rights. Short lifetimes complement scope minimization; they do not shrink the blast radius.",
+   "Incorrect: removing the logging closes this one leak path, but the next leak through memory scraping or interception would still yield a token with every scope. Log hygiene complements least-privilege scopes.",
+   "Incorrect: narrower scope names help audits, but requesting every one of them up front still puts every right into each token, so a leaked token grants the same access. Fine-grained scopes pay off when clients request them as needed."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices"
+ },
+ {
+  "id": "3.1.2-05",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. runs a remote MCP server that gives store managers' agents access to the company's inventory API. The inventory API applies per-user visibility rules, so each manager sees the stock of their own stores. A reviewer flags this handler in the MCP server:\n\n```python\nasync def get_stock(request, sku):\n    token = request.headers[\"Authorization\"]\n    resp = await http.get(f\"{INVENTORY_API}/stock/{sku}\",\n                          headers={\"Authorization\": token})\n    return resp.json()\n```\n\nThe MCP server does not inspect the incoming token.\n\nWhat should the architect require?",
+  "choices": [
+   "Forward the token as now, but first confirm that it has not expired and log its subject",
+   "Accept tokens issued for the MCP server, and call the API with a separate token for the user",
+   "Replace the forwarded token with one static inventory API key that every request shares",
+   "Forward the token as now, but cache it on the server so that later calls skip the header lookup"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Token passthrough means an MCP server forwards a client's token to a downstream API without checking that it was issued for the server. It bypasses audience-based controls, blurs the audit trail, and lets a stolen token use the server as a proxy, so the MCP authorization spec forbids it. The server must validate inbound tokens for itself and use a separate token, issued by the upstream authorization server, for downstream calls.",
+  "rationale": [
+   "Incorrect: an expiry check and a log entry add hygiene, but the server still accepts tokens issued for any audience and passes them through, which the MCP spec forbids. Logging subjects supports audits once tokens are validated and exchanged properly.",
+   "Correct: the spec requires MCP servers to accept tokens issued for them and forbids passing them through. The server then acts as an OAuth client to the inventory API with a separate token for that user, so the per-user visibility rules still apply.",
+   "Incorrect: a shared static key removes passthrough but makes the API see one identity for every manager, so the per-user visibility rules stop working and any manager could see every store. Shared keys fit APIs without per-user rules.",
+   "Incorrect: caching changes performance, not the trust problem, so the server still passes an unvalidated token to the inventory API, and cached tokens add a theft target. Cache downstream tokens only after audience checks and with secure storage."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization"
+ },
+ {
+  "id": "3.1.2-06",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Graphic Design Institute deploys Claude Code to 400 lab machines for students, routed through the institute's LLM gateway. Today one long-lived gateway key sits in the env block of a managed settings file on every machine. Last term the key was copied from a lab machine and used off campus for weeks before anyone noticed. The institute's vault-backed credential service can issue short-lived gateway tokens to an authenticated student.\n\nWhat should the architect configure?",
+  "choices": [
+   "Replace the shared key with a long-lived key per machine in that machine's managed settings",
+   "Keep the shared key but move it out of managed settings into each machine's OS keychain",
+   "Keep the shared key but rotate it each term and redeploy it through managed settings",
+   "Remove the shared key and add an apiKeyHelper that fetches a short-lived student token"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Long-lived shared keys maximize the damage of a leak: they work anywhere until someone revokes them, and their use cannot be tied to a person. Claude Code's apiKeyHelper setting runs your command to produce the credential and reruns it after its cache lifetime, which suits short-lived tokens fetched from a vault; an API key in the environment takes precedence over the helper, so the shared key must go. Rotation and secure storage help, but they do not shorten each credential's useful life the same way.",
+  "rationale": [
+   "Incorrect: per-machine keys narrow the blast radius somewhat, but each key is still long-lived and readable on the machine, so a copied key keeps working off campus until someone notices. Per-machine keys fit kiosks without individual sign-in.",
+   "Incorrect: a keychain protects the key at rest, but anyone who can run Claude Code on the machine can still use the shared key, and a copy stays valid off campus indefinitely. Secure storage complements short-lived credentials.",
+   "Incorrect: rotating each term shortens the window from indefinite to a few months, but a copied key still works for weeks, as happened last term, and usage cannot be traced to a student. Scheduled rotation complements short-lived credentials.",
+   "Correct: apiKeyHelper runs a command that produces the credential, caches it, and reruns the command after a cache lifetime of five minutes by default. With the shared key removed from env, each student gets a short-lived token tied to their identity, so a copied token soon stops working."
+  ],
+  "ref": "https://code.claude.com/docs/en/settings-reference"
+ },
+ {
+  "id": "3.1.2-07",
+  "obj": "3.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Humongous Insurance hosts a remote MCP server that lets agents send policy documents through a third-party e-signature API. The e-signature authorization server does not support dynamic client registration, so the MCP server uses one static client ID with it, while MCP clients register dynamically with the MCP server. A penetration tester registered a client with their own redirect URI and sent an employee a crafted link. Because the employee had approved the e-signature app before, its consent screen was skipped, and the tester received an MCP authorization code for the employee.\n\nWhich two controls should the MCP server implement? Each correct answer presents part of the solution.",
+  "choices": [
+   "Shorten MCP access tokens to five minutes so that a stolen authorization grant is useful briefly",
+   "Show its own consent page for each dynamically registered client and store approvals per user",
+   "Require PKCE from MCP clients so that intercepted authorization codes cannot be redeemed",
+   "Reject access tokens whose audience claim does not name the MCP server as the resource",
+   "Match each redirect_uri exactly against the registered value and validate a single-use state"
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "The confused deputy problem arises when an MCP proxy uses a static client ID with a third-party authorization server and lets clients register dynamically: an existing consent cookie lets an attacker's client skip consent. The MCP security best practices require such proxies to collect per-client consent on their own consent page, validate redirect URIs by exact match, and set and check single-use state values after consent. Token lifetimes, PKCE, and audience checks remain required, but they do not close this path.",
+  "rationale": [
+   "Incorrect: shorter tokens limit how long stolen access lasts, but the tester still obtains a valid code and token without the employee's consent. Short lifetimes reduce impact; they do not prevent the confused deputy flow.",
+   "Correct: the attack works because third-party consent for the static client ID is reused for any client. A consent page owned by the MCP server, naming the client, scopes, and redirect URI, and checked per client before forwarding, puts the employee back in the decision.",
+   "Incorrect: PKCE stops a third party from redeeming an intercepted code, but here the tester's own client starts the flow and holds its own verifier, so PKCE does not help. MCP clients must still implement PKCE against interception.",
+   "Incorrect: audience validation is required and stops tokens issued for other services, but the tester's token was issued for this MCP server through the hijacked flow, so it passes. The fix must restore consent before the flow, not filter tokens after it.",
+   "Correct: exact redirect URI matching, plus a state value that is set after consent and validated once at the callback, keeps codes from flowing to destinations the user never approved. The spec requires both alongside per-client consent."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices"
+ },
+ {
+  "id": "3.1.2-08",
+  "obj": "3.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Relecloud runs a multi-tenant code-analysis service. Each tenant job starts an Agent SDK agent in its own container, which clones the tenant's repositories and processes untrusted code. Each container receives a long-lived Anthropic API key in the ANTHROPIC_API_KEY environment variable and a mounted ~/.git-credentials file with a GitHub token that can read every tenant's repositories. The agent can run Bash. A security review requires that the agent can never read either credential and that a compromised job cannot reach other tenants' code.\n\nWhich two changes should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Mount the tenant repositories without write access and run the agent as a non-root user",
+   "Move both credentials into a file with mode 0600 owned by the account that runs the agent",
+   "Route Claude API calls through a proxy outside the container that adds the key to each request",
+   "Serve git access through a host-side proxy that attaches a short-lived token for that tenant",
+   "Rotate the shared GitHub token and the API key every 24 hours through the deployment pipeline"
+  ],
+  "answer": [
+   2,
+   3
+  ],
+  "explanation": "In a sandboxed agent, anything in the environment or the filesystem is readable by the agent and by code it runs. The recommended pattern places a proxy outside the security boundary that injects credentials, so the agent can make authenticated calls without ever holding the secret. Scoping the injected credential to one tenant and keeping it short-lived limits what a compromised job can reach.",
+  "rationale": [
+   "Incorrect: read-only mounts and a non-root user are sound hardening, but the API key stays in the environment and the git token stays in a mounted file that the agent's user can read. Use them together with moving credentials out of the container.",
+   "Incorrect: mode 0600 keeps other accounts out, but the agent runs as the owning account, so Bash can still read the file. File permissions protect secrets from other users, not from the process that must not see them.",
+   "Correct: with ANTHROPIC_BASE_URL pointing at a proxy outside the boundary, the proxy injects the API key, so the container holds no key for Bash to print. The proxy can also log requests and enforce an endpoint allowlist.",
+   "Correct: a git proxy outside the container authenticates for the agent with a short-lived token limited to the current tenant's repositories, so the agent never sees a git credential and a compromised job cannot pull other tenants' code.",
+   "Incorrect: daily rotation shortens how long a stolen credential works, but the agent can still read both credentials during the job, and the GitHub token still reaches every tenant. Rotation complements keeping credentials outside the boundary."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/secure-deployment"
+ },
+ {
+  "id": "3.1.3-01",
+  "obj": "3.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Northwind Traders runs a shopping assistant in its mobile app on the Messages API. Answers average about 400 output tokens, and an evaluation shows that their quality meets the bar. Responses are returned when complete. Measurements show that the first output token is generated about 0.8 seconds after each request, but the full answer takes about 7 seconds, so users see nothing for 7 seconds. Product analytics show that users abandon the chat when nothing appears within 2 seconds, but they keep reading while text is arriving.\n\nWhich change should the architect make?",
+  "choices": [
+   "Switch the assistant to a smaller, faster model tier to shorten the total response time",
+   "Lower max_tokens to 150 so that each response finishes generating sooner",
+   "Enable streaming and render the text in the app as the tokens arrive",
+   "Send the requests through the Message Batches API to raise overall throughput"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Latency has two faces: total response time and time to first token. When users react to the wait before any output appears, streaming relieves the binding constraint because it delivers text as it is generated without changing the model or the answer. Changing tiers or truncating output would trade away quality that already meets the bar.",
+  "rationale": [
+   "Incorrect: a faster tier shortens generation, but quality was validated on the current model and could drop, and users would still see nothing until the whole answer is done. Change tiers when total latency is binding and the faster tier passes the evaluation.",
+   "Incorrect: the API cuts a response off when it reaches max_tokens, perhaps mid-sentence, so 400-token answers would be truncated. The docs call this a blunt technique that suits short answers that come at the start of a response.",
+   "Correct: streaming sends text as it is generated, so the first words appear after about 0.8 seconds instead of 7, well inside the 2-second limit. That fixes the perceived wait that users react to, while the model and its validated answers stay unchanged.",
+   "Incorrect: the Message Batches API processes requests asynchronously, with most batches finishing within an hour, which suits work that needs no immediate response. It would make an interactive chat far slower."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "id": "3.1.3-02",
+  "obj": "3.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Adatum Corporation runs a nightly Haiku job that tags 300,000 product reviews by defect category. Each request carries the same 6,000-token tagging guide followed by the 3 labeled reviews most similar to the input, retrieved from an example library. The job must finish inside a 10-hour window, and the quality team requires 93 percent tagging accuracy on its labeled set. The team measured each candidate change on its own:\n\n```text\ncandidate change                             accuracy   job duration\nnone (current)                               86%        50 min\nretrieve 10 labeled examples instead of 3    89%        1 h 15 min\ncache the 6,000-token tagging guide          86%        35 min\nmove the job from Haiku to Sonnet            94%        3 h 40 min\nsubmit through the Message Batches API       86%        up to 24 h\n```\n\nWhich change should the architect make?",
+  "choices": [
+   "Retrieve 10 labeled examples per review instead of the current 3",
+   "Move the tagging job from the Haiku tier to the Sonnet tier",
+   "Submit the nightly job through the Message Batches API",
+   "Cache the 6,000-token tagging guide with a cache breakpoint"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Relieving a binding constraint starts with naming it: here accuracy misses its target while the 10-hour window leaves hours of latency slack. Measure every candidate change against both limits. Caching and batching change processing time and cost but not accuracy, and deeper retrieval helps but falls short, so the change that clears the bar is the more capable tier, paid for with latency the job can afford.",
+  "rationale": [
+   "Incorrect: more retrieved examples give the model closer precedents and lift accuracy to 89 percent, which is still below the 93 percent requirement. Deeper retrieval fits when the measured gain reaches the bar and the extra prompt tokens fit the time budget.",
+   "Correct: Sonnet reaches 94 percent, the one measured change above the 93 percent requirement, and its 3 h 40 min run fits easily in the 10-hour window. Accuracy is binding and latency has slack, so spending that slack on a more capable tier costs nothing the job needs.",
+   "Incorrect: the Message Batches API halves the cost of work that needs no immediate answer, but accuracy stays at 86 percent, and a batch can take up to 24 hours, past the 10-hour window. Batches fit when cost matters and results can wait a day.",
+   "Incorrect: caching the shared guide cuts processing time and cost on later requests, as the 35-minute run shows, but accuracy stays at 86 percent. Caching relieves latency or cost pressure from a large repeated prefix, not an accuracy shortfall."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "id": "3.1.3-03",
+  "obj": "3.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Consolidated Messenger's dispatcher agent answers questions such as where a parcel is by calling three independent read-only tools: carrier status, warehouse scans, and customs holds. Each tool takes about 1.5 seconds. Traces show that the agent calls one tool per turn, that the loop returns each tool_result in its own user message, and that each of the four model turns takes about 1.1 seconds. Measured p95 latency is 8.9 seconds against a 5-second target, and answer accuracy is at target. The dispatch screen displays complete answers, not partial text.\n\nWhat should the architect change?",
+  "choices": [
+   "Return every result in one user message, prompt for parallel calls, and run them concurrently",
+   "Move the agent to Haiku so that each of the model turns between tool calls finishes faster",
+   "Enable streaming so that the dispatch screen receives answer tokens as they are generated",
+   "Cache the system prompt and tool definitions so that each model turn processes its prefix faster"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Independent, read-only tool calls are good candidates for parallel execution, which cuts both tool wait time and model round trips. Claude can request several tools in one turn, but formatting each result as a separate user message teaches it to stop doing so, so every result belongs in one user message. Tier changes and caching help when model processing, not sequential tool work, dominates latency.",
+  "rationale": [
+   "Correct: returning each result in its own message teaches Claude to avoid parallel calls. With results grouped in one message and a prompt that encourages parallel calls, Claude can request the three lookups at once, and running them concurrently removes two tool waits and two model turns, for about 3.7 seconds.",
+   "Incorrect: a faster tier shortens model turns, but the three sequential tool waits alone take 4.5 seconds, so even halved turns leave about 6.7 seconds, and accuracy was validated on the current model. Change tiers when model time dominates and the faster tier passes evals.",
+   "Incorrect: streaming improves perceived latency by showing tokens early, but the dispatch screen displays complete answers, so the measured delay is unchanged. Stream when users read output as it arrives.",
+   "Incorrect: caching speeds up prefix processing inside each 1.1-second turn, but the 4.5 seconds of sequential tool waits plus four turns still exceed the 5-second target. Caching fits when a large stable prefix dominates time to first token."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+ },
+ {
+  "id": "3.1.3-04",
+  "obj": "3.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Southridge Video's licensing assistant answers editors' questions through a retrieval pipeline on Sonnet. Accuracy is 96 percent against a 90 percent floor, but p95 latency is 3.9 seconds against a 2.5-second target. The product owner wants to meet the latency target while giving up as little accuracy as possible. The team measured these candidate changes one at a time:\n\n```text\ncandidate change                          accuracy   p95 latency\nmove from Sonnet to Haiku                 92%        1.9 s\nlower effort from medium to low           94%        2.4 s\nretrieve top 3 chunks instead of top 10   84%        3.1 s\ncache the 2,000-token system prompt       96%        3.8 s\n```\n\nWhich change should the architect choose?",
+  "choices": [
+   "Lower the effort level on Sonnet from medium to low",
+   "Move the assistant from the Sonnet tier to the Haiku tier",
+   "Retrieve the top 3 chunks per question instead of the top 10",
+   "Cache the 2,000-token system prompt with a cache breakpoint"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "With latency binding and accuracy in surplus, compare every candidate against both limits and pick the one that relieves the binding constraint at the least cost to the other. Effort controls how many tokens Claude spends, so a lower level is faster with some reduction in capability, and Anthropic advises stepping down to medium or low effort where evaluations show that quality holds. Measuring each change on your own evaluation set turns the choice into a direct comparison.",
+  "rationale": [
+   "Correct: low effort brings p95 latency to 2.4 seconds, under the 2.5-second target, and costs 2 points of accuracy, leaving 94 percent. Of the changes that meet the target, it gives up the least accuracy, which is what the product owner asked for.",
+   "Incorrect: Haiku meets both limits with 92 percent and 1.9 seconds, but it gives up 4 points of accuracy where low effort gives up 2. Choose the faster tier when the extra speed matters more than the accuracy margin.",
+   "Incorrect: retrieving fewer chunks cuts prefill time, but at 3.1 seconds it still misses the target, and accuracy falls to 84 percent, below the floor. Lower retrieval depth when accuracy has room and prefill dominates latency.",
+   "Incorrect: caching a 2,000-token prefix saves little processing, so p95 latency stays at 3.8 seconds, well above the target. Caching pays off when a large, stable prefix dominates time to first token."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ },
+ {
+  "id": "3.1.3-05",
+  "obj": "3.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wide World Importers reclassifies its 200,000-product catalog into customs tariff codes once a week. Each run must reach 95 percent accuracy on a labeled sample, stay within a $1,500 budget, and deliver results within three days of submission. Measurements on the real-time Messages API:\n\n```text\nconfiguration          accuracy   cost per run   run time\nSonnet (current)       91%        $1,150         5 h\nSonnet, high effort    93%        $1,600         7 h\nOpus                   96%        $2,500         8 h\n```\n\nWhich change should the architect make?",
+  "choices": [
+   "Run the Opus configuration through the Message Batches API",
+   "Run the Opus configuration on the real-time Messages API",
+   "Run Sonnet at high effort through the Message Batches API",
+   "Keep Sonnet and cache the shared classification instructions"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Accuracy is the binding constraint here, and turnaround is the slack to spend. The Message Batches API processes requests asynchronously at 50 percent of standard prices, with most batches finishing within an hour and a 24-hour processing limit, so it can make a more accurate tier affordable when results are not needed immediately. Batching never improves accuracy on its own; it changes what the accurate option costs.",
+  "rationale": [
+   "Correct: the Message Batches API charges 50 percent of standard prices, so the Opus run drops to about $1,250, within budget, at 96 percent accuracy. The 200,000 requests fit in two batches of up to 100,000 each, and batches finish or expire within 24 hours, well inside the three-day window.",
+   "Incorrect: Opus reaches 96 percent, but at $2,500 per run on the real-time API it exceeds the $1,500 budget. Real-time calls fit when results are needed immediately and the budget allows standard prices.",
+   "Incorrect: batching would bring Sonnet at high effort to about $800 per run, but its 93 percent accuracy stays below the 95 percent requirement. Batching changes cost and turnaround, not accuracy.",
+   "Incorrect: caching shared instructions lowers cost and processing time for each request, but Sonnet's accuracy stays at 91 percent, below the requirement. Caching relieves cost or latency pressure, not accuracy."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "3.1.3-06",
+  "obj": "3.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Litware, Inc. built a reconciliation agent that traces an intercompany transfer across ledgers. Each lookup_account call returns the ID of the next account in a fixed field, so every hop depends on the previous result, but choosing the next call needs no judgment. A trace of a typical run shows:\n\n```text\nhops per run                22\nmodel turn per hop          1.6 s (Sonnet)\nlookup_account per hop      0.3 s\ntool result size            ~3,000 tokens, of which the agent uses 2 fields\nend-to-end latency          44 s   (target: 15 s)\naccuracy                    97%    (floor: 95%)\nHaiku test run              0.9 s per turn, 91% accuracy\n```\n\nWhat should the architect change?",
+  "choices": [
+   "Encourage parallel tool calls and return every lookup result in a single user message",
+   "Move the agent to Haiku so that each of the 22 model turns completes in less time",
+   "Cache the system prompt and tool definitions so that each of the 22 turns starts faster",
+   "Enable programmatic tool calling so that Claude runs the hop loop in code execution"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "When an agent loops over dependent tool calls, each hop costs a full model round trip and adds its result to context. Programmatic tool calling lets Claude write code that calls tools in a loop inside the code execution container, so intermediate results stay out of Claude's context and the model is not sampled between calls. It suits loops and fan-out over many calls, and it is a weak fit when each call depends on Claude reasoning over the previous result.",
+  "rationale": [
+   "Incorrect: parallel calls help when lookups are independent, but here each hop needs the previous result, so Claude cannot request them together. Parallel tool use fits independent, read-only lookups such as several status checks.",
+   "Incorrect: Haiku shortens each turn, but its 91 percent accuracy falls below the 95 percent floor, and 22 turns at about 1.2 seconds each would still miss the 15-second target. A faster tier fits when it passes evaluation and closes the gap.",
+   "Incorrect: caching trims prefix processing on each turn, but the run still needs 22 sequential model turns, so total latency stays far above 15 seconds. Caching fits when a large stable prefix dominates time to first token.",
+   "Correct: Claude writes one script that follows the chain by calling lookup_account in a loop inside the container, without sampling the model between hops, and receives the final output. That removes most of the 22 model turns and keeps the 3,000-token results out of context, on the same model."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+ },
+ {
+  "id": "3.1.3-07",
+  "obj": "3.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Tailspin Toys' warehouse assistant answers staff questions from handling and safety procedures. Each request retrieves the top 30 chunks, which change with every question, and staff read the answer on a handheld scanner screen that fits about two sentences, once the answer is complete. The p95 target is 2.0 seconds to the complete answer, and accuracy must stay at or above 90 percent. Measurements:\n\n```text\np95 breakdown (current)         eval accuracy (300 questions)\nretrieval              0.2 s    Sonnet, top 30 (current)              94%\nprefill (~24k tokens)  1.8 s    Sonnet, top 10                        93%\ngeneration (~340 tok)  1.9 s    Sonnet, top 30, two-sentence prompt   94%\ntotal                  3.9 s    Haiku, top 30                         85%\n```\n\nIn the same test, the two-sentence prompt averaged about 60 output tokens.\n\nWhich two changes should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Move the assistant to Haiku and keep retrieving the top 30 chunks",
+   "Lower retrieval from the top 30 chunks to the top 10 chunks",
+   "Add a cache breakpoint after the retrieved chunks in each request",
+   "Lower max_tokens to 80 so that generation stops sooner",
+   "Prompt for a two-sentence answer instead of the current long one"
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "To relieve a latency constraint, break the measured latency into its parts and reduce the parts that dominate, checking each change against the accuracy floor. Fewer retrieved chunks shorten prefill, and asking for shorter answers shortens generation, which grows with output tokens. Truncating with max_tokens, caching content that changes per request, or moving to a tier that fails evaluation either trades away quality or gains nothing.",
+  "rationale": [
+   "Incorrect: Haiku processes prompts and generates text faster, but it scored 85 percent on the evaluation, below the 90 percent floor. A smaller tier fits when it passes the evaluation for the task.",
+   "Correct: top 10 keeps accuracy at 93 percent, above the floor, and sends about a third of the chunk tokens, which cuts most of the 1.8-second prefill. Even with faster prefill, 1.9 seconds of generation misses the target, so this change works together with shorter output.",
+   "Incorrect: the chunks change with every question, so a breakpoint after them rarely produces cache hits, and requests pay to write cache entries that are not reused. Caching fits a large prefix that repeats across requests.",
+   "Incorrect: the API cuts output off at max_tokens, perhaps mid-sentence, so verbose answers would be truncated instead of becoming concise. Asking for brevity in the prompt shortens answers without cutting them off.",
+   "Correct: the screen fits about two sentences, so generating about 340 tokens wastes most of the 1.9-second generation time. The two-sentence prompt kept accuracy at 94 percent with about 60 output tokens, and together with top 10 retrieval it brings the total under 2.0 seconds."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "id": "3.1.3-08",
+  "obj": "3.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "City Power & Light gives field crews an assistant that answers questions from regulatory and safety manuals through a retrieval pipeline. It runs on Sonnet with the top 5 chunks, and p95 latency is 3.1 seconds against a 6-second budget. Accuracy must reach 94 percent. Analysis of 400 evaluation questions:\n\n```text\nanswer accuracy (current)                       86%\nright passage present in top 5 (recall@5)       88%\nright passage present in top 20 (recall@20)     98%\naccuracy when the right passage is retrieved    97%\np95 latency with top 20 (test run)              3.8 s\n```\n\nWhat should the architect change?",
+  "choices": [
+   "Raise retrieval from the top 5 chunks to the top 20 chunks per question",
+   "Move the assistant to Opus to improve how it reasons over the retrieved chunks",
+   "Raise the effort level so that Sonnet reasons longer over each set of chunks",
+   "Cache the system prompt and instructions to lower latency for each request"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Separating retrieval quality from answer quality shows which component limits accuracy. When recall is the gap and the model answers well whenever the right passage is present, retrieving more chunks relieves the binding constraint at a modest latency cost; Anthropic's contextual retrieval experiments found top 20 chunks more effective than top 10 or top 5. A bigger model or more effort would spend latency on a step that is not failing.",
+  "rationale": [
+   "Correct: most errors are retrieval misses: the right passage is absent for 12 percent of questions at top 5 but 2 percent at top 20. With 97 percent accuracy on retrieved passages, top 20 brings expected accuracy to about 95 percent, and its measured 3.8-second p95 stays within the 6-second budget.",
+   "Incorrect: with recall@5 at 88 percent, even perfect answers on retrieved passages cap accuracy near 89 percent, below the 94 percent target, and a larger tier adds latency. A larger tier fits when the model, not retrieval, causes the errors.",
+   "Incorrect: more effort helps reasoning, but the model cannot answer from passages that were never retrieved, so accuracy stays capped near 89 percent by recall@5. Raise effort when evaluations show reasoning errors on correct context.",
+   "Incorrect: caching lowers latency and cost for a repeated prefix, but latency is already within budget and accuracy is the binding constraint. Caching relieves latency pressure, not retrieval misses."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "3.1.4-01",
+  "obj": "3.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. generates product descriptions for its online store with the Messages API, about 20,000 a day. For two weeks, roughly 6 percent of published descriptions ended mid-sentence, until a customer complained. The pipeline's monitoring tracks HTTP status codes, request latency, and daily token spend, and all three stayed normal because every response returned HTTP 200.\n\nWhich monitoring addition should the team make?",
+  "choices": [
+   "Alert when the rate of HTTP 5xx and 429 responses rises above its weekly baseline",
+   "Alert when p95 request latency rises above the pipeline's latency target",
+   "Alert when daily output token spend rises more than 20 percent above budget",
+   "Record stop_reason on every response and alert when the max_tokens share rises"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Every successful Messages API response carries a stop_reason, and values such as max_tokens, refusal, or model_context_window_exceeded mark responses that are not complete answers even though the HTTP call succeeded. Production monitoring should record stop_reason and alert on shifts in its distribution, because HTTP, latency, and spend metrics cannot see this class of failure.",
+  "rationale": [
+   "Incorrect: error-rate alerts catch failed requests, but truncation arrives in successful responses, which is why the HTTP monitoring stayed normal. Error alerts fit outages, rate limiting, and request failures.",
+   "Incorrect: truncated responses are no slower than complete ones, and are often faster, so a latency alert would stay quiet. Latency alerts fit SLO breaches and slow dependencies, not incomplete output.",
+   "Incorrect: truncation slightly lowers output tokens per response, so spend stays near budget and the alert would not fire. Spend alerts fit cost spikes such as runaway loops or traffic surges.",
+   "Correct: a response cut off at the max_tokens limit still returns HTTP 200 with stop_reason set to max_tokens. Recording stop_reason and alerting on a rising max_tokens share would have flagged the truncated descriptions on the first day."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "3.1.4-02",
+  "obj": "3.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailwind Traders gives 300 developers Claude Code and exports its OpenTelemetry metrics to Prometheus. The team built dashboards for claude_code.session.count and claude_code.lines_of_code.count but set no alerts. After one team installed a plugin whose MCP server returned very large results, spend tripled within two days while session counts stayed flat, and nobody noticed until finance reviewed the monthly invoice.\n\nWhich monitoring should the team add?",
+  "choices": [
+   "An alert on the claude_code.cost.usage rate for each user.id above its rolling baseline",
+   "An alert on the claude_code.session.count rate rising above its rolling 14-day baseline",
+   "An alert on claude_code.api_error events grouped by status_code above a set threshold",
+   "Prompt logging through OTEL_LOG_USER_PROMPTS, with a weekly review of the logged prompts"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Dashboards without alerts depend on someone looking at the right panel at the right time. Claude Code exports cost and token counters with attribution attributes, so an alert on the cost rate against a rolling baseline, broken down by user or model, surfaces spikes as they happen. Error, session, and content signals answer different questions and miss a cost spike that comes with normal traffic.",
+  "rationale": [
+   "Correct: claude_code.cost.usage is a cost counter in USD that carries attributes such as user.id and model, so an alert on its rate against a rolling baseline would have fired within hours of the jump instead of at invoice time.",
+   "Incorrect: session counts stayed flat while spend tripled, so a session-growth alert would not fire. Session alerts fit adoption tracking or detecting unexpected new usage, not rising cost per session.",
+   "Incorrect: large MCP results raise token usage without causing API errors, so an error alert would stay quiet. Error alerts fit rate limiting, outages, and failing requests to the model API.",
+   "Incorrect: prompt text shows what developers asked, not what each session cost, and a weekly review is too slow for spend that tripled in two days. Prompt logging is also off by default because it stores prompt text."
+  ],
+  "ref": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "id": "3.1.4-03",
+  "obj": "3.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Bellows College runs a tutoring agent for its biology courses on the Agent SDK and exports the Claude Code OpenTelemetry events. After one course added material on dangerous pathogens, many student requests came back as HTTP 200 responses with no answer because safety classifiers had declined them, and this went on for three weeks. The team's one alert fires on claude_code.api_error events, and it never fired.\n\nWhich monitoring should the team add?",
+  "choices": [
+   "An alert on claude_code.api_error events with a lower threshold per hour",
+   "An alert on the p95 duration_ms of claude_code.api_request events",
+   "An alert on the rate of claude_code.api_refusal events against a baseline",
+   "An alert on the false rate of the success attribute on tool_result events"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A refusal is a successful API response whose stop_reason is refusal, so error-based monitoring never sees it. Claude Code, and the Agent SDK that runs it, emit a dedicated claude_code.api_refusal event for this case, which lets teams track refusal frequency by the same attributes as requests and errors. Alerting on the refusal rate catches content that users need but the model declines.",
+  "rationale": [
+   "Incorrect: api_error fires for failed requests, and refusals arrive as successful responses, so no threshold on api_error would catch them. A lower threshold helps detect rising error rates sooner.",
+   "Incorrect: refused requests do not take noticeably longer than answered ones, so a latency alert would not show the problem. Latency alerts fit slow responses, retries, and overloaded dependencies.",
+   "Correct: refusals arrive in successful responses with stop_reason set to refusal, and Claude Code logs each one as a claude_code.api_refusal event. An alert on their rate would have flagged the jump as soon as the new course material started.",
+   "Incorrect: tool_result events report whether tools ran successfully, and a refusal involves no failing tool call. Tool success alerts fit broken integrations and failing commands."
+  ],
+  "ref": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "id": "3.1.4-04",
+  "obj": "3.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. runs a research orchestrator that delegates to four subagents and synthesizes a market report. For nine days, the patent subagent hit its turn limit on most runs and returned an empty final message. The orchestrator wrote reports without a patent section, and readers did not notice because the reports still read smoothly. Monitoring captured each run's final report, total cost, and API errors.\n\nWhich monitoring should the team add?",
+  "choices": [
+   "Trace each subagent call as its own step and alert when a subagent returns nothing",
+   "Alert when the total cost per report moves outside its weekly baseline in either direction",
+   "Have reviewers sample five final reports each month and score each one for completeness",
+   "Alert when the rate of Claude API errors for each run rises above its weekly baseline"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "In a multi-agent system, a final output can look complete while an intermediate step failed silently. Anthropic found that full production tracing was what let it diagnose why agents failed, and per-step traces of each subagent call make it possible to alert on empty or missing intermediate results. Monitoring the final output, total cost, and errors hides failures that raise no errors.",
+  "rationale": [
+   "Correct: per-step tracing records what each subagent returned, so an empty result from the patent subagent shows up on the first affected run, and an alert on empty subagent output flags it without anyone reading the final reports.",
+   "Incorrect: a subagent that stops early spends slightly less, but a small shift in total cost per report is easily lost in normal variation. Cost alerts fit spikes from runaway loops or large tool results.",
+   "Incorrect: five reports a month is too small and slow a sample, and the reports read smoothly without the missing section, so reviewers could miss it. Transcript sampling fits quality issues that no structural signal captures.",
+   "Incorrect: hitting a turn limit and returning an empty message produces no API error, so an error alert would stay quiet. Error alerts fit outages, rate limiting, and failed requests."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "3.1.4-05",
+  "obj": "3.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Northwind Traders' buying assistant runs Claude Code in headless mode and searches a supplier catalog through an MCP server. For five days, an expired search index made the catalog return an empty item list for every query, and the assistant told buyers that no matching products existed. The team's dashboard tracks the tool success rate, which stayed near 100 percent. Sample claude_code.tool_result events from that week:\n\n```text\ntool_name=mcp__catalog__search  success=true  duration_ms=142  tool_result_size_bytes=38\ntool_name=mcp__catalog__search  success=true  duration_ms=139  tool_result_size_bytes=38\ntool_name=mcp__catalog__search  success=true  duration_ms=151  tool_result_size_bytes=38\n```\n\nBefore the failure, results for this tool averaged about 14,000 bytes.\n\nWhich monitoring should the team add?",
+  "choices": [
+   "An alert on the share of catalog search events whose success attribute is false",
+   "An alert on the p95 duration_ms of catalog search events rising above its target",
+   "An alert on claude_code.mcp_server_connection failures for the catalog server",
+   "An alert on catalog search tool_result_size_bytes dropping below its baseline"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Empty retrieval is a silent failure: the tool succeeds, the agent proceeds, and the answer is confidently wrong. Claude Code's tool_result events carry structural attributes such as success, duration_ms, and tool_result_size_bytes, so a baseline alert on result size, or on result counts where the tool exposes them, can catch empty results. Success and latency metrics alone cannot tell an empty answer from a good one.",
+  "rationale": [
+   "Incorrect: the tool ran and returned a valid but empty list, so success stayed true on every event, as the sample shows. Success-rate alerts fit tools that throw errors or fail to run.",
+   "Incorrect: empty results came back as fast as normal ones, around 140 ms, so a latency alert would not fire. Latency alerts fit slow or overloaded dependencies such as a struggling search backend.",
+   "Incorrect: the server stayed connected and answered every call, so no connection failure event was logged. Connection alerts fit servers that fail to start, time out, or drop their connection.",
+   "Correct: result size fell from about 14,000 bytes to 38 bytes on every call, a sign that the tool was returning nothing useful. A baseline alert on tool_result_size_bytes for each tool catches empty results that still count as successes."
+  ],
+  "ref": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "id": "3.1.4-06",
+  "obj": "3.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wingtip Toys calls the Messages API through the Python SDK with its default settings. The application logs one record per call with the final outcome and latency, and it alerts when the share of calls that raise RateLimitError exceeds 2 percent or when p95 latency exceeds 10 seconds. Over three weeks of traffic growth before a product launch, neither alert fired, p95 latency rose from 2.1 to 3.4 seconds, and token spend stayed in line with traffic. On launch day, users saw a wave of failed requests. The postmortem found that, for weeks, a growing share of calls had received 429 responses and succeeded on a second or third attempt.\n\nWhich monitoring should the team add?",
+  "choices": [
+   "Lower the RateLimitError alert threshold from 2 percent to 0.5 percent of calls made",
+   "Lower the p95 latency alert threshold from 10 seconds to 5 seconds for every request",
+   "Record every attempt, including retried 429 and 529 responses, and alert on retries",
+   "Alert when daily token spend grows faster than the number of requests handled per day"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Client-side retries hide early warning signs: a request that succeeds on its third attempt looks like a success in application logs. Monitoring should record each attempt with its status code, such as 429 or 529, and alert on the retry rate, because final-outcome metrics move only after retries are exhausted. The retry policy itself is a reliability control; seeing how often it fires is a monitoring concern.",
+  "rationale": [
+   "Incorrect: RateLimitError reaches the application after the SDK's retries are exhausted, which rarely happened before launch day, so even a lower threshold would have stayed quiet. Exception-rate alerts catch failures that users already see.",
+   "Incorrect: backoff raised p95 latency from 2.1 to 3.4 seconds, so a 5-second alert would still not have fired, and latency alone does not reveal the cause. Latency alerts fit SLO tracking rather than rate-limit detection.",
+   "Correct: by default the SDK retries a failed request up to two times, so a 429 that succeeds on retry never reaches the application's logs. Recording each attempt exposes the rising retry rate weeks before retries ran out on launch day.",
+   "Incorrect: the stem states that spend stayed in line with traffic, so a spend-per-request alert would not fire. Spend-per-request alerts fit runaway agent loops or prompts that grow over time."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "3.1.4-07",
+  "obj": "3.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Contoso Pharmaceuticals runs a patient-support agent that quotes copay assistance. Its design requires a call to verify_eligibility before every quote. After a prompt revision, the share of quote conversations that called verify_eligibility fell from 96 percent to 41 percent over a month, and patients received plausible but unverified quotes. No errors occurred, latency and cost stayed normal, and the privacy office forbids staff from reading conversation content.\n\nWhich production monitoring should the team add?",
+  "choices": [
+   "Have support staff review a random sample of 50 conversations each week for correct quotes",
+   "Track how often quote conversations call verify_eligibility first, and alert on a drop",
+   "Alert when the error rate of verify_eligibility tool calls rises above its weekly baseline",
+   "Alert when the share of agent responses ending with stop_reason refusal or max_tokens rises"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Some agent failures show no errors and no change in latency or cost: the agent simply stops taking a required step. Monitoring the structure of agent behavior, such as which tools are called and in what order, can surface these shifts while keeping conversation content private. Anthropic describes monitoring agent decision patterns and interaction structures in production without monitoring the contents of individual conversations.",
+  "rationale": [
+   "Incorrect: transcript sampling would reveal unverified quotes, but the privacy office forbids staff from reading conversation content. Sampling transcripts fits deployments where reviewers are permitted to read conversations.",
+   "Correct: the failure is a change in decision pattern, not an error. A structural metric on tool-call sequences shows the drop from 96 to 41 percent without anyone reading content, which matches Anthropic's practice of monitoring agent decision patterns and interaction structures.",
+   "Incorrect: the tool did not fail; the agent stopped calling it, so its error rate stays flat or even falls with fewer calls. Tool error alerts fit integrations that fail when they are called.",
+   "Incorrect: the agent completed its responses normally, so the refusal and truncation shares did not change. Stop-reason alerts fit truncation and refusals, not skipped steps in an otherwise normal answer."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "3.1.4-08",
+  "obj": "3.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Coho Winery runs a tasting-reservation agent for club members on its own Messages API loop. For two days the reservation-availability service was down, and the agent told members that no tastings were available. Monitoring covers Claude API HTTP errors, latency, and a dashboard of tool_result blocks sent with is_error set to true, which showed zero. The tool executor is:\n\n```python\ndef run_tool(block):\n    try:\n        result = TOOLS[block.name](**block.input)\n        return {\"type\": \"tool_result\", \"tool_use_id\": block.id,\n                \"content\": json.dumps(result)}\n    except Exception:\n        return {\"type\": \"tool_result\", \"tool_use_id\": block.id,\n                \"content\": \"[]\"}\n```\n\nWhich two changes should the team make so that a similar outage is surfaced? Each correct answer presents a complete solution.",
+  "choices": [
+   "Record stop_reason on each response and alert when the share of max_tokens or refusal rises",
+   "Return the exception text with is_error set to true, and alert on the is_error rate per tool",
+   "Lower the alert threshold for Claude API HTTP 5xx errors so that smaller increases page the team",
+   "Count exceptions in the executor's except branch as a metric per tool, and alert on its rate",
+   "Have analysts review a sample of 20 transcripts each month for answers that look incorrect"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "A tool executor that swallows exceptions and returns an empty result turns an outage into a silent failure: the agent proceeds confidently, and error metrics stay at zero. Returning failed calls with is_error and an instructive message informs Claude and feeds error-rate alerts, and instrumenting the executor directly provides the same signal. Monitoring is only as reliable as the error semantics underneath it.",
+  "rationale": [
+   "Incorrect: the agent produced complete answers from what looked like an empty result, so stop reasons stayed end_turn and tool_use. Stop-reason alerts fit truncation and refusals, not failures inside tools.",
+   "Correct: with is_error set and the exception text returned, each failed call shows up on the existing dashboard, and an alert on the per-tool is_error rate would have paged the team within minutes. Claude also learns that the lookup failed instead of reading an empty list.",
+   "Incorrect: the failing dependency was the reservation-availability service, not the Claude API, which kept returning HTTP 200. API error alerts fit outages or rate limiting of the model API itself.",
+   "Correct: the except branch is where the outage surfaced, so counting exceptions per tool there and alerting on the rate would have fired as soon as the availability service went down, even without changing what Claude receives.",
+   "Incorrect: a monthly sample of 20 transcripts is too small and slow for a two-day outage, and answers saying that no tastings are available look plausible. Transcript sampling fits quality issues that no structural signal can capture."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "3.1.5-01",
+  "obj": "3.1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fourth Coffee is building an assistant that answers store managers' questions about its operations handbook: equipment procedures, food-safety rules, and staffing policies. The handbook is about 90,000 tokens, changes once a quarter, and receives several hundred questions a day from managers who expect an answer within a few seconds. The platform team has no vector database or search service and does not want to run one for this project.\n\nWhich retrieval architecture should the architect choose?",
+  "choices": [
+   "Chunk the handbook, index it with contextual embeddings and contextual BM25, then rerank results",
+   "Give the agent grep and file-read tools over the handbook files so it searches on demand",
+   "Place the full handbook in the system prompt and reuse that prefix through prompt caching",
+   "Chunk the handbook into a managed vector store and pass the top 20 chunks per question"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Retrieval architecture starts with corpus size and change rate. Anthropic's contextual retrieval guidance notes that a knowledge base smaller than about 200,000 tokens can be placed in the prompt in full, and prompt caching cuts the latency and cost of resending it. Indexed RAG and agentic search earn their extra complexity when the corpus is too large, changes too fast, or needs exploration.",
+  "rationale": [
+   "Incorrect: contextual embeddings, contextual BM25, and reranking give the best retrieval quality when a corpus is too large for the prompt, but they need an index and a search service, which the platform team will not run. Choose them for corpora too large to place in the prompt.",
+   "Incorrect: agentic search with grep and read tools suits large or fast-changing corpora where accuracy matters more than speed, but each lookup adds model round trips. For a small, stable handbook and answers expected within seconds, those extra turns buy nothing.",
+   "Correct: a knowledge base under about 200,000 tokens can go into the prompt whole, with no retrieval step to build or tune. Prompt caching makes the repeated 90,000-token prefix faster and cheaper across hundreds of daily questions, and the quarterly update simply refreshes the cached prefix.",
+   "Incorrect: a vector store with top-k chunks is a standard RAG pipeline, which needs the database the team refuses to run and can miss facts that sit outside the retrieved chunks. Use it when the corpus is too large to place in the prompt."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "3.1.5-02",
+  "obj": "3.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "First Up Consultants is building an internal agent that helps engineers investigate client incidents. The agent must reason over about 3 million tokens of runbooks, configuration repositories, and deployment logs. Engineers commit changes to these repositories dozens of times a day, and an investigation that cites an outdated configuration is worse than no answer. Investigations usually take 10 to 20 minutes, and engineers are comfortable waiting several minutes for a well-sourced answer.\n\nWhich retrieval architecture should the architect recommend?",
+  "choices": [
+   "An embedding index over the chunked repositories, rebuilt every night from the main branch",
+   "Agentic search, with grep, glob, and file-read tools that query the live repositories",
+   "The repositories loaded into a 1M-token context window at the start of each investigation",
+   "A contextual retrieval index with BM25 and reranking, rebuilt every night from the main branch"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Change rate and latency tolerance decide between an index and agentic search. Semantic search is usually faster, but Anthropic notes that it is less accurate, harder to maintain, and less transparent than agentic search, where Claude queries the live source with tools. When content changes constantly and users accept minutes rather than seconds, agentic search avoids stale answers, and Anthropic suggests starting there.",
+  "rationale": [
+   "Incorrect: a nightly embedding index answers quickly, but changes committed during the day are missing until the next rebuild, so the agent can cite outdated configuration, which the stem says is worse than no answer. It suits stable corpora with strict latency limits.",
+   "Correct: agentic search reads the current files at query time, so there is no index to go stale between commits. It is slower than semantic search, but the engineers accept waits of several minutes, and Anthropic suggests starting with agentic search and adding semantic search only for speed.",
+   "Incorrect: 3 million tokens exceeds a 1M-token context window, and even a corpus that fit would lose recall as context grows. Loading everything up front fits small, stable corpora, not large repositories that change all day.",
+   "Incorrect: contextual embeddings, contextual BM25, and reranking improve retrieval quality, but a nightly rebuild still serves yesterday's configuration during the day. Choose this index for large corpora that change slowly and need answers within seconds."
+  ],
+  "ref": "https://claude.com/blog/building-agents-with-the-claude-agent-sdk"
+ },
+ {
+  "id": "3.1.5-03",
+  "obj": "3.1.5",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Contoso Pharmaceuticals is building a question-answering service over 40 million tokens of clinical study reports, which grow by a few hundred documents a week. Analysts ask two kinds of questions: conceptual ones, such as which studies reported liver-related adverse events, and exact ones that cite a protocol identifier such as CP-4471-B. Answers must arrive within a few seconds. In a pilot, many retrieved chunks contained relevant text but did not name the study they came from, for example a paragraph stating only that the primary endpoint was met.\n\nWhich retrieval configuration should the architect specify?",
+  "choices": [
+   "Contextual embeddings alone, with Claude-generated chunk context, and the top 20 chunks sent",
+   "Standard embeddings and standard BM25 over raw chunks, merged, reranked, and the top 20 sent",
+   "Agentic search with a document-read tool and a protocol lookup tool over the report archive",
+   "Contextual embeddings and contextual BM25, merged, reranked, and the top 20 chunks sent"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Contextual retrieval prepends a short, chunk-specific context, generated by Claude from the whole document, to each chunk before it is embedded and before the BM25 index is built. Embeddings capture meaning, BM25 captures exact terms such as identifiers, and a reranker then picks the best candidates. Anthropic measured that the gains stack: contextual embeddings plus contextual BM25 plus reranking cut retrieval failures by 67 percent against a standard baseline.",
+  "rationale": [
+   "Incorrect: prepending chunk-specific context before embedding fixes the missing-study problem, but embeddings alone handle exact identifiers such as CP-4471-B poorly. Lexical BM25 matching is what finds exact strings, so this option suits corpora queried in purely conceptual terms.",
+   "Incorrect: hybrid search with reranking finds exact identifiers and concepts, but raw chunks still lack the study they belong to, so a paragraph that says only that the endpoint was met cannot be tied to its study. It suits corpora whose chunks are self-contained.",
+   "Incorrect: agentic search queries the archive live and handles exact identifiers well, but each answer takes several model and tool round trips, which breaks the few-seconds requirement. It fits fast-changing corpora where users accept slower, exploratory answers.",
+   "Correct: both indexes store chunks that carry a short Claude-generated description of their source, so concepts and exact identifiers both match. Reranking and passing about 20 chunks gave the lowest retrieval failure rate in Anthropic's tests, on an indexed path that answers within seconds."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "3.1.5-04",
+  "obj": "3.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Alpine Ski House is specifying the retrieval stage of a guest-services assistant before launch. It has indexed 6 million tokens of resort policies, lesson terms, and lift-pass conditions with contextual embeddings and contextual BM25. Many guest questions need facts from several chunks, such as a refund rule plus a weather exception, and each answer must arrive within 4 seconds. An offline evaluation of candidate configurations produced these results:\n\n```text\nconfig  candidates  rerank  chunks_sent  accuracy  p95_latency_s  input_tokens\nc1      20          no      20           0.84      2.1            9,800\nc2      150         yes     20           0.91      3.2            9,900\nc3      150         no      150          0.92      6.8            74,000\nc4      150         yes     3            0.77      2.9            1,600\n```\n\nWhich configuration should the architect specify?",
+  "choices": [
+   "Configuration c2, which reranks 150 hybrid candidates and sends the top 20 chunks",
+   "Configuration c1, which sends the top 20 hybrid matches without a reranking step",
+   "Configuration c3, which sends 150 hybrid candidates to Claude without a reranking step",
+   "Configuration c4, which reranks 150 hybrid candidates and sends the top 3 chunks"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "In contextual retrieval, a reranking stage scores a broad candidate set (Anthropic used 150) and passes the best chunks to Claude. Anthropic tested 5, 10, and 20 chunks and found 20 performed best in its evaluation, while noting that more chunks raise the chance of including the needed facts but can distract the model and add cost and latency. The final number is therefore set by evaluation against the latency budget and the shape of the questions.",
+  "rationale": [
+   "Correct: retrieving a wide candidate set, reranking it, and sending the top 20 mirrors Anthropic's best-performing setup. It reaches 0.91 within the 4-second budget at about the same token cost as configuration c1, and 20 chunks leave room for answers that combine several facts.",
+   "Incorrect: sending the top 20 hybrid matches without reranking stays fast, but the ordering from embeddings and BM25 alone leaves weaker chunks in the set, and accuracy trails configuration c2 at similar token cost. It suits a latency budget too tight for a reranking call.",
+   "Incorrect: sending 150 candidates scores slightly higher, but it breaks the 4-second budget and multiplies input tokens, and extra chunks can distract the model. Large chunk counts fit offline analysis where latency and cost matter little.",
+   "Incorrect: reranking down to 3 chunks is cheap and fast, but questions that combine a refund rule with a weather exception need facts from several chunks, which explains its low accuracy. A very small chunk count fits single-fact lookups."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "3.1.5-05",
+  "obj": "3.1.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailwind Traders runs a product-question assistant on its retail site. A retrieval tool returns reranked chunks from the product catalog, and Claude answers from them. Legal requires that every answer be based on catalog content. Reviews found that when a customer asks about a product Tailwind Traders does not sell, every retrieved chunk scores far below the relevance threshold, yet Claude still answers from general product knowledge.\n\nWhich fallback behavior should the architect configure?",
+  "choices": [
+   "When no chunk passes the threshold, lower the threshold until at least five chunks are returned",
+   "When no chunk passes the threshold, return a no-results message and have Claude say it found nothing",
+   "When no chunk passes the threshold, let Claude answer from general knowledge with a clear disclaimer",
+   "When no chunk passes the threshold, send the top 50 chunks so Claude has more catalog text"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A retrieval pipeline needs an explicit low-confidence path. Anthropic's search result guidance recommends returning a plain text block such as No results found when a search returns nothing, so Claude explains the empty result instead of failing, and its hallucination guidance recommends giving Claude permission to say it does not know. Together they turn a retrieval miss into an honest answer rather than an invented one.",
+  "rationale": [
+   "Incorrect: lowering the threshold guarantees that Claude receives some text, but that text is irrelevant to the question and invites a confident answer built on unrelated products. A lower threshold suits pipelines where the cutoff was tuned too strictly and relevant chunks are dropped.",
+   "Correct: returning a plain no-results message instead of weak chunks lets Claude tell the customer that it found nothing, and explicit permission to say so reduces hallucination. This keeps every answer based on catalog content, as legal requires, without inventing products.",
+   "Incorrect: a disclaimer labels the answer, but the answer still comes from general knowledge, which breaks the legal requirement that answers be based on catalog content. A general-knowledge fallback fits assistants where outside knowledge is acceptable and helpful.",
+   "Incorrect: more chunks help when relevant facts rank just below the cutoff, but here nothing relevant exists, so 50 low-scoring chunks add cost and noise without adding an answer. Raise the chunk count when evaluations show relevant content just outside the top results."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/search-results"
+ },
+ {
+  "id": "3.1.5-06",
+  "obj": "3.1.5",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Northwind Traders runs a parts-lookup assistant for its sales team over 12 million tokens of catalogs and service bulletins. Retrieval uses contextual embeddings and a reranker, passes the top 20 chunks to a Sonnet-tier model, and has no fallback path. A week of failed answers shows this pattern:\n\n```text\nquery                                    top_rerank  outcome\n\"torque spec for part 88-1207-X\"         0.18        answered with spec for 88-1270-X\n\"bulletin SB-2291 replacement interval\"  0.21        answered from an unrelated bulletin\n\"which pumps fit the R-40 housing\"       0.83        correct\n\"warranty on discontinued Z-series\"      0.09        invented a warranty term\n```\n\nThe corpus contains no warranty document for the Z-series.\n\nWhich two changes should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Raise the number of chunks passed to Claude from 20 to 100 for every query",
+   "Add contextual BM25 so that exact part and bulletin numbers are matched lexically",
+   "Route queries with a low top score to the Opus tier instead of the Sonnet tier",
+   "When every candidate scores below a threshold, return a no-results result to Claude",
+   "Load the full catalog and bulletin corpus into the context window for each query"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Indexed retrieval needs two safeguards: hybrid matching and a low-confidence fallback. Embeddings capture meaning but blur exact identifiers, so contextual BM25 is combined with contextual embeddings to match strings such as part numbers. When retrieval confidence stays low, the pipeline should fall back, for example to keyword or agentic search, and finally report that nothing was found rather than pass weak chunks that invite invention.",
+  "rationale": [
+   "Incorrect: passing more chunks helps when the right chunk ranks just below the cutoff, but it adds cost and distraction on every query and still leaves nothing to find for the Z-series. Raise the chunk count when evaluations show that recall, not exact matching, is the gap.",
+   "Correct: embeddings capture meaning but can miss exact matches, so near-identical identifiers such as 88-1207-X and 88-1270-X get confused, which explains the first two failures. Contextual BM25 adds exact lexical matching on identifiers, with the same chunk context prepended.",
+   "Incorrect: a stronger tier reasons better over what retrieval returns, but here retrieval returned the wrong part or no relevant document, so Opus would reason over the same wrong chunks. Upgrade the tier when the right chunks arrive but synthesis fails.",
+   "Correct: the Z-series query had no matching document, and the weak chunks led Claude to invent a warranty term. Returning a no-results result when nothing clears the threshold lets Claude say that nothing was found, which is the honest answer for content that does not exist.",
+   "Incorrect: 12 million tokens is far beyond any context window, and full-corpus context suits knowledge bases under about 200,000 tokens. For a corpus this size, an index with hybrid retrieval and a clear fallback path is required."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "3.1.5-07",
+  "obj": "3.1.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lamna Healthcare Company wants clinicians to query its internal clinical guidelines from a bedside app. The architect collected these requirements:\n\n```text\ncorpus size     620,000 tokens, growing about 5 percent per quarter\nchange rate     guideline edits published several times each day\nquery volume    about 40,000 questions per day\nlatency target  p95 under 3 seconds\naccuracy        answers must quote the exact dosage line they rely on\n```\n\nA team member proposes loading the whole corpus into a 1M-token context window, because it fits.\n\nWhich approach should the architect choose?",
+  "choices": [
+   "Load the whole corpus into each request and cache the prefix with a one-hour cache lifetime",
+   "Give Claude agentic search tools that open guideline files and grep for dosage terms",
+   "Load the whole corpus into each request and refresh the cached prefix after each edit",
+   "Index the corpus with contextual retrieval and pass the top reranked chunks per question"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Fitting in the context window is not the same as fitting the workload. The context windows documentation warns that accuracy and recall degrade as token count grows, and cached prefixes still occupy the window; Anthropic's contextual retrieval guidance reserves whole-corpus prompts for much smaller knowledge bases (about 200,000 tokens). A large, frequently edited corpus with high query volume and a tight latency target calls for an index that sends a small set of reranked chunks.",
+  "rationale": [
+   "Incorrect: the corpus fits a 1M-token window, but every question would carry 620,000 tokens, recall of a single dosage line degrades as context grows, and edits several times a day keep invalidating the cached prefix. Whole-corpus context fits small, stable knowledge bases.",
+   "Incorrect: agentic search reads current files and quotes exact lines well, but each answer takes several tool round trips, which breaks a p95 under 3 seconds at 40,000 questions a day. It fits investigative tasks where users accept slower answers.",
+   "Incorrect: refreshing the cache after each edit keeps answers current, but each refresh rewrites a 620,000-token prefix, every question still processes the whole corpus, and recall of the exact dosage line still suffers. This approach suits small, stable corpora, not a large and growing one.",
+   "Correct: an index sends each question a small set of reranked chunks, which keeps p95 latency under 3 seconds at 40,000 questions a day and puts the exact dosage line in a short, focused context. Edited guidelines are re-contextualized and re-indexed as they are published."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "3.1.5-08",
+  "obj": "3.1.5",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Humongous Insurance is designing an assistant for claims handlers over 30 million tokens of policy wordings, endorsements, and claims guidance, updated monthly. About 95 percent of questions are single-fact lookups, such as the flood deductible on a named policy form, and must be answered within 3 seconds. The other 5 percent compare clauses across several policy versions, and handlers accept up to 2 minutes for those. Leadership wants one design that serves both kinds of questions.\n\nWhich retrieval architecture should the architect recommend?",
+  "choices": [
+   "A contextual retrieval index for every question, passing 100 chunks so comparisons have enough text",
+   "Agentic search with document-read tools for every question, so lookups and comparisons share a path",
+   "A contextual retrieval index first, escalating to agentic search with tools when a question needs more",
+   "A contextual retrieval index for lookups, and the full corpus in context for multi-version comparisons"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Query pattern matters as much as corpus size. When most questions are simple and latency-bound but a minority need exploration, a layered design uses fast indexed retrieval as the default path and falls back to agentic search with tools when retrieval confidence is low or the question spans several documents. Agentic search is slower but more accurate and transparent, so it fits the cases where users accept the wait.",
+  "rationale": [
+   "Incorrect: an index keeps lookups fast, but passing 100 chunks on every question adds cost and distraction to the 95 percent that need one fact, and a fixed chunk set can still miss clauses spread across versions. Large chunk counts suit uniform, recall-heavy workloads.",
+   "Incorrect: agentic search handles multi-version comparisons well because Claude can open each document it needs, but its round trips break the 3-second target for the 95 percent of single-fact lookups. It fits workloads that are mostly exploratory and latency tolerant.",
+   "Correct: the index answers single-fact lookups within seconds, and when retrieval confidence is low or a question spans several policy versions, the assistant falls back to agentic search, which can open each version in turn. Each path matches the latency tolerance of its question type.",
+   "Incorrect: an index for lookups is right, but 30 million tokens cannot fit in any context window, so the comparison path cannot load the full corpus. Full-corpus context suits knowledge bases under about 200,000 tokens, not a 30-million-token archive."
+  ],
+  "ref": "https://claude.com/blog/building-agents-with-the-claude-agent-sdk"
+ },
+ {
+  "id": "3.1.6-01",
+  "obj": "3.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailwind Traders' engineers use Claude Code in repositories hosted on GitHub. They want Claude to open pull requests, read review comments, and check workflow runs. Every engineer's workstation already has the gh CLI installed and signed in with the engineer's own account, and the team lead has asked to keep the context that integrations add to each session as small as possible.\n\nWhich connection mechanism should the architect recommend?",
+  "choices": [
+   "Let Claude call the GitHub CLI directly through its Bash tool",
+   "Add the GitHub MCP server to the shared project .mcp.json file",
+   "Build a custom MCP server that wraps the GitHub REST API",
+   "Define a GitHub subagent whose tools include an MCP server"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The cheapest connection is often one the model already knows. Claude Code's guidance says that if a system has a CLI, that is usually the easiest way in, and its cost guidance notes that CLIs such as gh, aws, and gcloud are more context-efficient than MCP servers because they add no per-tool listing. MCP fits systems without a CLI, or integrations that many clients must share.",
+  "rationale": [
+   "Correct: Claude already knows the gh CLI, and each engineer's CLI is signed in, so Claude can open pull requests and read comments with no extra setup. Claude Code's cost guidance notes that CLI tools such as gh are more context-efficient than MCP servers because they add no per-tool listing.",
+   "Incorrect: the GitHub MCP server gives Claude structured GitHub tools, but connected servers add tool names and instructions to context even when unused, which works against the lead's request. MCP is the natural choice for systems that have no CLI.",
+   "Incorrect: a custom MCP server lets a team shape tools for its own workflow, but it duplicates what gh already provides, adds a component to maintain, and adds its listing to context. Build one when no CLI or existing server covers the system.",
+   "Incorrect: a subagent keeps GitHub tool output out of the main conversation, but it adds a delegation round trip to simple commands and still loads an MCP server. Delegation fits verbose investigations that need their own context, not quick gh commands."
+  ],
+  "ref": "https://code.claude.com/docs/en/costs"
+ },
+ {
+  "id": "3.1.6-02",
+  "obj": "3.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Fourth Coffee wants three Claude clients to read and update its inventory system: Claude Code for platform engineers, an internal support agent built on the Claude Agent SDK, and Claude Desktop for regional operations managers. Today each team writes its own wrapper around the inventory REST API, and the wrappers drift apart. The security team wants one place where authentication and authorization are enforced, using the company's OAuth identity provider.\n\nWhich connection mechanism should the architect choose?",
+  "choices": [
+   "One local MCP server over stdio that each client launches with its own credentials",
+   "A shared Python library of inventory tools that each client imports and calls",
+   "An inventory subagent definition that each client delegates its requests to",
+   "One remote MCP server over Streamable HTTP that each of the clients connects to"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "MCP is a standard client-server protocol: a host creates one MCP client per server, and a remote server on the Streamable HTTP transport typically serves many clients. That makes MCP the natural choice when several Claude surfaces need the same integration. The transport supports bearer tokens, API keys, and custom headers, and MCP recommends OAuth to obtain tokens, which centralizes authorization.",
+  "rationale": [
+   "Incorrect: a stdio server runs as a local process for a single client, so every machine runs its own copy with its own credentials, and authorization is spread across them. Stdio fits local tools that need direct system access on one machine.",
+   "Incorrect: a shared library removes some duplication, but each application still embeds it with its own credentials, Claude Desktop cannot import it, and enforcement stays in every process. Direct API calls fit a single application that owns the integration.",
+   "Incorrect: a subagent delegates work to another agent with its own context, but it is defined per agent runtime and gives Claude Desktop no shared, centrally authorized integration. Handoff fits tasks that need isolated context or separate permissions.",
+   "Correct: a remote MCP server is written once and serves many MCP clients, so Claude Code, the Agent SDK agent, and Claude Desktop all use the same tools. Streamable HTTP supports standard HTTP authentication and MCP recommends OAuth, so the server checks identity-provider tokens in one place."
+  ],
+  "ref": "https://modelcontextprotocol.io/docs/learn/architecture"
+ },
+ {
+  "id": "3.1.6-03",
+  "obj": "3.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso Pharmaceuticals wants a scientist's Claude Code session to read output files from a mass spectrometer on the scientist's lab workstation, through an MCP server the team will write. The lab security policy forbids any process on the workstation from listening on a network port, and the instrument data must not leave the workstation. One Claude Code session on that workstation will use the server.\n\nWhich transport should the MCP server use?",
+  "choices": [
+   "Streamable HTTP, bound to 127.0.0.1 and validating the Origin header",
+   "Streamable HTTP on a lab gateway server, with callers using OAuth",
+   "Stdio, with Claude Code launching the server as a local subprocess",
+   "Streamable HTTP, bound to 0.0.0.0 and protected by a bearer token"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "MCP defines two standard transports. Stdio runs the server as a subprocess of the client and suits local, single-client servers with direct system access; Streamable HTTP runs the server as an independent process that can serve many clients and supports standard HTTP authentication. Local HTTP servers should bind to localhost and validate the Origin header, but they still listen on a port.",
+  "rationale": [
+   "Incorrect: binding to localhost and validating Origin are the specification's protections for a local HTTP server against DNS rebinding, but the server still listens on a port, which the lab policy forbids. Use it when a local server must serve several local clients.",
+   "Incorrect: a remote server on a gateway with OAuth suits shared access by many clients, but the instrument files would leave the workstation to reach it, which the policy forbids. Choose it when data is meant to be served centrally.",
+   "Correct: with stdio, the client launches the server as a subprocess and exchanges messages over stdin and stdout, so no port is opened and the data stays on the workstation. Stdio has no network overhead and fits a local server that serves one client.",
+   "Incorrect: binding to every interface exposes the server to the network, which the specification advises against for local servers, and it violates the no-listening-port rule whatever the token. A network-facing HTTP server belongs on infrastructure built to receive traffic."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2025-06-18/basic/transports"
+ },
+ {
+  "id": "3.1.6-04",
+  "obj": "3.1.6",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Wide World Importers built a remote MCP server for its wholesale ordering agent. A quote takes several tool calls: start_quote, add_line, and submit_quote, and quotes often have several hundred lines. Each replica keeps open quotes in its own process memory and matches later calls to a quote by the calling client's session or connection. After the team scaled the server to four replicas behind a load balancer, about a third of quotes fail:\n\n```text\n10:02:11 replica-2 tools/call start_quote -> ok (quote held in memory)\n10:02:14 replica-4 tools/call add_line    -> error: no open quote for this client\n10:02:19 replica-1 tools/call add_line    -> error: no open quote for this client\n```\n\nThe team must keep the replicas, deployments restart them several times a day, and the server's record of each quote must stay authoritative.\n\nWhat should the team change?",
+  "choices": [
+   "Enable sticky sessions on the load balancer so that each client connection stays on a single replica",
+   "Have start_quote return a quote ID, keep quotes in a shared store, and require the ID on later calls",
+   "Have the model keep the quote lines in its context and send the complete quote with submit_quote",
+   "Move quote handling to a subagent that holds the open quote in its own context until it is submitted"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Where state lives decides whether a remote MCP server can scale out and survive restarts. State held in one replica's memory and found through a session or connection is lost on restart and invisible to other replicas, so tools that span several calls should return an explicit handle, such as a quote ID, that the client passes on later calls, with the state in a shared store. MCP specification revision 2026-07-28 makes this a rule: servers must not rely on earlier requests on the same connection, and state that spans requests must be referenced by an explicit identifier.",
+  "rationale": [
+   "Incorrect: sticky routing keeps each client on one replica, but deployments restart replicas several times a day and wipe the quotes held in their memory, and a failed replica strands its open quotes. Session affinity suits caches that can be rebuilt, not authoritative state that spans calls.",
+   "Correct: a quote ID that the client passes on every later call, backed by a shared store, lets any replica serve any call and survives restarts, while the store keeps the server's record authoritative. State that spans tool calls is referenced explicitly instead of inferred from a connection.",
+   "Incorrect: keeping the quote in the model's context avoids server state, but several hundred lines bloat every turn, and the server would have to trust lines the model replays instead of its own record. Client-held state fits small, low-stakes values.",
+   "Incorrect: a subagent isolates context, but the quote would still live in model context rather than a durable store, and it is lost when the subagent finishes or fails. Handoff fits delegating a self-contained task, not holding transactional state across tool calls."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/basic/index"
+ },
+ {
+  "id": "3.1.6-05",
+  "obj": "3.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "First Up Consultants runs a client-facing research agent on the Claude Agent SDK. Some client requests need a payroll reconciliation that reads thousands of rows from the internal payroll database through an MCP server. Security requires that the client-facing agent itself can never call payroll tools, and the reconciliation's intermediate results must not fill the client-facing agent's context. The client-facing agent needs just the reconciled totals and any exceptions.\n\nWhich connection design should the architect choose?",
+  "choices": [
+   "Define a payroll subagent that has the payroll MCP server, and let the main agent delegate to it",
+   "Add the payroll MCP server to the main agent, with deny rules for every write-capable payroll tool",
+   "Give the main agent a custom tool that calls the payroll API and returns the raw query results",
+   "Add the payroll MCP server to the main agent and enable tool search with deferred tool loading"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Agent-to-agent handoff fits when a task needs its own context window, its own tools, or both. In the Agent SDK, a subagent receives its own system prompt and the parent's delegation prompt rather than the parent's history, can be limited to specific tools and MCP servers, and returns its final message to the parent, so verbose intermediate work never reaches the parent's context.",
+  "rationale": [
+   "Correct: a subagent runs with its own tools and a fresh context, so the payroll tools are available to it and not to the main agent, and the intermediate rows stay in its context while its final report returns. The parent passes what the subagent needs in the delegation prompt.",
+   "Incorrect: deny rules can block write tools, but the client-facing agent could still call the payroll read tools, which security forbids, and every row it reads lands in its context. Scoping a server with deny rules fits agents that are allowed partial access.",
+   "Incorrect: a direct API tool is simple and fast, but the client-facing agent would be calling payroll itself, and raw query results would flow into its context. A direct call fits integrations that the calling agent may use and whose results are small.",
+   "Incorrect: tool search keeps payroll definitions out of context until needed, but the main agent can still discover and call them, and their results still enter its context. Deferred loading addresses definition bloat, not which agent may call a tool."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "3.1.6-06",
+  "obj": "3.1.6",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Alpine Ski House runs a voice assistant at its lift lines on the Claude Agent SDK. Guests ask about lift status, which the resort's lift API updates every minute. The assistant must start speaking within 2 seconds. Today the main agent delegates lift questions to a lift-status subagent, and a trace of one question shows:\n\n```text\n0.00s  main agent turn 1 starts\n0.70s  main agent calls Agent tool -> lift-status subagent\n1.40s  subagent turn 1: calls get_lift_status (HTTP GET, 120 ms)\n2.30s  subagent turn 2: writes report\n3.10s  main agent turn 2: answers guest\n```\n\nWhich change should the architect make?",
+  "choices": [
+   "Keep the subagent and set its model to Haiku to shorten each of its turns",
+   "Keep the subagent but run it in the background so the main agent replies sooner",
+   "Give the main agent a get_lift_status tool that calls the lift API directly",
+   "Load the current lift status into the system prompt when each session starts"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Each connection mechanism has a latency profile. A direct tool call adds one tool round trip, while handing a task to another agent adds that agent's own model turns plus a turn for the parent to use the result. Handoff earns its cost when a task needs isolated context, separate permissions, or parallel work, not for a single quick lookup on a tight latency budget.",
+  "rationale": [
+   "Incorrect: a smaller model shortens each subagent turn, but the extra subagent turns and the second main-agent turn remain, so the reply still pays the delegation cost. Model choice fits a subagent whose work genuinely needs its own loop.",
+   "Incorrect: a background subagent lets the main agent keep working, but the guest's question needs the lift status, so the main agent must wait for the report anyway. Background runs fit independent work whose result the next reply does not need.",
+   "Correct: the trace shows that the 120 ms API call is not the problem; the delegation adds two subagent turns and a second main-agent turn. A direct tool call on the main agent removes those turns while still reading live status, which fits the 2-second budget.",
+   "Incorrect: loading status at session start removes a call, but lift status changes every minute, so a guest can hear stale information later in the session. Up-front loading fits data that does not change during a session."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "3.1.6-07",
+  "obj": "3.1.6",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Woodgrove Bank wants 300 analysts to reach its internal research-document service from Claude Code and from Claude Desktop. Each analyst may read just the documents their own entitlements allow, and audit logs must show which analyst made each request. The security team forbids long-lived shared secrets in repositories or on workstations, and the platform team wants to ship fixes to the integration without touching 300 machines.\n\nWhich two design choices should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Host one remote MCP server over Streamable HTTP for both clients",
+   "Ship a stdio MCP server that each workstation launches as a subprocess",
+   "Commit a .mcp.json file with a service-account bearer token header",
+   "Give Claude a document-service CLI that uses a shared service account",
+   "Authorize each analyst through OAuth so the server sees their identity"
+  ],
+  "answer": [
+   0,
+   4
+  ],
+  "explanation": "Reuse, statefulness, and credential handling point to different mechanisms. A remote MCP server over Streamable HTTP serves many clients from one deployment, and the MCP authorization framework, built on OAuth, lets the server act on each user's own identity. The specification says HTTP-based implementations should follow that framework, while stdio implementations retrieve credentials from the environment.",
+  "rationale": [
+   "Correct: a remote server on Streamable HTTP serves many clients from one deployment, so Claude Code and Claude Desktop both connect to it and the platform team updates it centrally. It also becomes the single point where entitlements are checked and requests are logged.",
+   "Incorrect: stdio servers run locally and read credentials from the environment, which suits a single-user tool on one machine. Here every workstation would carry its own copy and its own credentials, and each fix would mean updating 300 machines.",
+   "Incorrect: a static bearer token in a committed .mcp.json is exactly the long-lived shared secret that security forbids, and every request would appear as the service account. Header tokens fit single-tenant servers with secrets injected from the environment.",
+   "Incorrect: a CLI the model already knows can be the leanest connection, but a shared service account hides which analyst made each request and bypasses per-analyst entitlements. A CLI fits when each user signs in to it with their own identity.",
+   "Correct: the MCP specification says HTTP-based implementations should follow its OAuth-based authorization framework. Each analyst signs in, the server receives a token tied to that analyst, applies their entitlements, and logs the request under their identity, with no shared secret stored anywhere."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/basic/index"
+ },
+ {
+  "id": "3.1.6-08",
+  "obj": "3.1.6",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. runs a Messages API loop in its billing application that must look up a customer's current plan from an internal pricing service owned by the same team. No other application or Claude client will use this lookup, the application does not run an MCP client, and each lookup is a single read-only HTTP call.\n\nWhich connection mechanism should the architect choose?",
+  "choices": [
+   "A remote MCP server over Streamable HTTP that exposes a get_plan tool to Claude",
+   "A local MCP server over stdio that the billing application launches on startup",
+   "A pricing subagent that the billing loop hands each plan lookup request over to",
+   "A client tool defined in the Messages API request that the application executes"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Not every integration needs a protocol layer. When one application owns both the agent loop and the integration, a client tool defined in the Messages API request is the shortest path: Claude returns a tool_use block, the application runs the call, and it sends back a tool_result. MCP adds value through reuse across many hosts and central authorization, and handoff adds value through context and permission isolation.",
+  "rationale": [
+   "Incorrect: a remote MCP server pays off when many clients share an integration, but here one application uses it, and that application would also need an MCP client or connector. Choose MCP when several Claude surfaces need the same tools.",
+   "Incorrect: a stdio server avoids network exposure for local tools, but it still needs an MCP client in the application and adds a process to manage for a single HTTP call. Stdio fits local tools that an MCP host such as Claude Code launches.",
+   "Incorrect: a subagent runs its own agent loop with its own context, which adds model turns to a one-call lookup. Handoff fits tasks that need isolated context, separate permissions, or verbose work that should stay out of the parent's context.",
+   "Correct: a tool defined in the request lets Claude ask for the plan, and the application makes the single HTTP call and returns a tool_result. With one consumer and no MCP client in the application, this is the most direct mechanism and adds no server to run."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview"
+ },
+ {
+  "id": "3.1.7-01",
+  "obj": "3.1.7",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "First Up Consultants runs a delivery agent with 40 detailed procedures, one for each type of client deliverable, such as a market-entry memo or a vendor scorecard. Each procedure is 3,000 to 4,000 tokens with templates, and every procedure sits in the system prompt, about 150,000 tokens in total. A typical task uses one or two procedures and draws on the whole conversation with the consultant. Reviewers report that the agent sometimes follows steps from the wrong procedure.\n\nWhich change should the architect make?",
+  "choices": [
+   "Package each procedure as an Agent Skill so that its name and description load up front",
+   "Keep the procedures in the system prompt and cache them so that repeated requests cost less",
+   "Move the procedures behind the tool search tool and mark each procedure as a deferred tool",
+   "Create one subagent per procedure and give each subagent its procedure as its system prompt"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Progressive discovery loads instructions when a task needs them instead of carrying them all the time. Agent Skills do this in three levels: metadata is always loaded, the SKILL.md body loads when the Skill is triggered, and bundled files or scripts load or run as needed. Many Skills can be installed with little context cost, and the model sees only the procedures relevant to the current task.",
+  "rationale": [
+   "Correct: Skills use progressive disclosure: about 100 tokens of metadata per Skill load at startup, and the SKILL.md body loads when a task matches its description. The agent then carries one or two procedures instead of 40, which cuts context and removes competing steps.",
+   "Incorrect: caching lowers the cost and latency of resending a stable prefix, but the 40 procedures still occupy context on every turn, so the agent can still mix up steps between them. Caching fits stable content that every request genuinely needs.",
+   "Incorrect: tool search defers tool definitions and loads the ones Claude finds by searching, but these are instructions, not tools, and wrapping them as tools adds a search step without the file-based structure that Skills provide. Use tool search for large tool catalogs.",
+   "Incorrect: a subagent per procedure isolates each procedure, but a custom subagent starts without the parent conversation, so it would lose the consultant discussion that each deliverable draws on. Subagents fit self-contained tasks whose inputs fit in a delegation prompt."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "id": "3.1.7-02",
+  "obj": "3.1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Tailwind Traders' merchandising agent connects to six MCP servers that expose 220 tools, whose definitions take about 60,000 tokens. Most requests use two to four tools, and three of them, search_products, get_inventory, and update_price, appear in nearly every request. Since the last two servers were added, the agent increasingly picks the wrong tool.\n\nWhich configuration should the architect apply?",
+  "choices": [
+   "Add tool search and defer every one of the 220 tools, the three common tools included",
+   "Add tool search, defer the long tail of tools, and keep the three common tools loaded",
+   "Keep the 220 tools loaded and cache their definitions with a prompt caching breakpoint",
+   "Keep the 220 tools loaded and describe the tool categories in the agent system prompt"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Tool search is progressive discovery for tool definitions. Claude starts with the search tool and any non-deferred tools, searches the catalog by name and description, and the API expands only the matching definitions. The guidance recommends it once there are 10 or more tools or definitions exceed 10,000 tokens, notes that selection accuracy degrades past 30 to 50 tools, and advises keeping the three to five most frequently used tools loaded.",
+  "rationale": [
+   "Incorrect: deferring the whole catalog maximizes context savings, but the three common tools would then need a search on nearly every request, adding a turn each time. The guidance is to keep your three to five most frequently used tools non-deferred.",
+   "Correct: tool search keeps deferred definitions out of context until Claude searches for them, which restores selection accuracy across a large catalog. Keeping the three tools used in nearly every request non-deferred lets Claude call them without a search step, as the guidance recommends.",
+   "Incorrect: prompt caching cuts the cost of resending stable definitions, but the 60,000 tokens still sit in context, and selection accuracy degrades past 30 to 50 tools regardless of cost. Caching fits a large but fixed tool list whose size is not hurting accuracy.",
+   "Incorrect: describing tool categories helps Claude search well once tool search is enabled, but with every definition still loaded it neither shrinks context nor narrows the choice among 220 tools. Use category hints together with deferred loading."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "id": "3.1.7-03",
+  "obj": "3.1.7",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fourth Coffee's point-of-sale assistant has six tools whose definitions total about 1,800 tokens. Every request uses at least four of them, for example to look up an order, check stock, and apply a loyalty discount, and the assistant must respond quickly at the counter. An engineer proposes enabling the tool search tool and deferring the six definitions to save context.\n\nWhat should the architect decide?",
+  "choices": [
+   "Enable tool search and defer the six tool definitions",
+   "Keep the six tools loaded up front without tool search",
+   "Enable tool search and defer the two least-used tools",
+   "Move the six tools into code files the agent reads on demand"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Progressive discovery has a cost: each discovery step is another turn. The tool search guidance recommends it for 10 or more tools or definitions over 10,000 tokens, and says standard tool calling fits better when there are fewer than 10 tools, when every tool is used in every request, or when definitions are very small. Loading a small, constantly used set up front keeps every request one step shorter.",
+  "rationale": [
+   "Incorrect: tool search pays off with 10 or more tools or definitions over 10,000 tokens, most of them unused on a given turn. Here Claude would search for tools it needs on every request, adding latency at the counter for almost no context savings.",
+   "Correct: the tool search guidance names fewer than 10 tools as a case for standard tool calling, and here most of the six are used on every request. Deferring them would add search turns to requests that must be fast, while saving under 2,000 tokens of context.",
+   "Incorrect: deferring a few tools while keeping common ones loaded is good practice in a large catalog, but every request here uses most of the six, so even the less-used ones are needed often and the saving is a few hundred tokens.",
+   "Incorrect: presenting tools as code files lets an agent read only the definitions it needs, which pays off with hundreds of tools and large intermediate results. For six small tools used constantly, it adds sandbox infrastructure and extra reads for no gain."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "id": "3.1.7-04",
+  "obj": "3.1.7",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Trey Research runs a data-operations agent that moves meeting transcripts from a document store into a CRM through MCP tools. The agent connects to 14 MCP servers. A token trace of one task shows:\n\n```text\ntool definitions loaded at start           98,000 tokens\nget_document(transcript) tool result       48,000 tokens\nupdate_crm_record(notes=<transcript>)      48,000 tokens of tool input\nmodel output and other turns                6,000 tokens\ntotal                                     200,000 tokens\n```\n\nThe security team has already approved a sandboxed code execution environment with resource limits and monitoring for this agent.\n\nWhich approach should the architect adopt?",
+  "choices": [
+   "Enable tool search with deferred loading so that the agent loads just the definitions of the two tools it uses",
+   "Enable context editing so that the transcript tool result is cleared from history after the CRM update",
+   "Present the MCP servers as code files in the sandbox so the agent reads definitions and moves data in code",
+   "Delegate the transfer to a subagent so the transcript and tool definitions stay out of the main context"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Loading every tool definition and routing every intermediate result through the model are two forms of monolithic context loading. Anthropic's code execution with MCP pattern presents servers as code APIs in a file tree, so the agent reads definitions on demand and moves or filters data inside the execution environment, cutting a reported example from 150,000 to 2,000 tokens. It needs a secure sandbox with resource limits and monitoring, which is the trade-off to weigh.",
+  "rationale": [
+   "Incorrect: tool search would remove most of the 98,000 tokens of definitions, but the transcript would still pass through the model twice, once as a tool result and once as tool input. It fits agents whose cost is mainly definitions, not intermediate data.",
+   "Incorrect: context editing clears stale tool results from later turns, but by then the transcript has already been read once and written out again, so the double pass remains. Clearing fits long sessions where early results stop being relevant.",
+   "Correct: with tools as code on a filesystem, the agent reads only the definitions it needs and writes code that passes the transcript from one tool to the other inside the sandbox, so the transcript never enters context. The approved sandbox removes the main operational objection.",
+   "Incorrect: a subagent keeps the transcript out of the main agent, but the subagent itself still loads definitions and still passes the transcript through its own context twice, so total tokens barely change. Delegation fits verbose work whose detail the parent does not need."
+  ],
+  "ref": "https://www.anthropic.com/engineering/code-execution-with-mcp"
+ },
+ {
+  "id": "3.1.7-05",
+  "obj": "3.1.7",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Contoso Pharmaceuticals runs a regulatory-writing agent. At the start of every task, it loads 400 study protocols, about 800,000 tokens, plus a 3,000-token standard operating procedure (SOP) that governs every section the agent writes. A typical task cites two or three protocols. Reviewers find that the agent sometimes cites a protocol it was not asked about, and first-draft latency is too high. Each protocol has a stable file path and a one-line summary in an index.\n\nWhich two changes should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Package the SOP as an Agent Skill that loads when its description matches",
+   "Keep the protocols loaded and cache them so that repeated tasks cost less",
+   "Keep the SOP loaded in the system prompt at the start of every task",
+   "Give the agent the protocol index and a tool that reads a protocol by path",
+   "Keep the protocols loaded and enable compaction to summarize older turns"
+  ],
+  "answer": [
+   2,
+   3
+  ],
+  "explanation": "Context economics decide what to load up front. Small content that every step needs belongs in the initial context, while large collections that tasks touch selectively are better reached just in time through lightweight identifiers such as file paths and an index. Anthropic describes this hybrid in Claude Code, where CLAUDE.md files load up front and other files are found with glob and grep when needed.",
+  "rationale": [
+   "Incorrect: a Skill loads instructions on demand, which suits procedures that some tasks need. The SOP applies to every task, so the Skill would trigger every time and add a read step without saving any context.",
+   "Incorrect: caching lowers the cost and time-to-first-token of resending a stable prefix, but 800,000 tokens still occupy context on every task, and accuracy and recall degrade as context grows, which matches the wrong citations.",
+   "Correct: the SOP is small and governs every section, so every task needs it from the first step. Loading it up front costs about 3,000 tokens and saves a discovery round trip on each task, which is exactly when up-front loading wins.",
+   "Correct: just-in-time retrieval keeps lightweight identifiers, the index and file paths, in context and loads a protocol when the task needs it. The agent then reads two or three protocols instead of 400, which cuts latency and removes distracting protocols.",
+   "Incorrect: compaction summarizes earlier conversation so a session can continue past the context limit, but the protocols load at the start of each task, so compaction would blur the details the agent cites. It fits long-running sessions, not an oversized initial load."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "id": "3.1.7-06",
+  "obj": "3.1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Relecloud runs a telephone support agent for its broadband customers, and the agent must respond within 1.5 seconds per turn. A 2,000-token call-handling policy, which applies to every call from the first sentence, was recently moved from the system prompt into an Agent Skill. Since then, latency traces look like this:\n\n```text\nstep 1  model: read call-handling SKILL.md (bash)   0.9 s\nstep 2  model: reply to caller                       1.1 s\n        total before first reply                     2.0 s\n```\n\nContext usage barely changed, and the agent's other three Skills are triggered on fewer than 5 percent of calls.\n\nWhat should the architect change?",
+  "choices": [
+   "Shorten the call-handling Skill description so that Claude matches the Skill faster",
+   "Move the four Skills into the system prompt so that no Skill is read during a call",
+   "Put the call-handling policy behind tool search so Claude finds it with one search",
+   "Move the call-handling policy back into the system prompt and keep the other Skills"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Progressive discovery trades context for round trips. For a latency-bound workload, content that every call needs from the start should load up front, because each on-demand read is another model step before the user hears an answer. Keep progressive disclosure for content that only some calls need, such as rarely used Skills.",
+  "rationale": [
+   "Incorrect: a precise description helps Claude decide when to trigger a Skill, but the latency comes from the extra step spent reading SKILL.md, which remains however the description is worded. Tune descriptions when Skills trigger too rarely or too often.",
+   "Incorrect: loading the rarely used Skills up front removes reads that happen on fewer than 5 percent of calls while adding their tokens to every call. Progressive disclosure still pays off for content that most calls never need.",
+   "Incorrect: tool search defers tool definitions, not instructions, and a search would still add a step before the first reply. Tool search fits large tool catalogs where most tools are unused on a given turn.",
+   "Correct: a policy needed on every call, from the first sentence, costs about 2,000 tokens up front, while as a Skill it adds a read step to every call and breaks the 1.5-second budget. The rarely used Skills still save context by loading on demand."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "id": "3.1.7-07",
+  "obj": "3.1.7",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Bellows College built an analytics agent for its admissions office. Each morning the agent loads the full applicant and enrollment exports, about 2 million rows, into its context so that staff can ask ad hoc questions during the day. The exports no longer fit in the context window, and staff need exact figures, such as the number of applicants from a given district who completed financial aid forms.\n\nWhich approach should the architect choose?",
+  "choices": [
+   "Keep the exports in a database and give the agent query tools that return targeted results",
+   "Generate a nightly summary of the exports and load that summary into context each morning",
+   "Move the agent to a model with a larger context window so that the exports fit when loaded",
+   "Load the exports each morning and enable compaction so that older rows are summarized away"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Just-in-time context keeps lightweight identifiers, such as file paths, stored queries, and links, and loads data with tools when a step needs it. Anthropic notes that this is slower than reading pre-computed data, but it scales to data sets far larger than any context window and keeps each answer grounded in exact results, the way Claude Code analyzes large databases with targeted queries.",
+  "rationale": [
+   "Correct: just-in-time retrieval keeps references, such as table names and stored queries, and loads data at runtime. Targeted queries return exact counts without loading the full exports, the same way Claude Code analyzes large data with queries and commands instead of whole data objects.",
+   "Incorrect: a nightly summary fits in context and answers common questions quickly, but ad hoc questions need exact figures for combinations nobody predicted, which a summary does not contain. Pre-computed summaries fit fixed, recurring reports.",
+   "Incorrect: 2 million rows far exceeds even a 1M-token window, and recall degrades as context grows, so exact counts from a huge context would be unreliable. A larger window helps long documents that must be read closely in full.",
+   "Incorrect: compaction summarizes conversation history so a session can continue past the limit, so the exact rows that staff ask about would be summarized away. Compaction fits long agent sessions whose early detail is no longer needed."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "id": "3.1.8-01",
+  "obj": "3.1.8",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Alpine Ski House's booking assistant receives a surge of traffic on the morning that season passes go on sale. Its custom HTTP client calls the Messages API without the Anthropic SDK and retries every failed request after a fixed 1-second delay. Logs from the surge show:\n\n```text\n08:00:01 POST /v1/messages 429 rate_limit_error retry-after: 14\n08:00:02 POST /v1/messages 429 rate_limit_error retry-after: 13\n08:00:03 POST /v1/messages 429 rate_limit_error retry-after: 12\n```\n\nResponses must keep coming from the same model tier.\n\nWhich retry behavior should the team implement?",
+  "choices": [
+   "Keep the 1-second delay and raise the retry limit so that more requests eventually succeed",
+   "Retry each 429 at once against a different model tier, then switch back on the next request",
+   "Wait for the retry-after value, then back off exponentially with jitter up to a retry cap",
+   "Double the delay after each 429 from a 1-second start, with no jitter and no retry limit"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Rate-limit handling starts with the server's own signal. The API returns a 429 when a limit is exceeded and includes a retry-after header with the seconds to wait; the SDK honors it and otherwise uses exponential backoff, with a limited number of retries. Clients without the SDK should follow retry-after and x-should-retry themselves and add backoff, jitter, and a retry limit so that retries do not arrive in synchronized waves.",
+  "rationale": [
+   "Incorrect: more retries at 1-second intervals keep sending requests that the header says will fail, which adds load and spends capacity during the surge. Short fixed delays fit brief network blips, not rate limits that state a wait time.",
+   "Incorrect: rate limits are set per model class, so another tier might accept the request, but the stem requires responses from the same tier. Model-tier fallback fits capacity errors when a different tier is acceptable to the product.",
+   "Correct: a 429 with retry-after states how many seconds to wait, and earlier retries may fail. Honoring it, then backing off exponentially with jitter and a retry cap, stops the client from adding load during the surge. The SDK honors retry-after the same way by default.",
+   "Incorrect: exponential backoff is the right family, but this ignores the wait the header gives, synchronized clients without jitter retry together, and no retry limit lets requests spin without end. Pure backoff fits errors that carry no retry-after header."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "3.1.8-02",
+  "obj": "3.1.8",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Blue Yonder Airlines runs a rebooking assistant on the Opus tier during flight disruptions. In a recent storm, traces showed bursts of 529 overloaded_error responses that persisted after the SDK's automatic retries, while the organization's rate-limit headers showed ample headroom and there were no 429 responses. The product owner prefers Sonnet-tier answers during such incidents to error messages for stranded passengers, but wants Opus used again as soon as it is available.\n\nWhich control should the architect add?",
+  "choices": [
+   "After bounded retries fail with 529, resend that request to the Sonnet tier and keep Opus as primary",
+   "Request a higher usage tier so that the organization's Opus rate limits leave room for storm traffic",
+   "Switch the deployment's default model to Sonnet for the rest of the day after the first 529 response",
+   "Retry 529 responses on Opus with no retry limit until each request eventually receives a response"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Overload and rate limiting need different controls. A 529 overloaded_error means the API is temporarily overloaded by traffic across all users, so a higher usage tier or lower concurrency does not address it. For an API integration, a sound design is bounded retries followed by per-request routing to an acceptable fallback tier, returning to the primary model on the next request; Claude Code's error guidance makes the same move, suggesting a switch to another model because capacity is tracked per model.",
+  "rationale": [
+   "Correct: a 529 signals high traffic across all users, not the organization's limits, and Anthropic's Claude Code guidance notes that capacity is tracked per model, so another tier can often serve the request. Falling back per request after bounded retries, and trying Opus first next time, fits the product owner.",
+   "Incorrect: a higher usage tier raises the organization's rate limits, which helps with 429 responses, but the headers show headroom and the errors are 529 overloads, which are not your usage limit. Request a tier increase when 429s show that limits are binding.",
+   "Incorrect: switching the default to Sonnet for the day avoids the errors, but it keeps passengers on Sonnet long after Opus recovers, which the product owner rejects. A wholesale switch fits a planned migration, not a transient overload.",
+   "Incorrect: unlimited retries keep stranded passengers waiting with no answer while the overload lasts, and they add load to an overloaded model. Bounded retries with backoff fit short overloads, where a brief wait is acceptable to the user."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "3.1.8-03",
+  "obj": "3.1.8",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Lucerne Publishing runs a nightly job that tags its back catalog of articles. At 01:00 the job starts 3,000 agent runs at once, after a day with no traffic on that model. Each run is a tool-use loop of five to eight turns that calls internal services between turns, the tagging prompt was validated on the Sonnet tier and must stay on it, and the whole job must finish by 03:00. Logs from the first minutes show:\n\n```text\n01:00:04 429 rate_limit_error error_code=ramp_limit_exceeded retry-after: 6\n01:00:04 anthropic-ratelimit-input-tokens-remaining: 1840000\n01:00:05 retry 1 (immediate) -> 429 ramp_limit_exceeded\n01:00:05 retry 2 (immediate) -> 429 ramp_limit_exceeded\n```\n\nWhich two changes should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Request a higher usage tier so that the input-token rate limit is raised for the job",
+   "Start the job at a low request rate and raise it gradually, spreading runs evenly",
+   "Submit each turn of the runs through the Message Batches API to avoid ramp limits",
+   "Route ramp-limited requests to a second model tier until the first tier accepts them",
+   "Honor retry-after, then back off exponentially with jitter instead of retrying at once"
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Not every 429 is a rate limit. The API also enforces ramp limits on how quickly an organization's usage of a model can grow; these return rate_limit_error with the code ramp_limit_exceeded even when the per-minute limits have headroom. The documented response is to wait at least the retry-after value, hold traffic where requests succeed, increase by at most one step per minute, and start bulk jobs at a low, even rate.",
+  "rationale": [
+   "Incorrect: a higher tier raises rate limits, but the header shows 1840000 input tokens still available, so the rate limit is not binding. The error code names a ramp limit, which rises as successful usage grows, one step per minute, rather than with a tier change.",
+   "Correct: a ramp limit caps how fast usage on a model can grow, and a burst after an idle day exceeds it despite rate-limit headroom, as the remaining-tokens header shows. Starting low, spreading runs evenly, and adding at most one step per minute lets the limit rise with successful traffic.",
+   "Incorrect: the Message Batches API is not subject to ramp limits, but each run needs five to eight sequential turns with internal calls between them, and a batch can take up to 24 hours, so the job could not reliably finish by 03:00. Batches fit single-turn bulk work.",
+   "Incorrect: each model has its own limits, so another tier could absorb some traffic, but the tagging prompt was validated on the Sonnet tier and must stay on it. Tier fallback fits capacity errors where a different tier is acceptable to the workload.",
+   "Correct: the immediate retries arrive before the 6 seconds the header gives and fail again, adding to the burst. Waiting for retry-after and then backing off exponentially with jitter spreads retries out so that they stop competing with new traffic."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "3.1.8-04",
+  "obj": "3.1.8",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Fabrikam, Inc. generates long due-diligence reports with the Opus tier. Its service uses its own HTTP client to send non-streaming Messages API requests with a large max_tokens value through a corporate egress proxy. Some requests fail like this:\n\n```text\n14:20:03 POST /v1/messages (stream=false, max_tokens=64000) sent\n14:27:41 connection closed by peer, no response received\n14:27:41 retry 1 sent (same request)\n14:35:19 connection closed by peer, no response received\n```\n\nThe network team confirms that the proxy closes connections that carry no data for several minutes. Reports must stay full length and on the Opus tier.\n\nWhat should the team change?",
+  "choices": [
+   "Raise the client timeout to 30 minutes and allow two more retries per request",
+   "Lower max_tokens to 8,000 so that each request finishes before the proxy cutoff",
+   "Fall back to the Haiku tier when a request has not returned after five minutes",
+   "Send the requests with streaming and assemble the final message from the events"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Long requests need a transport that tolerates real networks. The API documentation recommends the streaming Messages API or the Message Batches API for long-running requests, warns against a large max_tokens without them because some networks drop idle connections, and notes that TCP keep-alive can help direct integrations. Retrying a request that failed for this reason only repeats the failure.",
+  "rationale": [
+   "Incorrect: a longer client timeout does not help when the proxy, not the client, closes the idle connection, and each retry repeats the same multi-minute generation and fails the same way. Longer timeouts fit slow responses on networks that keep idle connections open.",
+   "Incorrect: a smaller max_tokens shortens generation, but the reports must stay full length, so the output would be cut off. Lowering max_tokens fits workloads whose real outputs are short and whose limit was set far too high.",
+   "Incorrect: a faster tier may finish before the cutoff, but the reports must stay on the Opus tier, and switching after five minutes throws away work already done. Tier fallback fits capacity errors where another tier is acceptable.",
+   "Correct: streaming sends events as tokens are generated, so the connection carries data and the proxy does not treat it as idle. The documentation recommends streaming or batches for long requests and warns that networks can drop idle connections; the SDK can also assemble the final message."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "3.1.8-05",
+  "obj": "3.1.8",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Consolidated Messenger runs a dispatch agent on the Sonnet tier that books courier pickups for business customers. Each dispatch task takes several turns, and its book_pickup tool reserves a courier and notifies the courier and the customer at once. When a Sonnet request still fails with 529 after the SDK's retries, a fallback handler restarts the whole task from its first turn on the Haiku tier. The book_pickup tool already sends the courier network an idempotency key, which the tool generates with uuid4() on each call. Some customers now receive two couriers for one order:\n\n```text\ntask 7781 turn 1 sonnet  read_order(order_id=A-5512)                -> ok\ntask 7781 turn 2 sonnet  book_pickup(order_id=A-5512, key=3f9c0e1a) -> pickup P-901\ntask 7781 turn 3 sonnet  529 overloaded_error after 2 SDK retries\ntask 7781 fallback       restart task on haiku from turn 1\ntask 7781 turn 1 haiku   read_order(order_id=A-5512)                -> ok\ntask 7781 turn 2 haiku   book_pickup(order_id=A-5512, key=a71e44b2) -> pickup P-917\n```\n\nThe product owner wants to keep the Haiku fallback, and the courier network charges a fee for every cancelled pickup.\n\nWhich two changes should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Derive the book_pickup idempotency key from the order ID instead of a new random value per call",
+   "Continue the failed task on Haiku from its saved messages, including completed tool results",
+   "Cancel any pickup that the failed run booked before the fallback restarts the task on Haiku",
+   "Switch to Haiku on the first 529, without SDK retries, so that tasks reach the fallback sooner",
+   "Remove the fallback and send tasks that end in a 529 to a dispatcher for manual booking"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Fallback routing is a retry by another name: if the fallback re-runs work that already had side effects, it duplicates them. Two controls prevent that. The fallback should continue from the saved state of the task instead of restarting it, and each side-effecting tool should be idempotent with a key derived from the business operation, such as the order ID, so that any replay returns the original result instead of acting twice.",
+  "rationale": [
+   "Correct: a key generated with uuid4() on every call is new on each replay, so the courier network treats the restarted booking as a different request. A key derived from the order ID stays the same across retries, restarts, and fallbacks, so the network returns pickup P-901 instead of booking a second courier.",
+   "Correct: restarting from turn 1 repeats steps that already had side effects. Sending the saved conversation, with the completed book_pickup call and its result, to the Haiku tier lets the fallback continue at the failed turn, so finished steps are not run again and the task does not redo its work.",
+   "Incorrect: a compensating cancellation undoes the extra booking only after the fact: the courier and customer are notified twice, and every cancellation costs a fee, which the stem rules out. Compensation fits side effects that cannot carry an idempotency key and are cheap to reverse.",
+   "Incorrect: falling back on the first 529 shortens the wait during overloads, but the handler still restarts the task, so any pickup booked before the switch is booked again. An earlier fallback fits latency-sensitive tasks whose completed steps have no side effects.",
+   "Incorrect: removing the fallback ends the duplicate bookings, but it breaks the product owner's requirement to keep the Haiku fallback and turns every overload into manual work. Manual handling fits rare failures where an automated fallback is not acceptable."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "3.1.8-06",
+  "obj": "3.1.8",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Litware, Inc. calls the Messages API through its own HTTP client instead of the Anthropic SDK. The client retries every non-2xx response five times with exponential backoff. Logs show that 400 invalid_request_error and 413 request_too_large responses are retried five times each and fail every time, while occasional 500 api_error responses usually succeed on the first retry.\n\nWhich retry policy should the team adopt?",
+  "choices": [
+   "Retry every 4xx response with backoff, and surface 5xx responses to the caller without a retry",
+   "Retry 408, 409, 429, 5xx, and connection errors, honor x-should-retry and retry-after, cap the count",
+   "Retry every non-2xx response, but lower the retry count from five attempts to two per request",
+   "Retry no responses in the client, and let each calling service decide whether to resubmit the request"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A retry policy should be selective. The Anthropic SDK retries connection errors, timeouts, and 408, 409, 429, and 500-and-above statuses, follows the x-should-retry header when present, waits as long as retry-after says, and otherwise backs off exponentially, with two retries by default. Validation and size errors such as 400 and 413 need a changed request, not another attempt.",
+  "rationale": [
+   "Incorrect: most 4xx errors, such as an invalid request or an oversized payload, fail again unchanged, while 500-level errors such as api_error are often transient. This inverts the right policy; among 4xx codes, retries fit 408, 409, and 429.",
+   "Correct: this mirrors the SDK's documented retry policy. A 400 or 413 fails the same way until the request changes, while connection errors, timeouts, 408, 409, 429, and 500-level errors are treated as retryable. The x-should-retry and retry-after headers, when present, override the defaults.",
+   "Incorrect: fewer retries waste less time on 400 and 413 errors, but they still resend requests that cannot succeed, and they cut the attempts left for transient 500 and 429 responses. A uniform count fits clients that first classify which errors are retryable.",
+   "Incorrect: pushing every retry to callers avoids wasted attempts, but it turns brief 500 errors that usually clear on the first retry into user-facing failures. Disabling client retries fits a caller that already implements its own retry policy."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "3.1.8-07",
+  "obj": "3.1.8",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Tailspin Toys' order-support agent stopped answering on the evening of 28 November. Its retry wrapper has been retrying 429 responses with exponential backoff for six hours. A sample of the responses shows:\n\n```text\nHTTP/1.1 429\n(no retry-after header)\n{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\n \"message\":\"You have reached your API usage limits: ...\",\n \"details\":{\"error_code\":\"enforced_spend_limit_reached\"}}}\n```\n\nWhich control should the architect add to the wrapper?",
+  "choices": [
+   "Extend the backoff ceiling to one hour so retries continue with less load until the limit resets",
+   "Stop retrying when a response carries this error code, and alert the platform owner",
+   "Route requests that receive this 429 to the Haiku tier, which has its own rate limit allocation",
+   "Halve the agent's concurrency so that fewer requests are in flight when the limit next resets"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The same 429 status can mean different things. A rate limit or ramp limit clears within seconds or minutes and carries a retry-after header, while the monthly spend cap returns rate_limit_error with the code enforced_spend_limit_reached and no retry-after, and keeps failing until access resumes or a higher limit is granted. Handlers should check the error code and stop retrying the spend cap.",
+  "rationale": [
+   "Incorrect: a longer backoff reduces load, but the spend cap holds until the start of the next month unless a higher limit is granted, so the agent stays down while retries continue. Long backoff ceilings fit rate limits that clear within minutes.",
+   "Correct: a 429 with the enforced_spend_limit_reached code and no retry-after header means the organization reached its monthly spend cap. Retrying fails until access resumes or the limit is raised, so the wrapper should stop and escalate to someone who can request a higher limit.",
+   "Incorrect: separate per-model rate limits help when one model's rate limit is exhausted, but the spend cap pauses the organization's API usage as a whole, so another tier fails the same way. Tier routing fits model-specific capacity errors.",
+   "Incorrect: lower concurrency helps when bursts exceed per-minute rate limits, but this error is a monthly spend cap, which fewer concurrent requests do not clear. Concurrency limits fit 429 responses that carry a retry-after header."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "3.1.8-08",
+  "obj": "3.1.8",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Margie's Travel serves European customers through Claude Models on Google Cloud (Google managed), using a single-region endpoint in europe-west1. Its compliance policy requires that inference for these customers stay inside the European Union. During the Friday evening booking peak, requests fail with capacity errors for up to 20 minutes, and retries with backoff against the same endpoint do not recover in time for customers waiting in chat. The assistant's prompts were certified on one specific model, which must not change, and that model is available on the regional, multi-region, and global endpoint types.\n\nWhich change should the architect make?",
+  "choices": [
+   "Switch to the global endpoint so that requests can go to any region worldwide with capacity",
+   "Add a fallback to a Haiku-tier model on the europe-west1 endpoint during capacity errors",
+   "Switch to the eu multi-region endpoint so that requests can go to any EU region with capacity",
+   "Raise the retry limit against europe-west1 to ten attempts with exponential backoff and jitter"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Fallback routing can move a request to another model tier, another region, or another surface, but each option must respect the binding constraints. On Claude Models on Google Cloud (Google managed), a global endpoint routes to any region with capacity, a multi-region endpoint routes within the US or the EU, and a regional endpoint stays in one region. When residency is bounded to a geography rather than one region, a multi-region endpoint widens the capacity pool without crossing the boundary.",
+  "rationale": [
+   "Incorrect: the global endpoint offers the most availability by routing to any region with capacity, but that can place inference outside the EU, which the compliance policy forbids. Choose the global endpoint when data residency is flexible.",
+   "Incorrect: a different tier can absorb load when one model is short of capacity, but the prompts were certified on one model that must not change. Model-tier fallback fits products that accept another tier's answers during incidents.",
+   "Correct: the eu multi-region endpoint sends requests to any EU region with available capacity, which gives higher availability than one region while keeping inference inside the EU. The certified model stays in use, so the certification still holds.",
+   "Incorrect: more retries with backoff and jitter help with brief capacity dips, but these shortages last up to 20 minutes, so customers in chat would still wait far too long. Longer retry schedules fit background work with no waiting user."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed"
+ }
+]
