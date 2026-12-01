@@ -1,0 +1,593 @@
+[
+ {
+  "id": "6.1.1-01",
+  "obj": "6.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Relecloud runs a customer-facing support assistant on the Sonnet tier. Finance asks the platform team for the largest cost reduction that leaves the model tier and the interactive experience unchanged. A review of sampled answers shows that most of them restate the question and end with a standard list of next steps that users skip. Usage for an average day, with relative prices per token:\n\n```\ntoken type             tokens per day   relative price per token\nuncached input           40 million            1.0\ncache write (5 min)      10 million            1.25\ncache read              400 million            0.1\noutput                   30 million            5.0\n```\n\nWhich change should the team make first?",
+  "choices": [
+   "Shorten the cached system prompt, because cache reads are 400 million of the 480 million tokens per day and are therefore the largest part of the bill.",
+   "Switch the cached prefix to the 1-hour cache duration, because fewer cache writes remove the 1.25 premium that is paid on 10 million tokens per day.",
+   "Instruct the model to drop the restatement and the closing list, because output tokens are about 62% of the cost at five times the input price.",
+   "Move the assistant to the Message Batches API, because the 50 percent discount applies to each token type and halves the bill without a prompt change."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A cost model multiplies each token type by its price; token volume alone misleads. Output tokens cost five times the base input price and cache reads a tenth of it or less, depending on the model, so a small output volume can dominate a bill that is mostly cache reads by count. Weight the usage first, then optimize the largest weighted term.",
+  "rationale": [
+   "Incorrect: Cache reads are 83% of the tokens but cost 400 x 0.1 = 40 units of a total of 242.5, about 16%. A shorter prefix helps when uncached input or cache writes dominate. Here even halving the cached prompt saves about 8% of the bill.",
+   "Incorrect: The 1-hour duration suits prefixes that are reused less often than every 5 minutes. Cache writes are 12.5 of 242.5 units, about 5% of the cost, and a 1-hour write costs 2.0 where a 5-minute write costs 1.25, so the possible saving is small.",
+   "Correct: Weighted by price, output is 30 x 5 = 150 of 242.5 units, about 62% of the cost. The review shows that part of each answer is text users skip, so asking for the answer that is read cuts the largest cost term without a change of tier or experience.",
+   "Incorrect: The batch discount of 50 percent fits work where nobody waits for a single response, such as evaluations and backfills. This assistant answers customers interactively, and batch results can take up to 24 hours, so the stated constraint rules it out."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "id": "6.1.1-02",
+  "obj": "6.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Lamna Healthcare Company re-codes 400,000 archived discharge summaries each weekend with the Opus tier through the synchronous Messages API, using 32 workers. Each request holds a different summary and a 300-token instruction. The coding team needs the results by Wednesday, and no person or system waits on an individual response. Finance asks for a cost reduction of at least 40%. In evaluation, the Sonnet tier and lower effort levels both fell below the accuracy bar for this task.\n\nWhich change should the platform team make?",
+  "choices": [
+   "Submit the requests through the Message Batches API, because the job tolerates asynchronous results and batch usage costs half the standard price.",
+   "Add a cache breakpoint after the 300-token instruction, because the instruction repeats in each request and cache reads cost a fraction of the input price.",
+   "Route the summaries to the Sonnet tier, because most archived summaries are routine and the smaller tier has a lower price for input and output tokens.",
+   "Enable fast mode for the weekend job, because higher output speed shortens each request and lets fewer workers finish the same volume by Wednesday."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The Message Batches API processes requests asynchronously at 50 percent of the standard price for input and output tokens. Most batches finish within an hour and a batch expires after 24 hours, so it fits bulk work with a deadline of days and no waiting user. It changes neither the model nor the prompt, so quality is unaffected.",
+  "rationale": [
+   "Correct: Nobody waits on a single response and the deadline is days away, so asynchronous processing fits. Batch usage is charged at 50 percent of standard prices for input and output, which meets the 40% goal with the same model, effort and prompt.",
+   "Incorrect: Caching pays off for a long shared prefix. A 300-token instruction is below the minimum cacheable length, and the summaries that make up almost the whole request differ per request, so the saving cannot come near 40%.",
+   "Incorrect: A smaller tier is the right move when it passes evaluation for the task. The stem states that Sonnet fell below the accuracy bar here, so the lower price would be bought with coding errors that the team has already ruled out.",
+   "Incorrect: Fast mode raises output speed at premium pricing and suits latency-critical interactive work. This job has days of slack and a cost goal, so a higher price per token moves the bill in the wrong direction. It is also not available in batches."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "6.1.1-03",
+  "obj": "6.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. offers a document assistant to 14 enterprise customers. The customers share one workspace and one API key, and a nightly job combines the Usage and Cost Analytics API with the request log of the application to attribute spend. The incident review of last weekend states:\n\n```\nFri 18:10  customer C-07 starts a bulk import that calls the assistant in a loop\nSat 03:00  nightly cost job runs; usage data for Friday evening has not arrived yet\nSun 03:00  nightly cost job flags C-07 at 310% of its monthly budget; nobody is on call\nMon 08:30  import stopped by hand; C-07 has used 41% of the monthly spend limit of the organization\n```\n\nThe contracts give each customer a fixed monthly budget, and one customer must not be able to consume the budget of another. Which change should the platform team make?",
+  "choices": [
+   "Run the cost job each hour and page the on-call engineer at 80% of a customer budget, because faster detection shortens the time in which a loop can spend.",
+   "Lower the monthly spend limit of the organization to the sum of the customer budgets, because the API then rejects requests once that total is reached.",
+   "Set a lower limit for input tokens per minute on the shared workspace, because a rate limit slows a runaway loop and protects the other customers.",
+   "Give each customer a workspace with its own API key and a monthly workspace spend limit, because the API then stops that customer at its own budget."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Workspaces separate usage inside one organization: a key scoped to a workspace runs its requests there, usage and cost are reported per workspace, and each workspace can have its own monthly spend limit below the organization limit. A spend limit is enforced by the API; reporting only detects overspend afterwards, and usage data can lag by hours.",
+  "rationale": [
+   "Incorrect: Alerting detects overspend and is useful next to a hard limit. Usage data typically refreshes within 4 hours and can take up to 24, as the Saturday run shows, and an alert still needs a person to act. The contract requires a cap that holds without one.",
+   "Incorrect: An organization limit caps total spend and fits a single product budget. It stops every customer at the same moment and does nothing to keep C-07 from using the share of the other 13, which is the failure in the timeline.",
+   "Incorrect: A workspace rate limit caps tokens per minute and protects shared throughput. It slows a loop but sets no monthly ceiling, and on a shared workspace it throttles the other customers as well, so budgets still mix.",
+   "Correct: With a workspace per customer, each key runs in one workspace, cost is attributed per workspace without the request log, and the monthly workspace spend limit makes the API reject requests of that customer at its budget while the others continue."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "id": "6.1.1-04",
+  "obj": "6.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank runs an advisor assistant in which each conversation carries a 38,000-token policy prefix that is specific to the client and a growing history. To cut cost, the team added a classifier that selects the Haiku or the Sonnet tier for each turn. Two weeks later the cost per conversation is higher than before:\n\n```\n                                    all turns on Sonnet   per-turn routing\nturns served by Haiku                       0%                  58%\ncache-read share of input tokens           88%                  31%\ncost per conversation (index)              100                  117\ncache diagnostics on sampled turns     no divergence        cache_miss_reason type model_changed on 64% of turns\n```\n\nEvaluation shows that Haiku meets the quality bar for conversations that the classifier labels as routine at the first turn. Which change should the team make?",
+  "choices": [
+   "Switch the policy prefix to the 1-hour cache duration, because the lower read share shows that cache entries expire between the turns of a conversation.",
+   "Select the tier once at the first turn and keep it for the conversation, because the cache is per model and a switch makes the prefix a cache miss.",
+   "Raise the classifier threshold so that more turns go to Haiku, because a larger share of turns at the lower price offsets the cost of the cache misses.",
+   "Move the cache breakpoint from the last message to the end of the policy prefix, because a shorter cached span is rewritten at a lower cost after a miss."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A cached prefix belongs to the model that wrote it, so a router, A/B test or fallback that changes the model inside a conversation turns cache reads into writes. Cache diagnostics compares a request with the previous one and names the first divergence; model_changed means the fix is to hold the model constant within a cached conversation and to route at the conversation level.",
+  "rationale": [
+   "Incorrect: The 1-hour duration helps when identical requests arrive more than 5 minutes apart. Diagnostics reports model_changed on 64% of turns, which is a changed request and not an expired entry, so a longer lifetime leaves most of the misses in place.",
+   "Correct: The read share fell from 88% to 31% and diagnostics names model_changed. Routing once per conversation keeps the model constant, so the 38,000-token prefix is read from the cache again, and the routine conversations still run on the cheaper tier.",
+   "Incorrect: A higher Haiku share lowers cost when turns are independent. Here turns still alternate between tiers inside a conversation, so the misses continue, and Haiku is only shown to meet the bar for conversations labeled routine.",
+   "Incorrect: A breakpoint at the end of a static prefix suits a prompt whose tail varies. The divergence is the model, which invalidates the whole prefix, and the growing history would then be billed uncached on each turn."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"
+ },
+ {
+  "id": "6.1.1-05",
+  "obj": "6.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Humongous Insurance runs an underwriting assistant. Each underwriter works on one product line, and each request for a product line starts with the same 20,000-token rulebook, cached with the 5-minute duration. The team measured the gap between consecutive requests that share a rulebook:\n\n```\ngap since the previous request with the same rulebook   share of requests\nunder 5 minutes                                               55%\n5 to 60 minutes                                               40%\nover 60 minutes                                                5%\n\nrelative price per rulebook token: uncached 1.0, 5-minute write 1.25, 1-hour write 2.0, cache read 0.1\n```\n\nA cache read refreshes the lifetime of the entry at no extra charge. Which change should the team make to lower the cost of the rulebook tokens?",
+  "choices": [
+   "Use the 1-hour cache duration, because 95% of requests then read the rulebook at 0.1 and the average price per token falls from 0.62 to 0.20.",
+   "Keep the 5-minute duration, because a 1-hour write costs 2.0 where a 5-minute write costs 1.25, and 55% of requests already arrive inside the lifetime.",
+   "Remove the cache breakpoint from the rulebook, because 45% of requests pay the 1.25 write premium and this outweighs the saving on the other 55%.",
+   "Send a pre-warming request at the start of each shift, because the first request after an idle period then reads the rulebook where it now writes it."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The cache duration is an economic choice: a 5-minute write costs 1.25 times the base input price, a 1-hour write 2 times, and a read 0.1 times on most models. Compute the expected price per token from the distribution of gaps between requests. When a meaningful share of gaps falls between 5 minutes and an hour, the 1-hour duration wins despite the higher write price.",
+  "rationale": [
+   "Correct: With 5 minutes the average is 0.55 x 0.1 + 0.45 x 1.25 = 0.62 per token. With 1 hour, 95% of requests read and 5% write: 0.95 x 0.1 + 0.05 x 2.0 = 0.20. The 40% of requests with a gap of 5 to 60 minutes turn from writes into reads.",
+   "Incorrect: The 5-minute duration is right when a prefix is reused at a cadence under 5 minutes, since each read refreshes it for free. Here 40% of requests fall between 5 and 60 minutes and pay 1.25 each time, which gives 0.62 per token against 0.20.",
+   "Incorrect: Dropping the cache is right only when the average cached price exceeds the uncached price of 1.0. Even with 45% writes the current average is 0.62, so the cache already saves 38%, and removing it raises the cost of the rulebook.",
+   "Incorrect: Pre-warming moves a cache write ahead of the first user request and targets time to first token. The write is still paid, and the entry still expires after 5 idle minutes, so the 45% of requests that arrive later keep paying 1.25."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/pricing"
+ },
+ {
+  "id": "6.1.1-06",
+  "obj": "6.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Fabrikam, Inc. runs a helpdesk assistant for its enterprise customers on the Sonnet tier, already at the lowest effort level that passed evaluation. A ticket-type field that customers select in the form identifies the request class. The team evaluated the Haiku tier on 2,000 graded tickets per class against a quality bar of 97% for each class:\n\n```\nrequest class           share of traffic   pass rate Haiku   pass rate Sonnet\naccess and passwords          46%               98.9%             99.1%\ninvoice status                31%               97.8%             98.2%\ncontract disputes             18%               81.0%             97.6%\nsecurity incidents             5%               74.2%             97.9%\n```\n\nThe failures on Haiku were found by human graders; no automated check detects a wrong answer for disputes or incidents. Which change should the team make to lower cost?",
+  "choices": [
+   "Move each class to Haiku, because the pass rate weighted by traffic share is about 94% and the two weak classes are less than a quarter of the volume.",
+   "Route access and invoice tickets to Haiku by the ticket-type field and keep the rest on Sonnet, because both pass the bar and are 77% of traffic.",
+   "Send each ticket to Haiku first and escalate to Sonnet when the answer is wrong, because the two weak classes then pay for Sonnet in a minority of cases.",
+   "Keep each class on Sonnet and lower the effort level one more step, because effort reduces tokens on each ticket without a per-class routing rule."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Routing classifies a request and sends it to the handler that fits: easy, common requests to a smaller and cheaper model, hard ones to a more capable model. The routing rule needs a signal that is known before the call and evaluation evidence per class. A cascade that escalates after the fact needs a reliable failure signal instead.",
+  "rationale": [
+   "Incorrect: Moving everything to the smaller tier is right when each class passes on it. The bar applies per class, and disputes at 81.0% and incidents at 74.2% fail it; the blended figure of about 94% hides those failures and is itself below 97%.",
+   "Correct: Access and invoice tickets pass the 97% bar on Haiku (98.9% and 97.8%) and together are 77% of traffic. The ticket-type field is known before the call, so a rule can route them, while disputes and incidents stay on the tier that passes.",
+   "Incorrect: A cascade fits when a cheap check can tell that the first answer failed. The stem states that no automated check detects wrong answers for disputes and incidents, so wrong Haiku answers would be delivered to customers without an escalation.",
+   "Incorrect: Lower effort is often a better lever than a model switch when quality holds. The assistant already runs at the lowest effort level that passed evaluation, so one more step is known to fail the bar on the current tier."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "6.1.1-07",
+  "obj": "6.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Consolidated Messenger runs a dispatch agent with 24,000 tokens of tool definitions and instructions ahead of the conversation. Requests use automatic caching and include cache diagnostics. After gateway release 4.2 the cost per session rose by 60%:\n\n```\nperiod      cache-read share of input tokens\nMon-Wed            86%\nThu-Fri            12%      (release 4.2 deployed Thu 09:10)\n\nsampled second turn of a session on Friday, 40 seconds after the first turn:\nusage         input_tokens 310, cache_creation_input_tokens 23900, cache_read_input_tokens 0\ndiagnostics   cache_miss_reason: {\"type\": \"tools_changed\", \"cache_missed_input_tokens\": 24100}\n\nrelease 4.2   (a) tool definitions are merged from three MCP servers at request time\n              (b) A/B test of a shorter greeting in the first user message for 5% of sessions\n```\n\nWhich change should the team make?",
+  "choices": [
+   "End the greeting test, because an edit to the first user message changes the prefix of each later turn and forces the history to be written again.",
+   "Switch to the 1-hour cache duration, because the drop in the read share shows that entries now expire before the next turn of a session arrives.",
+   "Replace automatic caching with a breakpoint at the end of the system prompt, because the instructions then stay cached when the tool list differs.",
+   "Emit the merged tool list in a fixed order with stable key order, because tools open the prefix and a list that differs invalidates what follows."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A cache prefix is built in the order tools, system, messages, and it hits only when that prefix is identical to a recent request. Cache diagnostics compares consecutive requests and reports the first point of divergence. A tools_changed result points to tools that were added, removed, reordered or serialized differently between turns; the fix is the same tool list in a fixed order on each turn.",
+  "rationale": [
+   "Incorrect: An edit to an early message invalidates the cached messages after it when it changes between the turns of a session. The greeting is fixed within a session, the test covers 5% of sessions against a drop from 86% to 12%, and diagnostics names the tools, not the messages.",
+   "Incorrect: A longer lifetime helps when identical requests arrive more than 5 minutes apart. The sampled turn came 40 seconds after the first and still read nothing, and diagnostics reports a changed request, so expiry is not the cause.",
+   "Incorrect: An explicit breakpoint at the end of the system prompt helps when only the messages vary. Tools come before the system prompt in the prefix, so a tool list that differs between turns invalidates the system prompt as well.",
+   "Correct: Diagnostics reports tools_changed with about 24,000 missed tokens, and release 4.2 assembles the tool list at request time. A deterministic order and serialization makes the tools identical on each turn, so the 24,000-token prefix is read again."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics"
+ },
+ {
+  "id": "6.1.1-08",
+  "obj": "6.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A tax authority screens 80,000 filings each night with the Message Batches API. Each request starts with the same 30,000-token rule set, marked with a 5-minute cache breakpoint, followed by one filing of about 1,500 tokens. The whole batch is submitted in one call at 22:00 and usually ends between 22:40 and 23:30. The cost report for last night shows that 34% of the rule-set tokens were billed as cache reads and 66% as cache writes. The results are needed by 06:00.\n\nWhich two changes should the team make to raise the cache-read share? Each correct answer presents part of the solution.",
+  "choices": [
+   "Add a second cache breakpoint after the filing text of each request, because more cached blocks raise the share of input tokens that are read from the cache.",
+   "Mark the rule set with the 1-hour cache duration, because a batch often runs longer than 5 minutes and entries expire while requests are still waiting.",
+   "Add a request with max_tokens set to 0 as the first entry of the batch, because a pre-warming request writes the rule set before the other requests run.",
+   "Submit one request that writes the rule set, wait until it has ended, and then submit the rest, because the requests of a batch run concurrently in any order.",
+   "Place the filing text ahead of the rule set in each request, because the varying part is then processed first and the shared part is reused afterwards."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Batch and cache discounts stack, but cache hits in a batch are best-effort because requests run concurrently and in any order, and a cache entry becomes available only after the first response that writes it has started. Two documented measures raise the hit rate: the 1-hour duration, since batches commonly take 5 minutes to an hour, and writing the shared prefix with a single request before submitting the rest.",
+  "rationale": [
+   "Incorrect: More breakpoints help when several stable segments change at different rates. Each filing is unique, so a breakpoint after it writes an entry that no other request reads and adds a write premium on 1,500 more tokens per request.",
+   "Correct: The batch runs for 40 to 90 minutes, far longer than the 5-minute lifetime, so entries can expire between requests. The 1-hour duration keeps the rule set available for the whole run, and the batch discount still applies to the cache prices.",
+   "Incorrect: Pre-warming with max_tokens 0 fits synchronous traffic, where it writes a prefix before the first user request. It is not supported inside a batch and returns a validation error, and order inside a batch is not guaranteed in any case.",
+   "Correct: Requests of one batch run concurrently and in any order, so many of them start before any entry exists and each writes the rule set. One seeding request that completes first lets the remaining requests find the entry; the 06:00 deadline leaves room.",
+   "Incorrect: Varying content belongs after the shared content. A cache hit requires an identical prefix up to the breakpoint, so a different filing at the start of each request would make the rule set a miss in every request of the batch."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "6.1.1-09",
+  "obj": "6.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Northwind Traders checks supplier contracts with a cascade: each contract goes to the Haiku tier first, a rule-based validator checks the result, and a failed check sends the contract to the Opus tier. An audit confirmed that 96% of the results that the validator rejected were wrong. The contract type is known from a metadata field before the first call. Measured over 30 days, with the average cost of one Opus call set to 100 and one Haiku call at 30:\n\n```\ncontract type            share of volume   escalation rate to Opus\nsimple amendments             50%                  6%\nstandard reviews              30%                 45%\ncross-border contracts        20%                 88%\n```\n\nThe team wants the lowest cost without a loss of quality in the results. Which change should the team make?",
+  "choices": [
+   "Remove the cascade and send each contract to Opus, because an escalated contract pays for both tiers and the average escalation rate is about a third.",
+   "Send cross-border contracts directly to Opus and keep the cascade for the other types, because at 88% escalation the cascade costs 118 against 100.",
+   "Send standard reviews and cross-border contracts directly to Opus, because at 45% escalation nearly half of the standard reviews pay for both tiers.",
+   "Loosen the validator for cross-border contracts until fewer than 70% escalate, because below that rate the cascade is cheaper than a direct Opus call."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A cascade pays for the small tier on each request and for the large tier on each escalation, so its expected cost is the small-tier cost plus the escalation rate times the large-tier cost. It beats a direct call only below a break-even escalation rate, here (100 - 30) / 100 = 70%. Compute it per request class: a cascade that pays off on average can still lose money on one class, and each escalation also adds latency.",
+  "rationale": [
+   "Incorrect: Dropping a cascade is right when escalations are the rule. Here the cascade costs 36 for amendments, 75 for standard reviews and 118 for cross-border contracts, a weighted 64.1 against 100 for Opus on everything, so it still saves about a third overall.",
+   "Correct: Cascade cost is 30 plus the escalation rate times 100: 36, 75 and 118 per type. Only cross-border contracts exceed the direct cost of 100. Sending them straight to Opus lowers the weighted cost from 64.1 to 60.5, and the metadata field makes that routing possible.",
+   "Incorrect: Direct routing pays off above the break-even rate of 70%. Standard reviews escalate at 45% and cost 75 in the cascade against 100 direct, so moving them as well raises the weighted cost to 68.0, which is worse than the current 64.1.",
+   "Incorrect: Tuning a validator fits when it rejects good results. The audit found 96% of rejected results wrong, so a looser check would pass wrong cross-border results to users. That lowers quality, which the team ruled out, to gain a few cost points."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+ },
+ {
+  "id": "6.1.1-10",
+  "obj": "6.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Adatum Corporation gives each customer of its contract assistant a workspace with a monthly workspace spend limit that equals the budget in the contract. On the 24th, customer T-118 reports that the assistant shows \"temporary error, please retry\" on each request. The gateway log for that customer:\n\n```\nPOST /v1/messages   workspace of customer T-118\nHTTP 400   error.type = invalid_request_error\nmessage    \"You have reached your specified workspace API usage limits. ...\"\nheaders    no retry-after header\ngateway    attempt 1 of 6 (backoff 2 s) ... attempt 6 of 6 (backoff 64 s) -> \"temporary error, please retry\"\nmonth to date for this workspace: 103.1% of the limit; a Message Batches job of 60,000 requests ended on the 23rd\n```\n\nOther customers are not affected. Which two changes should the platform team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Treat this error in the gateway as an exhausted budget, stop the retries and tell the customer so, because retries fail until the limit is raised or access resumes.",
+   "Honor the retry-after header and extend the backoff to ten attempts, because the usage limit is a rate limit that refills while the gateway waits between attempts.",
+   "Send the requests of the customer through the default workspace once its limit is reached, because that usage is not counted against the workspace of the customer.",
+   "Set each workspace limit somewhat below the budget in the contract, because a batch can run slightly past the configured limit before the workspace is stopped.",
+   "Request a higher usage tier for the organization, because the error shows that the organization has crossed the monthly spend cap that belongs to its tier."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "When usage reaches a spend limit that you set, the API returns HTTP 400 with an invalid_request_error whose message names the specified (workspace) usage limits and states when access resumes. It is not a rate limit, and retrying cannot succeed until the limit is raised or access resumes. Batches run with high concurrency and can go slightly over a workspace spend limit, so leave headroom.",
+  "rationale": [
+   "Correct: The 400 with the workspace usage limit message means the customer budget is spent. Retries cannot succeed until the limit is raised or access resumes, so the gateway should stop after one attempt and show a clear budget message, not a transient error.",
+   "Incorrect: Backoff with retry-after fits a 429 rate limit, where capacity is replenished continuously. The log shows a 400 without a retry-after header and a spend-limit message, so ten attempts only delay the same failure and keep the customer waiting.",
+   "Incorrect: Moving traffic to another workspace would restore service, and it is how a deliberate overflow pool could work. Here the limit equals the contract budget, so this spends past the contract and mixes the customer's cost into another workspace.",
+   "Correct: The workspace stands at 103.1% after a large batch. Because of high throughput and concurrent processing, batches can go slightly over a workspace spend limit, so a limit set exactly at the contract budget lets spend exceed it. Headroom keeps it inside.",
+   "Incorrect: A tier increase is the remedy when the organization reaches the spend cap of its tier, which returns a 429 rate_limit_error. The log shows the 400 for a limit the team set on one workspace, and the other customers still work."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "6.1.1-11",
+  "obj": "6.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Litware, Inc. runs two request classes on the Sonnet tier. Next quarter a product launch is expected to triple the document question-answering requests while chat stays flat. Finance has forecast an 18% rise in the bill, equal to the rise in the request count. Average usage per request this month, with relative prices per token:\n\n```\nclass            requests per day   uncached input   cache write   cache read   output\nchat                 200,000             1,500              0         6,000       400\ndocument Q&A          20,000             2,000          5,000        50,000       600\nrelative price                             1.0           1.25           0.1       5.0\n```\n\nWhich forecast should the platform team give to finance?",
+  "choices": [
+   "A rise of about 18%, because the bill follows the request count and the number of requests grows from 220,000 to 260,000 per day.",
+   "A rise of about 84%, because the bill follows the token count and total tokens grow from about 2.7 billion to about 5.0 billion per day.",
+   "A rise of about 57%, because a document request costs about four times a chat request once each token type is weighted by its price.",
+   "A rise of about 26%, because output tokens set the bill at five times the input price and grow from 92 million to 116 million per day."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Forecast cost per request class: multiply each token type by its price, sum to a cost per request, and multiply by the expected volume of that class. A change in traffic mix moves the bill by the weighted cost of the class that grows, which can be far from the growth in requests or in raw tokens when classes differ in cached input and output.",
+  "rationale": [
+   "Incorrect: Request count predicts the bill when each class costs the same per request. A chat request costs 4,100 units and a document request 16,250, so the class that triples is about four times as expensive and the bill grows much faster than 18%.",
+   "Incorrect: Raw token count predicts the bill when token types have one price. Of the 57,600 tokens in a document request, 50,000 are cache reads at 0.1, so token volume grows 84% while the weighted cost grows less.",
+   "Correct: Per request, chat costs 1,500 + 600 + 2,000 = 4,100 and document Q&A 2,000 + 6,250 + 5,000 + 3,000 = 16,250. Daily cost is 820 + 325 = 1,145 million units now and 820 + 975 = 1,795 million after the launch, a rise of about 57%.",
+   "Incorrect: Output growth alone predicts the bill when output dominates each class. Output is 460 of 1,145 million units, about 40%, and the document class also adds cache writes, cache reads and uncached input, which this forecast leaves out."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/pricing"
+ },
+ {
+  "id": "6.1.1-12",
+  "obj": "6.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Trey Research runs a support assistant for 400 customer organizations in one workspace. The system prompt of each request holds a 30,000-token knowledge pack of the customer, followed by 15,000 tokens of instructions that are identical for each customer; the conversation follows. One 5-minute cache breakpoint sits at the end of the instructions. Evaluation requires the current model tier.\n\n```\ncustomer cohort   customers   share of requests   median gap between requests   cache-read share of the 45,000-token prefix\nhigh traffic          20             70%                 20 seconds                        91%\nlong tail            380             30%                 18 minutes                        40%\n\nlong tail: 90% of the gaps between requests are under 55 minutes\nrelative price per token: uncached 1.0, 5-minute write 1.25, 1-hour write 2.0, cache read 0.1\n```\n\nWhich two changes should the team make to lower the cost of the long-tail cohort? Each correct answer presents part of the solution.",
+  "choices": [
+   "Remove the cache breakpoint for long-tail customers, because most of their prefix tokens are billed as cache writes at 1.25 times the base input price.",
+   "Place the shared instructions ahead of the knowledge pack with a breakpoint of their own, because the traffic of each customer then keeps that part warm.",
+   "Add breakpoints on the three most recent conversation messages, because more breakpoints raise the share of the prefix that is read after an idle gap.",
+   "Route the long-tail cohort to a smaller model tier, because a lower base price lowers the cost of each rewrite of the 45,000-token prefix.",
+   "Use the 1-hour cache duration, because long-tail requests arrive 18 minutes apart at the median and 90% of them arrive within 55 minutes."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Order a prompt from the most widely shared content to the most specific, and place breakpoints where the sharing changes. Content that is identical for each tenant can then be read from the cache by any request in the workspace, while tenant content is cached per tenant. Choose the cache duration from the gap between requests: a prefix that is reused less often than every 5 minutes but within the hour fits the 1-hour duration.",
+  "rationale": [
+   "Incorrect: Dropping the cache pays only when the average cached price exceeds 1.0. At a 40% read share the long tail pays 0.4 x 0.1 + 0.6 x 1.25 = 0.79 per prefix token, so the cache still saves about 21% and removing it raises the cost.",
+   "Correct: With the customer pack first, the 15,000 shared tokens sit behind content that differs per customer and expire with it. Placed first with a breakpoint of their own, they are identical for each request in the workspace and stay warm, so a long-tail request reads them at 0.1.",
+   "Incorrect: Breakpoints on recent messages help a long conversation cache its growing history. The cost here comes from the 45,000-token prefix that expires during idle gaps of 18 minutes; breakpoints further down the prompt cannot bring an expired prefix back.",
+   "Incorrect: A smaller tier lowers the price of each token and is right when it passes evaluation. The stem states that evaluation requires the current tier, and the rewrites would continue at the same rate; only their price would change.",
+   "Correct: A median gap of 18 minutes means most long-tail requests arrive after a 5-minute entry has expired and pay 1.25 again. With 90% of the gaps under 55 minutes, the 1-hour duration turns most of those writes into reads at 0.1, despite the 2.0 write price."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "6.1.2-01",
+  "obj": "6.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Alpine Ski House runs a booking assistant in its mobile app. The app sends a non-streaming request and shows a spinner until the complete answer arrives. Users report that the assistant \"hangs\", and the product target is that the first words appear within 2 seconds. Server-side measurements for the median request:\n\n```\ntime to first token        0.8 s\noutput generation          9.6 s    (about 650 output tokens)\ntotal                     10.4 s\n```\n\nThe product owners confirmed that the length and the content of the answers must stay as they are. Which change should the team make?",
+  "choices": [
+   "Move the assistant to the Haiku tier, because a smaller model generates the 650 output tokens faster and brings the total closer to the target.",
+   "Stream the response and render text as it arrives, because the first token is ready after 0.8 seconds and the target concerns the first words.",
+   "Cache the system prompt with a cache breakpoint, because a cached prefix shortens the time to first token and with it the wait that users notice.",
+   "Lower max_tokens to 150, because a hard limit on the output shortens generation to about 2 seconds and removes most of the visible wait."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Time to first token and total latency are different measures. A person reading an answer feels the time until text starts to appear, so streaming improves perceived responsiveness without changing the total. A consumer that needs the complete response feels the total, which is driven mostly by the number of output tokens.",
+  "rationale": [
+   "Incorrect: A smaller tier lowers both time to first token and generation time and suits speed-critical work that passes evaluation on it. Without streaming the app still shows nothing until the complete answer is ready, and the stem gives no evaluation of the smaller tier.",
+   "Correct: The model produces the first token after 0.8 seconds, but the app shows nothing for 10.4 seconds because it waits for the full response. Streaming shows the first words inside the 2-second target and leaves the answers unchanged.",
+   "Incorrect: Caching shortens input processing and helps when a long prefix makes the first token slow. Here the first token already arrives after 0.8 seconds; the wait users see is the 9.6 seconds of generation behind a spinner.",
+   "Incorrect: A max_tokens limit cuts the response off at that length and suits short answers that come at the start. It would truncate a 650-token answer after about 150 tokens, which breaks the requirement that the answers stay as they are."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "id": "6.1.2-02",
+  "obj": "6.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso, Ltd. extracts payment fields from invoices in a synchronous step of its accounts-payable workflow. The workflow engine parses the complete JSON object and has a timeout of 4 seconds per call. Measurements for the median call:\n\n```\ntime to first token       0.5 s\noutput generation         8.2 s    (900 output tokens)\noutput content            12 extracted fields: 200 tokens; field \"explanation\": 700 tokens\n```\n\nNo downstream system reads the explanation field. Which change should the team make?",
+  "choices": [
+   "Stream the response to the workflow engine, because the first token arrives after 0.5 seconds and streaming removes most of the wait of the step.",
+   "Cache the invoice instructions with a cache breakpoint, because a cached prefix shortens the input processing on each call of the workflow step.",
+   "Set max_tokens to 400, because a hard output limit ends generation after about 3.6 seconds and stops the model before it writes a long explanation.",
+   "Remove the explanation field from the requested output, because 700 of the 900 output tokens go to it and generation falls to about 1.8 seconds."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "For a consumer that needs the complete response, total latency is what counts, and total latency grows with the number of output tokens. Read the profile first: when generation dominates, cut the output the consumer does not use by asking for less. A max_tokens limit only cuts the response off, and streaming changes when the first token arrives, not when the last one does.",
+  "rationale": [
+   "Incorrect: Streaming improves perceived responsiveness for a reader who watches text appear. The workflow engine parses the complete JSON object, so it still waits 8.7 seconds for the last token and the 4-second timeout still fires.",
+   "Incorrect: Caching shortens input processing and helps when a long prefix makes the first token slow. The first token already arrives after 0.5 seconds; 8.2 of the 8.7 seconds are output generation, which caching does not change.",
+   "Incorrect: max_tokens is a hard cut-off that suits short answers at the start of a response. At about 110 tokens per second, 400 tokens still take 3.6 seconds plus 0.5 to the first token, and the JSON object is cut off before it closes.",
+   "Correct: Generation runs at about 110 tokens per second, and 700 of the 900 tokens are a field nobody reads. Asking only for the 12 fields leaves about 200 tokens, so the call takes about 0.5 + 1.8 = 2.3 seconds with complete JSON."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+ },
+ {
+  "id": "6.1.2-03",
+  "obj": "6.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Margie's Travel runs a trip-change agent with a custom loop on the Messages API. The latency target for a change request is 6 seconds. A trace of a typical request:\n\n```\nturn 1   model response         1.4 s    stop_reason tool_use, 4 tool_use blocks\n         get_booking            0.9 s\n         get_fare_rules         1.6 s\n         get_seat_map           1.2 s\n         get_loyalty_status     0.7 s    (the harness runs the calls one after another: 4.4 s)\nturn 2   model response         2.1 s\ntotal                           7.9 s\n```\n\nThe four tools are independent read-only lookups. Which change should the team make?",
+  "choices": [
+   "Run the four calls concurrently in the harness and return the results in one user message, because the tool phase then takes about 1.6 seconds.",
+   "Set disable_parallel_tool_use to true, because one tool call per model turn gives the harness a simpler loop with less waiting between the steps.",
+   "Move the agent to a smaller model tier, because the two model responses take 3.5 seconds together and are the largest part of the trace.",
+   "Cache the tool definitions with a cache breakpoint, because cached tool definitions shorten the time that each of the four tool calls takes."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When a response contains several tool_use blocks, the API does not prescribe an execution order: the application decides. Independent, read-only calls can run concurrently, so the tool phase takes as long as the slowest call and not the sum. Return one tool_result per call, together in a single user message, so that the model keeps making parallel calls.",
+  "rationale": [
+   "Correct: The model already asks for all four tools in one turn; the harness spends 4.4 seconds running them in sequence. Run concurrently, the phase takes as long as the slowest call, 1.6 seconds, and the total falls to about 5.1 seconds, under the target.",
+   "Incorrect: Disabling parallel tool use fits tools that must run in order. It would make the model request one tool per turn, which adds three model round trips to a trace that is already over the target, and the tools would still run one after another.",
+   "Incorrect: A smaller tier helps when model time dominates and quality holds. The model responses take 3.5 seconds and the sequential tools 4.4, so the tool phase is the larger part, and the fix for it needs no change of model.",
+   "Incorrect: Caching tool definitions lowers input cost and input processing time on the model turns. The 4.4 seconds are spent in the tool backends that the harness calls, and a cached prompt does not make those lookups faster."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+ },
+ {
+  "id": "6.1.2-04",
+  "obj": "6.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. runs a contract question-answering tool for its procurement lawyers on the Opus tier with streaming. Each request sends the full contract of about 120,000 tokens and one question. A lawyer asks a series of questions about the same contract, usually less than two minutes apart. Median measurements:\n\n```\ntime to first token       9.1 s    (cache_read_input_tokens is 0 on each request)\noutput generation         1.6 s    (about 150 output tokens)\ntarget                    first text within 3 s\n```\n\nIn evaluation, the smaller tiers fell below the accuracy bar for clause interpretation. Which change should the team make?",
+  "choices": [
+   "Enable fast mode, because up to 2.5 times higher output speed shortens the response and brings the first text closer to the 3-second target.",
+   "Ask for answers of at most two sentences, because fewer output tokens shorten generation and with it the time that the lawyer waits for text.",
+   "Place a cache breakpoint at the end of the contract, because follow-up questions then read the contract from the cache and start sooner.",
+   "Send the question ahead of the contract in each request, because the model then reads the question first and can begin its answer earlier."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Prompt caching is also a latency tool: a request that reads a long prefix from the cache does not process it again, which generally improves time to first token for long documents. It has no effect on output generation. Read the profile to see which phase dominates: a slow first token with a long, repeated input points to caching, and slow generation points to output length or output speed.",
+  "rationale": [
+   "Incorrect: Fast mode raises output tokens per second and suits long generations. Its benefit is output speed, not time to first token, and here generation is 1.6 seconds while the 9.1 seconds before the first token are input processing.",
+   "Incorrect: Shorter answers cut generation time and help when output dominates the total. The lawyer waits 9.1 seconds before any text appears and generation takes 1.6 seconds, so a shorter answer leaves the first text far from the target.",
+   "Correct: The 120,000-token contract is processed again on each question, and the counter shows no cache reads. With a breakpoint after the contract, questions that follow within the cache lifetime read it from the cache, which shortens the time to first token.",
+   "Incorrect: Reordering changes what the model reads first, not how much it has to process. The whole 120,000-token request is still processed before the first token, and a question ahead of the contract makes the prefix differ per request, which rules out cache reads."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "6.1.2-05",
+  "obj": "6.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Tailspin Toys runs an internal migration service that rewrites deployment manifests with the Opus tier. A pipeline step waits for each complete file, and the target is 30 seconds per file. The effort level is the lowest that passed evaluation. Median measurements:\n\n```\ntime to first token        1.2 s\noutput generation         50.0 s    (about 3,000 output tokens; the full file must be returned)\nevaluation pass rate      Opus 96%, Sonnet 81%    (bar: 95%)\n```\n\nThe model in use supports fast mode, and the budget owner accepts a higher price per token for this service. Which change should the team make?",
+  "choices": [
+   "Cache the migration instructions with a cache breakpoint, because a cached prefix cuts the time to first token on each file of a migration run.",
+   "Move the service to the Sonnet tier, because a smaller model writes the 3,000 output tokens faster and at a lower price for each output token.",
+   "Set max_tokens to 1,800, because generation then ends after about 30 seconds and each file stays within the target of the pipeline step.",
+   "Enable fast mode on the Opus tier, because it raises output speed by up to 2.5 times and generation is 50 of the 51 seconds per file."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Match the lever to the phase that dominates the profile. Fast mode runs the same model at up to 2.5 times the output tokens per second for a premium price; its benefit is output speed, not time to first token. It fits a long generation that cannot be shortened on a model that cannot be swapped. Caching addresses input processing, and a smaller tier trades quality for speed.",
+  "rationale": [
+   "Incorrect: Caching shortens input processing and helps when a long prefix makes the first token slow. The first token arrives after 1.2 seconds; even if that fell to zero, the file would take 50 seconds, far above the target of 30.",
+   "Incorrect: A smaller tier is the usual first lever for speed when it passes evaluation. Sonnet reaches 81% against a bar of 95% on this task, so the faster generation would deliver manifests that fail the quality requirement.",
+   "Incorrect: max_tokens is a hard cut-off, useful when the needed answer comes at the start. At 60 tokens per second, 1,800 tokens end after 30 seconds, but the file is then cut off at 60% of its length while the step needs the full file.",
+   "Correct: Generation is 50.0 of 51.2 seconds, the output cannot be shortened and the tier cannot change. Fast mode keeps the model and raises output speed by up to 2.5 times, which can bring generation toward 20 seconds at a premium the owner accepts."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/fast-mode"
+ },
+ {
+  "id": "6.1.2-06",
+  "obj": "6.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A city permit office runs a permit-check agent in which each conversation relies on a cached prefix of 30,000 tokens. The service targets are a p95 total latency of 8 seconds per turn and an evaluation pass rate of at least 95%. The team ran an effort sweep, each level in separate sessions:\n\n```\neffort    p95 total per turn   mean thinking tokens   evaluation pass rate\nhigh           14.2 s                2,900                  97.1%\nmedium          7.4 s                1,100                  96.4%\nlow             4.1 s                  250                  91.8%\n```\n\nThe model in use does not support a per-message effort change. Which change should the team make?",
+  "choices": [
+   "Run each conversation at medium effort from its first turn, because medium meets both targets and a constant level keeps the prefix cached.",
+   "Run each conversation at low effort from its first turn, because low has the widest margin under the 8-second target and the least thinking.",
+   "Start each conversation at high effort and set the requests to low after the first turn, because the first turn carries most of the reasoning.",
+   "Keep high effort and add a system prompt line that asks for less deliberation, because prompt guidance trims thinking without a change of level."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Effort trades thoroughness for tokens, and with them latency and cost, on a single model. Choose the level with a sweep on your own evaluation: the lowest level that still meets the quality bar and the latency target. Keep the top-level effort constant inside a conversation that relies on prompt caching, because a changed value can invalidate the cached prefix.",
+  "rationale": [
+   "Correct: Medium is the level that meets both targets: p95 of 7.4 seconds against 8, and a pass rate of 96.4% against 95%. Holding the same top-level effort for the whole conversation also keeps the 30,000-token cached prefix readable on each turn.",
+   "Incorrect: Low effort is right for simple, high-volume or latency-critical requests where quality holds. Here it is fastest at 4.1 seconds, but the pass rate of 91.8% is below the bar of 95%, so it buys latency headroom that nobody asked for with failures.",
+   "Incorrect: Varying effort by step can save tokens on models that support a per-message change. A new top-level value can invalidate the cached prefix, so 30,000 tokens would be processed again mid-conversation, and low effort fails the quality bar.",
+   "Incorrect: Prompt guidance can shift how often the model thinks, but it is sensitive to wording and must be measured. Effort is the calibrated control and the first lever to use. At high the p95 is 14.2 seconds, and the sweep already shows a level that meets both targets."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/effort"
+ },
+ {
+  "id": "6.1.2-07",
+  "obj": "6.1.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Fourth Coffee runs a streaming assistant for its store managers. The interface renders text blocks and ignores thinking blocks. Managers complain about a blank screen, and the target is a first visible word within 2 seconds. Requests run at high effort with the thinking display set to summarized. Median measurements for the two request classes:\n\n```\nclass                 share   input processing   thinking   first visible text   pass rate at high / medium effort\nschedule questions     80%         0.4 s           5.1 s          5.5 s                98.3% / 98.0%\npayroll disputes       20%         0.4 s           6.0 s          6.4 s                96.1% / 89.5%\n\nat medium effort, thinking for schedule questions falls to 0.9 s; quality bar: 95% for each class\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Run schedule questions at medium effort, because their pass rate stays above the bar and their thinking time falls from 5.1 to 0.9 seconds.",
+   "Cache the system prompt with a cache breakpoint, because a cached prefix removes most of the delay that precedes the first visible word.",
+   "Set the thinking display to omitted, because the interface does not show thinking and the text of the answer then starts to stream sooner.",
+   "Lower max_tokens from 4,096 to 1,024, because a tighter output limit makes the model reach the visible part of its answer earlier.",
+   "Run both classes at medium effort, because one effort level keeps the configuration simple and thinking time falls for each request."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "With thinking, the time to the first visible text is input processing plus the thinking that precedes the text. Effort is the main control for how much the model thinks, so a lower level, where evaluation holds, brings the first text forward. When the application does not show thinking, the omitted display skips streaming of thinking content so that text starts sooner; billing is the same.",
+  "rationale": [
+   "Correct: Thinking is 5.1 of the 5.5 seconds before the first text. At medium effort the schedule class keeps a 98.0% pass rate against a bar of 95% and thinking falls to 0.9 seconds, which brings the first word of 80% of requests inside the target.",
+   "Incorrect: Caching shortens input processing and helps when a long prefix delays the first token. Input processing is 0.4 seconds here; the blank screen lasts because of 5 to 6 seconds of thinking, which a cached prompt does not shorten.",
+   "Correct: The interface ignores thinking blocks, so streaming their summaries has no use. With the display set to omitted the server skips streaming thinking text and the answer text starts sooner. Thinking is still billed, so this changes latency, not cost.",
+   "Incorrect: max_tokens is a hard cap on thinking and text together and suits bounding the worst case. It does not make the model think less or start its text earlier, and a tight cap can cut a response off during or right after thinking.",
+   "Incorrect: One lower level for everything is right when each class holds its quality. Payroll disputes fall to 89.5% at medium effort, below the bar of 95%, so this class has to stay at high effort even though its first text stays late."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/thinking"
+ },
+ {
+  "id": "6.1.2-08",
+  "obj": "6.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Woodgrove Bank generates credit memos of about 6,000 output tokens with the Sonnet tier. An analyst waits in the review tool until the complete memo is ready. The service calls the API without streaming, through a corporate proxy that closes a connection after 60 seconds without traffic; the network team will not change that setting. Last week:\n\n```\ngeneration time per memo                 median 52 s, p90 88 s\nrequests cut by the proxy at 60.0 s      31%\nhandling of a cut request                retry from the start, up to 3 times\nmemos that still fail after the retries  12%\n```\n\nShorter memos are not acceptable to the credit committee. Which change should the team make?",
+  "choices": [
+   "Raise the client timeout to 300 seconds and the number of retries to 6, because long memos need more time and more attempts to complete.",
+   "Set max_tokens to 3,500, because generation then ends before the 60-second limit and a request no longer has to start again from the beginning.",
+   "Stream the response and assemble the memo in the service, because events then arrive during generation and not as one response at the end.",
+   "Submit the memos through the Message Batches API, because asynchronous processing has no open connection that the proxy can close."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Streaming is not only for interfaces that show text as it arrives. A long generation without streaming holds a connection open with no data until the whole response is ready, which invites idle timeouts and makes each failure cost a full retry. With streaming, events arrive throughout generation, and the SDKs can stream internally and still return the complete message, which is especially useful for requests with large max_tokens values, where it avoids HTTP timeouts.",
+  "rationale": [
+   "Incorrect: A longer client timeout helps when the client gives up too early. The connection is closed by the proxy after 60 seconds without traffic, which the client cannot extend, and each retry repeats a generation that again takes more than 60 seconds for long memos.",
+   "Incorrect: max_tokens is a hard cut-off that suits answers whose useful part comes first. A limit of 3,500 tokens ends generation in time by cutting a 6,000-token memo short, and shorter memos are not acceptable to the credit committee.",
+   "Correct: Without streaming the connection carries no data until the memo is complete, so each memo that takes longer than 60 seconds is cut and restarted. A streamed request delivers events while the memo is generated, and the service can assemble the complete memo from them.",
+   "Incorrect: Batch processing suits work where nobody waits: it is asynchronous, most batches finish within an hour and a batch can take up to 24 hours. Here an analyst waits in the review tool for each memo, so asynchronous delivery does not fit."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "id": "6.1.2-09",
+  "obj": "6.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A food-safety agency runs a recall-check agent on the Sonnet tier. An inspector asks whether a product is under recall in 12 regions, and the target for an answer is 12 seconds. The team plans to cache the results of the lookup tool. A trace of a typical request and the request configuration:\n\n```\nstep 1     model   1.9 s    tool_use lookup_recall(region=\"NL\")\nstep 2     tool    0.2 s\nstep 3     model   1.8 s    tool_use lookup_recall(region=\"BE\")\n...        (the same pattern for the 12 regions)\nstep 25    model   2.2 s    final answer\ntotals     model 22.4 s in 12 tool-calling turns, tools 2.6 s, final answer 2.2 s: 27.2 s\n\n\"tool_choice\": {\"type\": \"auto\", \"disable_parallel_tool_use\": true}\nmeasured on the Haiku tier: each model turn is about 45% shorter\n```\n\nThe lookups do not depend on each other. Which change should the team make?",
+  "choices": [
+   "Remove disable_parallel_tool_use and run the lookups concurrently, because 12 model turns can then become one and they take 22.4 of 27.2 seconds.",
+   "Cache the results of lookup_recall as planned, because repeated lookups for the same region then return at once and the tool phase becomes shorter.",
+   "Move the agent to the Haiku tier, because each of the model turns then becomes about 45% shorter and the model turns dominate the trace.",
+   "Stream each model response to the harness, because a tool_use block is then available sooner and each of the lookups can start earlier."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "In an agent trace, count the model round trips before tuning anything else: each tool-calling turn costs a full model response. Parallel tool use is on by default and lets the model request several independent calls in one response, which the application can run concurrently. With disable_parallel_tool_use set to true and tool_choice auto, the model calls at most one tool per response, so N independent lookups cost N round trips.",
+  "rationale": [
+   "Correct: The flag limits the model to one tool call per response, so 12 independent lookups cost 12 model turns and 22.4 seconds. With parallel tool use the model can request them in one response and the harness can run them together, which leaves about two model turns.",
+   "Incorrect: Caching tool results helps when the tool backend is slow or called repeatedly with the same input. The tools take 2.6 of 27.2 seconds, so even a tool phase of zero leaves 24.6 seconds, more than twice the target.",
+   "Incorrect: A smaller tier shortens each turn and is right when the number of turns is already minimal and quality holds. Here (22.4 + 2.2) x 0.55 + 2.6 is about 16.1 seconds, still above 12, with 12 round trips left in place and quality untested.",
+   "Incorrect: Streaming shows output as it is generated and helps perceived latency for a reader. The harness still needs each complete tool call before it can act, the 12 model turns remain, and the total time of each turn is unchanged."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use"
+ },
+ {
+  "id": "6.1.2-10",
+  "obj": "6.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs a drafting assistant for discharge instructions with a p95 latency target of 10 seconds. To meet it, the team lowered max_tokens from 4,000 to 900 last week and left effort at high. The p95 fell, but nurses now report drafts that stop in mid-sentence or contain no text:\n\n```\n                                      max_tokens 4,000   max_tokens 900\np95 total latency                          16.1 s             9.0 s\nresponses with stop_reason max_tokens       0.2%              14.0%\nmean thinking tokens                         310                300\nmean text tokens in complete drafts          420                415\n\neffort sweep at max_tokens 4,000: medium gives p95 8.7 s, mean thinking 120 tokens, pass rate 96.8% (high: 97.0%, bar: 95%)\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Keep max_tokens at 900 and send the request again with 4,000 when stop_reason is max_tokens, because 86% of drafts complete within the lower limit.",
+   "Restore max_tokens to 4,000 and run at medium effort, because effort cuts the thinking that fills the limit and the sweep shows a p95 of 8.7 s.",
+   "Keep max_tokens at 900 and set the thinking display to omitted, because hidden thinking no longer counts against the output limit of a response.",
+   "Keep max_tokens at 900 and tell the model to write at most 300 words, because a shorter draft leaves room for the thinking under the limit."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "max_tokens is a hard cap on the total output of a request, thinking and text together; it cuts a response off and does not make the model economize. Effort is the control that changes how much the model thinks and therefore how long a response takes. When responses stop on max_tokens, either raise the cap or lower the effort, depending on whether the truncated requests needed the reasoning.",
+  "rationale": [
+   "Incorrect: A retry on truncation is a reasonable safety net for a rare overrun. At 14% of requests it puts a 9-second attempt and a second, uncapped attempt in sequence, so the retried requests set the p95 above the target, and the truncated attempt is billed as well.",
+   "Correct: The cap produced the latency gain by cutting off 14% of responses, since thinking and text share max_tokens. The sweep shows that medium effort reaches a p95 of 8.7 seconds with a 96.8% pass rate at the original cap, so both targets hold with complete drafts.",
+   "Incorrect: The omitted display hides thinking text and can bring the first text forward when streaming. The thinking is still generated, billed and counted toward max_tokens, so responses with long thinking still stop at 900 tokens.",
+   "Incorrect: A length instruction shapes the visible text and helps when the text itself is too long. Complete drafts already average about 415 tokens; the overruns come from thinking at high effort, which a word limit on the draft does not bound."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost"
+ },
+ {
+  "id": "6.1.2-11",
+  "obj": "6.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Proseware, Inc. runs a streaming assistant that answers questions about machine manuals. Each request sends the manual for the machine configuration of the customer, about 85,000 tokens, with one cache breakpoint at its end, followed by the conversation. With each question the app attaches a new diagnostic snapshot of about 9,000 tokens, and earlier snapshots must stay in the conversation. A user opens the manual page, asks the first question 20 to 40 seconds later, and asks follow-up questions within 2 minutes of each other. The target is a first visible text within 2 seconds for each question. Median measurements:\n\n```\nquestion in a session   time to first token   cache_creation_input_tokens   cache_read_input_tokens   input_tokens\nfirst                         6.9 s                    85,000                         0                 9,100\nsecond                        1.6 s                         0                    85,000                18,400\nsixth                         4.2 s                         0                    85,000                55,700\n\nthinking before the first text: 0.0 s for each question\noutput generation: about 2.0 s for each question (about 220 output tokens)\n```\n\nIn evaluation, the smaller tiers fell below the quality bar. Which two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Enable fast mode, because up to 2.5 times higher output speed shortens the seconds that pass before the first token of an answer arrives.",
+   "Add a cache breakpoint on the last block of each request, because the earlier turns are then read from the cache as well as the manual.",
+   "Use the 1-hour cache duration for the manual, because the 5-minute lifetime ends before a user sends the next follow-up question.",
+   "Send a pre-warming request when the user opens the manual page, because the first question then also finds the manual in the cache.",
+   "Set the thinking display to omitted, because the text of the answer then starts to stream without a wait for thinking blocks."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Time to first token grows with the input that is processed uncached, so read the usage counters next to the latency. A breakpoint after a long document helps only requests that follow a write: the first request of a session pays the miss unless a pre-warming request (max_tokens set to 0) writes the prefix beforehand. A growing conversation needs a breakpoint at the end of each request as well, so that earlier turns are read from the cache and only the new turn is processed.",
+  "rationale": [
+   "Incorrect: Fast mode raises output tokens per second and suits long generations. Its benefit is output speed, not time to first token. Generation is 2.0 seconds here; the 6.9 and 4.2 seconds before the first token are input processing, which fast mode leaves as it is.",
+   "Correct: The sixth question reads the manual from the cache but processes 55,700 uncached tokens of earlier turns, which takes 4.2 seconds. A breakpoint at the end of each request caches the conversation step by step, so a question processes about one turn of new input.",
+   "Incorrect: The 1-hour duration suits prefixes that are reused less often than every 5 minutes. Follow-up questions arrive within 2 minutes, each read refreshes the lifetime, and the counters show 85,000 tokens read on follow-ups, so the manual does not expire.",
+   "Correct: The first question writes the manual to the cache and waits 6.9 seconds. The page open comes 20 to 40 seconds earlier, so a pre-warming request at that moment writes the manual at its breakpoint and the first question reads it within the 5-minute lifetime.",
+   "Incorrect: The omitted display brings the first text forward when thinking precedes the text and is not shown. The profile shows 0.0 seconds of thinking before the first text, so there is no thinking stream to skip in these requests."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "6.1.2-12",
+  "obj": "6.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Blue Yonder Airlines runs an agent-assist service in its contact center on the Sonnet tier with a 400-token prompt. A suggestion card is rendered when its JSON object is complete. The team considers prompt caching to meet the latency target of the live suggestion. Measurements and evaluation results per task:\n\n```\ntask                      share   output tokens   p95 total Sonnet   p95 total Haiku   pass rate Sonnet / Haiku\nlive intent suggestion     90%         40              1.9 s              0.8 s            97.4% / 96.9%\nafter-call summary         10%        450              7.8 s              3.9 s            96.2% / 88.0%\n\ntargets: live suggestion p95 total <= 1.5 s; after-call summary p95 total <= 10 s; pass rate >= 95% for each task\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Keep both tasks on Sonnet and cache the prompt as considered, because a cached prefix shortens the time to first token of the live suggestion.",
+   "Move both tasks to Haiku, because Haiku meets both latency targets and brings the p95 of the after-call summary down from 7.8 to 3.9 seconds.",
+   "Run the live suggestion on Haiku and the summary on Sonnet, because the suggestion misses its target on Sonnet and passes the bar on Haiku.",
+   "Keep both tasks on Sonnet and stream the live suggestion, because the first tokens of the card then arrive well inside the 1.5 seconds."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Model choice balances capability, speed and cost, and the smallest tier offers the lowest latency. Decide per task with your own evaluation: move a task to a smaller tier when it meets the quality bar there, and keep the tasks that do not on the larger tier. Techniques that target one phase, such as caching or streaming, help only when that phase is what the consumer waits for.",
+  "rationale": [
+   "Incorrect: Caching shortens input processing for a long, repeated prefix. A 400-token prompt is below the minimum cacheable length, so nothing would be cached, and a prompt that short leaves little input processing to save in any case.",
+   "Incorrect: Moving everything to the smaller tier is right when each task passes on it. The after-call summary reaches 88.0% on Haiku against a bar of 95%, and it already meets its 10-second target on Sonnet, so the move trades quality for speed nobody needs.",
+   "Correct: The live suggestion misses 1.5 seconds on Sonnet with 1.9; on Haiku it has a p95 of 0.8 seconds and a pass rate of 96.9% against 95%. The summary stays on Sonnet, where it meets 10 seconds with 7.8 and passes with 96.2%, so both tasks meet both targets.",
+   "Incorrect: Streaming improves perceived latency when a person reads text as it arrives. The card is rendered when its JSON object is complete, so the consumer waits for the total, and the p95 total on Sonnet stays at 1.9 seconds against a target of 1.5."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+ }
+]
