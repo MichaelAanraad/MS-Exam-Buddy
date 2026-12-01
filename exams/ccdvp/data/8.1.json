@@ -1,0 +1,740 @@
+[
+ {
+  "id": "8.1.1-01",
+  "obj": "8.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso, Ltd. migrates 36 packages of a monorepo to a new configuration loader. A platform engineer starts one headless Claude Code session per package, each with the --worktree flag, so that the sessions cannot edit the same files. Each session installs the dependencies of its package first. Results of the first wave:\n\n```\nsessions started                            36\nended with \"tests could not start\"          31\n  error in 31 of 31: KeyError: 'DATABASE_URL' (the tests read it from .env)\nended with a pull request                    5  (packages whose tests need no database)\n.env in the main checkout                   present, listed in .gitignore\n```\n\nA teammate proposes to drop the --worktree flag so that every session runs in the main checkout, where the tests start. What should the engineer do?",
+  "choices": [
+   "Run every session in the main checkout as proposed, because the main checkout already holds the .env file that the tests of the 31 packages read at startup.",
+   "Set worktree.baseRef to \"head\" for the sessions, because a worktree that branches from the local HEAD carries over the state of the main checkout that the tests need.",
+   "Keep the worktrees and list .env in a .worktreeinclude file, because a worktree is a fresh checkout that holds the tracked files and not the gitignored ones.",
+   "Commit the .env file to the repository for the duration of the migration, because a tracked file is checked out into every worktree that the sessions create."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A git worktree gives each parallel session its own files and branch, which keeps parallel edits from colliding. It is a fresh checkout: tracked files are present, and gitignored files such as .env and installed dependencies have to be provided per worktree. A .worktreeinclude file in the project root copies the gitignored files that match its patterns into every worktree that Claude Code creates.",
+  "rationale": [
+   "Incorrect: One shared checkout makes the tests start, but it removes the isolation that keeps 36 parallel sessions from editing and testing the same files. It suits a single session. The evidence shows one missing gitignored file, which can be supplied without giving up separate checkouts.",
+   "Incorrect: worktree.baseRef set to \"head\" makes new worktrees branch from the local HEAD, so they carry unpushed commits. It suits subagents that must build on work in progress. The .env file is gitignored and belongs to no commit, so the 31 sessions would fail with the same KeyError.",
+   "Correct: All 31 failures name a variable that comes from the gitignored .env file, and the five sessions that need no database succeeded. A .worktreeinclude file copies matching gitignored files into each new worktree, so the sessions keep separate checkouts and their tests can start.",
+   "Incorrect: A tracked file is present in every worktree, so the tests would start. It also puts database credentials into the history of the repository and into every clone. Tracking a file suits non-secret defaults, such as an example configuration, not a file that is gitignored because it holds secrets."
+  ],
+  "ref": "https://code.claude.com/docs/en/worktrees"
+ },
+ {
+  "id": "8.1.1-02",
+  "obj": "8.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailspin Toys runs 16 coding agents in containers to remove a deprecated date library from 120 modules. Each agent runs in a loop: it reads a backlog file in the shared repository, picks a module that has no pull request yet, does the work and opens a pull request. Fleet telemetry after the first night:\n\n```\npull requests opened                         58\ndistinct modules covered                     37\npull requests that repeat a module           21\nmedian gap between the start times of\n  two sessions on the same module            4 minutes\nmedian session length                        52 minutes\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Have each agent claim a module by committing a lock file to the shared repository before it starts, because a second claim on that module then fails when the agent synchronizes.",
+   "Tell each agent to search the open pull requests for its module before it starts, because an agent that finds an existing pull request can then pick another module.",
+   "Add an agent that closes the duplicate pull requests every hour, because reviewers then see one pull request per module and the backlog of open work stays readable.",
+   "Reduce the fleet from 16 agents to 8 agents, because fewer agents that read the backlog file at the same moment pick the same module less often than 16 agents do."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When agents choose their own tasks from a shared backlog, the choice and its visible result are far apart in time, so several agents pick the same task. A claim has to be recorded at the start and has to be exclusive. A lock file per task in the shared repository does that: git synchronization lets the first claim through and forces the second agent to pick something else.",
+  "rationale": [
+   "Correct: 21 of 58 pull requests repeat a module, and duplicate sessions start about 4 minutes apart while a session runs for 52 minutes. A lock file that is pushed before the work starts makes the claim visible at once, and the second agent's push fails on synchronization, so it picks another module.",
+   "Incorrect: Checking open pull requests works when the pull request exists before a second agent chooses. Here it appears at the end of a 52-minute session and duplicates start 4 minutes apart, so the search finds nothing at the moment of choice. The claim has to be recorded when the work starts.",
+   "Incorrect: A cleanup agent removes duplicates from the review queue, which helps reviewers. The 21 duplicate sessions have already run for about 52 minutes each by then, so the spend and the lost capacity stay. Use it as a safety net beside a claim mechanism, not in place of one.",
+   "Incorrect: A smaller fleet lowers the chance of a collision and halves the throughput for the 83 modules that are still open. The cause is that a choice is invisible to the other agents for the length of a session, and that stays the same with 8 agents."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-c-compiler"
+ },
+ {
+  "id": "8.1.1-03",
+  "obj": "8.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Proseware, Inc. uses an agent team in Claude Code to add five reporting endpoints to a billing service. Five teammates each build one endpoint in the same checkout and register it in app/routes.py. After the run, two endpoints return HTTP 404. The edit log of app/routes.py:\n\n```\n10:02:11  teammate-invoices  read   routes.py (rev 14)\n10:02:19  teammate-refunds   read   routes.py (rev 14)\n10:02:40  teammate-invoices  write  routes.py (rev 15: rev 14 plus /invoices)\n10:02:58  teammate-refunds   write  routes.py (rev 16: rev 14 plus /refunds)\n```\n\nThe same pattern removed a second route later in the run. The handler files of the endpoints are separate and were not affected. Which two changes should the team make? Each correct answer presents a complete solution.",
+  "choices": [
+   "Add a TaskCompleted hook that runs the route tests before a task can be marked complete, because a teammate whose route is missing is then sent back to add it again.",
+   "Split the work so that one teammate owns app/routes.py and registers every endpoint, because teammates in a team share one checkout and need separate sets of files.",
+   "Have each teammate plan first and have the lead approve the plans, because an approved plan shows in advance which teammate intends to change which file.",
+   "Run the five units as subagents that each work in a git worktree of their own and merge the branches afterward, because separate checkouts keep parallel edits apart.",
+   "Reduce the team from five teammates to three, because fewer teammates that work at the same time make two writes to the same file within seconds less likely."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Agent teams do not isolate teammates in worktrees: all teammates edit one checkout, so two teammates that edit the same file overwrite each other. Either partition the work so that each teammate owns a different set of files, or isolate the work in worktrees, which subagents and separately started sessions can each have. With worktrees, each branch keeps its own change and the merge combines them or reports a conflict.",
+  "rationale": [
+   "Incorrect: A TaskCompleted hook can stop a task from being marked complete and send feedback to the teammate. It detects the lost route after the overwrite, and the teammate that adds it again writes to the same shared file and can remove another route. It suits a quality gate, not a write race.",
+   "Correct: The log shows two teammates that read revision 14 and wrote in turn, so the second write dropped /invoices. Teammates share one checkout, so the work has to be split by file. With one owner for routes.py and the handlers already in separate files, no file has two writers.",
+   "Incorrect: Planning first helps with risky or complex tasks, and a plan shows intent. All five plans would state that the teammate registers a route in routes.py, which the task requires. Approval does not put the five writes in sequence, so a later write still replaces an earlier one.",
+   "Correct: Subagents can each run in a git worktree of their own, so no edit lands in a file that another agent is writing. Each branch keeps its change to routes.py, and merging the branches combines the changes or reports a conflict to resolve. Nothing is dropped without notice.",
+   "Incorrect: A smaller team suits work with few independent pieces and lowers coordination cost. Three teammates still register routes in one shared file, and the log shows writes 18 seconds apart from two teammates. Fewer writers make the race rarer and leave it in place."
+  ],
+  "ref": "https://code.claude.com/docs/en/agents"
+ },
+ {
+  "id": "8.1.1-04",
+  "obj": "8.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Woodgrove Bank converts 480 report templates from one templating library to another. Each template is converted and checked independently of the others. A lead Claude Code session dispatches subagents turn by turn and collects their summaries. The run must be resumable after an interruption, and the team will repeat it for 300 more templates next quarter. Notes after six hours:\n\n```\ntemplates converted and verified               171 of 480\nautomatic compactions of the lead session        6\ntemplates dispatched a second time after\n  a compaction (already converted)              38\nshare of the lead context held by\n  subagent summaries before each compaction     about 70%\n```\n\nThe subagents finish a template in about four minutes and their results pass the checks. Which change should the team make?",
+  "choices": [
+   "Raise the limit on concurrent subagents for the lead session, because more subagents per turn let the lead finish the remaining templates before the next compaction.",
+   "Convert the run to an agent team of five teammates with a shared task list, because the teammates keep their own context and the lead stops collecting each summary.",
+   "Move the lead session to a model with a larger context window, because a lead that holds every summary without compaction stops dispatching templates twice.",
+   "Have Claude write the run as a dynamic workflow script, because the script then holds the loop and the result per template, and the session holds the final report."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "With subagents, Claude is the orchestrator: it decides turn by turn what to dispatch, and every result lands in its context window. A dynamic workflow moves the plan into a script that holds the loop, the branching and the intermediate results, so the session context holds the final answer. The run can be resumed in the session and the script can be saved and run again, and a workflow is sized for dozens to hundreds of agents per run.",
+  "rationale": [
+   "Incorrect: A higher concurrency limit helps when subagents wait for a free slot. Here the subagents finish in four minutes and the lead context is the limit: about 70% of it is summaries. More subagents per turn fill that context faster, and compaction then comes sooner.",
+   "Incorrect: An agent team suits a handful of long-running peers that need to discuss and coordinate. Five teammates would each work through about 60 templates in one long-lived context, and in-process teammates are not restored when a session is resumed, which conflicts with the stated requirement.",
+   "Incorrect: A larger context window delays the first compaction. The lead still decides each step from its own context, and 480 summaries plus 300 next quarter keep growing in it. The run would also not be repeatable as written, because the plan lives in one conversation.",
+   "Correct: 38 templates were dispatched twice after compactions because the lead context held the progress. A workflow script keeps the loop and each result in script variables, can be resumed in the session after an interruption, and can be saved and run again for the next 300 templates."
+  ],
+  "ref": "https://code.claude.com/docs/en/workflows"
+ },
+ {
+  "id": "8.1.1-05",
+  "obj": "8.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Litware, Inc. replaces the audit-logging client in 40 services of one repository. A lead session first changed the shared interface in libs/audit and committed it on a local branch that is not pushed. It then started 40 subagents with worktree isolation, one per service. Each unit must open its own pull request against main that a reviewer can read on its own. The result:\n\n```\nsubagents started                         40\nended with a failing build                40\n  error in 40 of 40: ImportError: cannot import name 'AuditEvent' from 'libs.audit'\ngit log in a subagent worktree            tip is origin/main; the interface commit is absent\nworktree.baseRef                          not set\n```\n\nWhat should the team do before it starts the fan-out again?",
+  "choices": [
+   "Add the new interface definition to the prompt of every subagent, because a subagent starts with a fresh context and has not seen the change that the lead session made.",
+   "Get the interface change reviewed and merged to main first, because subagent worktrees branch from the default branch on the remote unless that is configured otherwise.",
+   "Let each subagent make the interface change in its own worktree as part of its unit, because every pull request then builds without waiting for another change.",
+   "Run the 40 units without worktree isolation in the checkout of the lead session, because that checkout holds the interface commit that the 40 services import."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Decompose a large change so that anything every unit depends on, such as a shared interface, is agreed and landed before the fan-out. By default a worktree that Claude Code creates branches from the default branch of the repository on the remote, so unpushed local commits of the lead are not in it. Setting worktree.baseRef to \"head\" carries local commits into the worktrees, which suits work in progress but puts those commits into the branch of every unit.",
+  "rationale": [
+   "Incorrect: A detailed prompt gives a subagent the knowledge it needs, which matters because it does not see the lead conversation. The code in its worktree still lacks AuditEvent, so the build fails or the agent recreates the interface itself, and 40 agents would produce 40 variants.",
+   "Correct: Every worktree has origin/main as its tip and lacks the unpushed interface commit, which explains 40 identical import errors. Once the interface is merged to main, each new worktree contains it and each service unit yields a pull request against main that stands on its own.",
+   "Incorrect: A unit that carries its own copy of the shared change builds in isolation. All 40 pull requests would then change libs/audit, which leads to conflicts and diverging versions of one interface. This approach suits a change that one unit owns, not a file that all units depend on.",
+   "Incorrect: The lead checkout does contain the interface commit. Without worktrees, 40 subagents edit one working copy, their edits collide, and the work cannot be split into one reviewable pull request per service. A shared checkout suits units that run one after another."
+  ],
+  "ref": "https://code.claude.com/docs/en/worktrees"
+ },
+ {
+  "id": "8.1.1-06",
+  "obj": "8.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Fabrikam, Inc. moves 30 packages of a monorepo to a new HTTP client. One subagent per package works in its own worktree and opens a pull request. Each agent runs the project setup and the code generator, which rewrite the root lockfile and the generated file gen/api_client.py as a side effect; the package changes do not depend on the rewritten content. Review policy limits a pull request to one package. The state after two days:\n\n```\npull requests opened                               30\nmerged                                              7\nblocked by a merge conflict                        23\n  conflict in the lockfile or gen/api_client.py    23 of 23\n  conflict in files of the package itself           0 of 23\nrebases per open pull request (average)            4.2, each followed by a new conflict after the next merge\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Have every agent rebase and regenerate both files after each merge to main, because the agent that migrated a package is best placed to repair the pull request of that package.",
+   "Combine the 23 open pull requests into one pull request that a single session rebases once, because one branch holds one copy of the lockfile and of the generated file.",
+   "Keep the lockfile and the generated file out of the package units and regenerate them once in a final integration change, because a file that every unit rewrites needs one owner.",
+   "Run the remaining agents in one shared checkout without worktrees, because one working copy holds a single lockfile and a single generated file for the 23 packages."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Parallel units are independent only when they own separate files. Worktrees keep the edits of the units apart; they do not prevent conflicts when the branches merge. A lockfile or generated file that every unit rewrites turns each merge into a conflict for all other open pull requests. Give such a file a single owner: exclude it from the units and regenerate it in one integration step after the unit changes have merged.",
+  "rationale": [
+   "Incorrect: Rebasing by the owning agent is what happens now: 4.2 rebases per pull request, each undone by the next merge. With 23 open pull requests, every merge creates 22 new conflicts, so the cost grows with the size of the fleet. It suits an occasional conflict in a file that few units touch.",
+   "Incorrect: One combined branch has one lockfile and one generated file, so the conflicts disappear. It breaks the review policy of one package per pull request and produces a change that no reviewer can check package by package. It would suit a small change that is reviewed as a whole.",
+   "Correct: All 23 conflicts are in two files that each unit rewrites as a side effect, and none is in package code. Without those files in the unit pull requests, the 23 changes no longer overlap and merge in any order, and a single final change regenerates the lockfile and the client once.",
+   "Incorrect: A shared checkout has a single copy of both files. The agents would then write to the same working copy at the same time, overwrite each other's edits, and the work could no longer be split into one pull request per package. Worktree isolation is not the cause of these conflicts."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-teams"
+ },
+ {
+  "id": "8.1.1-07",
+  "obj": "8.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Adatum Corporation ports 546 tests to a new test framework with a fleet of coding agents in two worker pools. Each session has a cap of 60 turns. The fleet dashboard shows pool-b far behind pool-a, and the team plans to drain pool-b and send its work to pool-a. An engineer breaks the same sessions down by task type:\n\n```\nworker pool   sessions   merged\npool-a           270     252 (93%)\npool-b           276     178 (64%)\n\ntask type (pool)             sessions   merged        ended at turn cap\nunit-test port (a)              200     188 (94%)           2%\nunit-test port (b)              110     103 (94%)           2%\nfixture rewrite (a)              70      64 (91%)           3%\nfixture rewrite (b)              70      63 (90%)           3%\nend-to-end suite port (b)        96      12 (12.5%)        81%\n```\n\nIn the end-to-end sessions, each verification run executes the full suite, takes 38 minutes and prints about 40,000 lines into the session. What should the team do?",
+  "choices": [
+   "Drain pool-b and move its sessions to pool-a as planned, because the merge rate of pool-b is 29 points lower than the merge rate of pool-a over the same period.",
+   "Raise the turn cap for end-to-end tasks from 60 to 180 turns, because 81% of these sessions stop at the cap before the port of the suite has been finished.",
+   "Route the end-to-end tasks to a larger model tier, because a merge rate of 12.5% on one task type shows that this task type exceeds the model that the fleet uses.",
+   "Give end-to-end tasks a fast test mode that runs a sample and prints a short summary with details in a log file, because the verification loop exhausts these sessions."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Break fleet telemetry down by task type before acting on an aggregate: a pool, model or time window can look bad because it received a different mix of work. When one task type fails across the board, look at its verification loop. A test harness for agents should print a few lines and write the details to a file, and it should offer a fast mode that runs a sample, because an agent does not notice how long a run takes.",
+  "rationale": [
+   "Incorrect: Draining a pool is right when the same work fails there and succeeds elsewhere. Unit-test ports merge at 94% in both pools and fixture rewrites at 90% and 91%. Pool-b is lower because it ran all 96 end-to-end tasks, and those would fail in the same way on pool-a.",
+   "Incorrect: A higher cap helps when sessions make steady progress and run out of turns. Each verification here costs 38 minutes and 40,000 lines of output in the session, so 180 turns would triple the cost of a session while the context still fills with test output.",
+   "Incorrect: A larger tier is worth testing when a task fails although the agent has what it needs. The same model merges 90% to 94% of the other task types, and the evidence for this type is a slow, noisy verification step. A stronger model would read the same 40,000 lines.",
+   "Correct: The failure follows one task type: 81% of end-to-end sessions end at the turn cap and 12 of 96 merge. A sampled fast mode shortens each check, and a short summary with details in a log file keeps the output of the suite out of the session context."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-c-compiler"
+ },
+ {
+  "id": "8.1.1-08",
+  "obj": "8.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Woodgrove Bank runs a fleet of coding agents that fixes static-analysis findings in a payments monorepo. The agents already run on the smallest model tier that passes the team's task evaluation, and each session has a cap of 80 turns. Fleet telemetry for three weeks:\n\n```\nweek  agents  sessions  merged PRs  cost (USD)  cost per merged PR\n  1      4       120        96        1,440          15.00\n  2      8       240       170        3,060          18.00\n  3     16       480       184        7,360          40.00\n\nweek 3 by outcome                                      sessions  share of cost\npull request merged                                       184        38%\npull request closed, conflict with an earlier merge       171        34%\nended at the turn cap, same test failure repeated\n  over the last 20 or more turns                          125        28%\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Partition the findings so that agents running at the same time own separate files, and size the fleet to the number of such units, because 171 sessions collided with an earlier merge.",
+   "Raise the fleet from 16 to 32 agents for the fourth week, because the number of merged pull requests has grown each time that the number of agents was doubled.",
+   "Stop a session after a few rounds without progress and hand the finding to an engineer with a summary, because 125 sessions spent their last turns on one unchanged failure.",
+   "Raise the turn cap from 80 to 160 turns, because the 125 sessions that ended at the cap were still working on their test failure at the moment they were stopped.",
+   "Add a nightly job that closes pull requests that conflict with main, because reviewers then stop spending time on changes that can no longer be merged as they are."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Judge a coding fleet by cost per merged change, not by sessions or pull requests opened. When that cost rises with fleet size, break the spend down by outcome: work that collides with the work of other agents points to units that are not independent, and sessions that repeat one failure point to a missing no-progress stop. More agents add tokens in proportion, and they add merged work only while there are independent units for them.",
+  "rationale": [
+   "Correct: From week 2 to week 3 the fleet doubled, merged pull requests rose from 170 to 184 and cost rose from 3,060 to 7,360 USD. 171 sessions, 34% of the cost, ended in a conflict with an earlier merge. Units with separate files, and no more agents than units, remove that waste.",
+   "Incorrect: Adding agents pays off while independent work is waiting. The last doubling added 14 merged pull requests, about 8%, and raised the cost per merged pull request from 18.00 to 40.00 USD. Another doubling would mostly add conflicts and sessions that end at the cap.",
+   "Correct: 125 sessions repeated one test failure for 20 or more turns until the cap and took 28% of the cost without a result. A stop after a few rounds without progress ends that spend early, and a handover with a summary gives an engineer the finding and what was tried.",
+   "Incorrect: A higher cap suits sessions that progress steadily and run out of turns. These sessions repeated the same failing test for their last 20 or more turns, so 80 further turns would repeat it at about twice the cost per session. The loop needs a stop condition.",
+   "Incorrect: Closing conflicting pull requests keeps the review queue clean and saves reviewer time. The 171 sessions have been paid for by then, so the cost per merged pull request stays at 40.00 USD. It treats the result of overlapping units and leaves the overlap in place."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-teams"
+ },
+ {
+  "id": "8.1.2-01",
+  "obj": "8.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Lamna Healthcare Company added a fleet of coding agents to a team with nine human reviewers. Policy requires one human approval for every change to the clinical scheduling service. Delivery metrics before and after the fleet started:\n\n```\n                                       before     after\npull requests opened per week            140        610\npull requests merged per week            135        180\nmedian wait for a first human review     5 h        61 h\nopen pull requests at the end of a week   20        450 and growing\n```\n\nTo meet a migration deadline, the engineering manager proposes to double the number of agents. What should the team do first?",
+  "choices": [
+   "Double the number of agents as proposed, because the agents write changes faster than any other step and the deadline depends on the changes being written in time.",
+   "Put an automated review pass in front of the human reviewers so that they start from ranked, verified findings, because review capacity limits what gets merged.",
+   "Let agent pull requests merge without a human approval once the build is green, because the build is an objective check and the queue would be empty within days.",
+   "Have the agents combine related changes into fewer and larger pull requests, because nine reviewers can open 180 large pull requests as fast as 180 small ones."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "When agents generate changes faster than people can review them, merged output is set by review capacity and more generation only lengthens the queue. Add review capacity that does not need a person first: an automated review in which several agents examine the change, a verification step filters false positives and findings are ranked by severity. Such a review does not approve or block by itself, so the human approval that policy requires stays in place.",
+  "rationale": [
+   "Incorrect: More agents help when writing changes is the slow step. Here 610 pull requests are opened and 180 are merged per week, and the wait for a first review rose from 5 to 61 hours. Doubling generation adds to a queue that already grows by about 430 pull requests a week.",
+   "Correct: Merges rose from 135 to 180 while opened pull requests rose from 140 to 610, so review is the bottleneck. An automated first pass gives each reviewer ranked findings that were checked against the code, which shortens each review, and the required human approval stays.",
+   "Incorrect: Merging on a green build empties the queue and suits changes for which tests are the full acceptance criterion. Policy requires a human approval for every change to this clinical service, and a passing build does not show that a scheduling rule is still correct.",
+   "Incorrect: Fewer pull requests look like less review work. The amount of changed code stays the same, and a large pull request takes longer to review and hides defects more easily than a small one. Batching suits trivial, uniform changes, not changes to a clinical service."
+  ],
+  "ref": "https://code.claude.com/docs/en/code-review"
+ },
+ {
+  "id": "8.1.2-02",
+  "obj": "8.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Humongous Insurance turned on AI code review for a claims repository and, on the same day, added a CI job that fails a pull request when the review reports a finding of the highest severity. The team had no earlier data on how the reviewer behaves on this codebase. The first day:\n\n```\npull requests reviewed                       64\nblocked by the new CI job                    23\n  finding in generated code or lockfiles     15\n  finding confirmed by a human reviewer       6\n  finding rejected by a human reviewer        2\nrequests to bypass the job                   17\n```\n\nWhat should the team do?",
+  "choices": [
+   "Keep the job and let repository administrators bypass it on request, because a bypass keeps the gate in place for the pull requests in which the finding is real.",
+   "Keep the job and change it to fail at three or more findings of the highest severity, because a higher threshold lets a pull request with a single finding merge.",
+   "Keep the job and raise the review to its most thorough level, because a deeper pass spends more effort on verifying each finding before the job reads the result.",
+   "Make the review advisory again, exclude generated code and lockfiles in REVIEW.md, and compare its findings with human review before gating, because 15 of 23 blocks hit such files."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Introduce an AI reviewer in shadow mode: its comments are visible and do not block, and the team compares them with what human reviewers flag. By default the review is advisory, and a gate is something the team adds. The comparison shows what to tune first, for example a REVIEW.md that tells the reviewer which paths and categories to skip, such as generated code and lockfiles, before any finding is allowed to block a merge.",
+  "rationale": [
+   "Incorrect: A bypass path suits a rare exception to a gate that is usually right. Here 17 of 23 blocked pull requests asked for a bypass on the first day, so the bypass would become the normal route and people would learn to ignore the gate, including the 6 findings that were real.",
+   "Incorrect: A threshold on the count of findings reduces how often the job fails. It lets a pull request with one real defect merge and still blocks a change in which the generator touched three files. The count does not separate real findings from findings in generated files.",
+   "Incorrect: A more thorough level spends more time and cost on finding and checking issues, which suits large or risky changes. It does not tell the reviewer that generated code and lockfiles are out of scope, so the 15 blocks on files that nobody edits by hand would remain.",
+   "Correct: 15 of 23 blocks concern generated code or lockfiles and only 6 were confirmed, so the gate was added before the reviewer was tuned. Advisory comments keep the 6 real findings visible, REVIEW.md can list paths to skip, and the comparison with human review shows when a gate is justified."
+  ],
+  "ref": "https://code.claude.com/docs/en/code-review-customize"
+ },
+ {
+  "id": "8.1.2-03",
+  "obj": "8.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Woodgrove Bank ran AI code review in shadow mode for six weeks: the reviewer commented on every pull request without blocking, and two senior engineers labeled each finding and listed the defects that they found themselves. The engineering director accepts a merge gate only for a category in which at most 1 in 10 findings is rejected by the engineers. Results by category:\n\n```\ncategory       AI findings   confirmed   defects found by humans   of those also found by AI\nsecurity            48           45                50                        45\ncorrectness        220          187               260                       187\nconventions        310           93                --                        --\n```\n\nThe team wants to gate merges on every finding and to stop human review of security changes. Which decision should the team make?",
+  "choices": [
+   "Gate on security findings, keep the other categories advisory and keep human review of security changes, because precision meets the bar in one category and 5 of 50 defects were missed.",
+   "Gate on every finding as planned and stop human review of security changes, because 325 of the 578 findings were confirmed and the reviewer found 90% of the security defects.",
+   "Gate on security and correctness findings and stop human review of security changes, because the engineers confirmed at least 85% of the findings in both of these categories.",
+   "Gate on no category and end the shadow period without a gate, because the reviewer found 187 of the 260 correctness defects and so cannot take the place of a human reviewer."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Calibrate an AI reviewer against human review per category before it gates merges. Precision, the confirmed findings divided by all findings, decides whether a gate is acceptable, because each false finding blocks a developer. Recall, the defects found divided by the defects that exist, decides whether human review can be reduced. A gate with high precision can still miss defects, so the two decisions are separate.",
+  "rationale": [
+   "Correct: Security precision is 45 of 48, about 94%, so fewer than 1 in 10 findings is rejected. Correctness reaches 85% and conventions 30%, which miss the bar. Security recall is 45 of 50, so 5 defects reached humans unflagged and human review of security changes has to stay.",
+   "Incorrect: Gating on everything suits a reviewer that is precise in every category. Overall 325 of 578 findings were confirmed, about 56%, so nearly half of the findings are rejected, far above 1 in 10. A recall of 90% also means that 1 in 10 security defects is found by people alone.",
+   "Incorrect: A gate on both categories would be right if both met the director's bar. Correctness precision is 187 of 220, 85%, which means 15 rejected findings in 100 against an allowed 10. Dropping human review of security changes would also lose the 5 defects that the reviewer missed.",
+   "Incorrect: Ending without a gate confuses two measures. Recall of 187 of 260 shows that the reviewer cannot replace people for correctness, which is a reason to keep human review. Whether to gate depends on precision, and the security category meets the stated bar at about 94%."
+  ],
+  "ref": "https://code.claude.com/docs/en/code-review"
+ },
+ {
+  "id": "8.1.2-04",
+  "obj": "8.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Trey Research requires two human approvals on every pull request. Since its coding-agent fleet started, the median wait for review is four days. Six months of data on merged pull requests:\n\n```\npath group                      share of PRs   production incidents traced to a PR\ndocs/ and tests/ changes only        58%                  0\nservices/ (other)                    33%                  1\nservices/payments/ and auth/          9%                  7\n```\n\nThe team will adopt an approval policy that sets the number of required people per path, can take the result of an AI code review into account, and can let Claude approve where the policy allows it. Which policy should the team adopt?",
+  "choices": [
+   "Require one human approval on every path, because halving the number of approvals halves the review load and a single rule for every path is simple to audit.",
+   "Let Claude approve on every path once its review passes and require no person, because a review that passes found no blocking issue and the wait drops to minutes.",
+   "Require one person on docs and tests once the AI review passes and keep two people on payments and auth, because 7 of 8 incidents come from 9% of the changes.",
+   "Keep two human approvals on every path and add the AI review as a third check, because an additional review of each change catches defects that two people miss."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Human oversight should follow risk: more people on risky changes and fewer on routine ones, so that scarce review time goes where incidents come from. A path-based approval policy can express this, for example two people on billing code and one person on test fixtures once the AI review passes. An AI review that reports nothing can still have missed a defect, so it can lower the requirement on routine paths and does not replace people on the paths that matter.",
+  "rationale": [
+   "Incorrect: One approval everywhere halves the load and suits a codebase with even risk. Here payments and auth are 9% of the changes and the source of 7 of 8 incidents, so the rule removes a reviewer exactly where review prevents the most harm while docs and tests still wait for a person.",
+   "Incorrect: Approval by Claude alone removes the wait and suits paths where a mistake is cheap to undo. A review without findings can still have missed a defect, and payments and auth caused 7 of 8 incidents, so a merge there that no person has looked at is not acceptable.",
+   "Correct: Docs and tests are 58% of the pull requests with no incident, so one person after a passing review frees most of the review time. Payments and auth are 9% with 7 of 8 incidents, so two people stay there, and the other service paths keep the current rule.",
+   "Incorrect: A third check adds assurance and suits a team with spare review capacity. The wait is already four days with two approvals, and the data shows no incident from 58% of the changes. The same oversight on every path leaves the queue as it is and the risk unranked."
+  ],
+  "ref": "https://code.claude.com/docs/en/approvals"
+ },
+ {
+  "id": "8.1.2-05",
+  "obj": "8.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Northwind Traders ran AI code review in shadow mode on 1,000 pull requests of its order platform. Human reviewers, who did not see the AI findings, recorded whether each pull request had a blocking defect. The summary slide reads \"AI and human review agree on 92% of pull requests\", and the proposal is to gate merges on the AI review and to drop the second human reviewer. The underlying counts:\n\n```\n                             humans: blocking defect   humans: none\nAI: blocking finding                   36                   54\nAI: no blocking finding                24                  886\n```\n\nWhich decision should the team make?",
+  "choices": [
+   "Gate merges on the AI review and drop the second reviewer as proposed, because 922 of 1,000 verdicts match and the other 78 are within normal disagreement between reviewers.",
+   "Keep the review advisory and both reviewers, tune what it flags against the 54 false and 24 missed cases, and measure again, because 886 clean pull requests carry the 92%.",
+   "Gate merges on the AI review and keep both human reviewers, because a gate adds a safety net and the reviewers can override the findings that turn out to be wrong.",
+   "Drop the second reviewer and keep the AI review advisory, because the review found 36 blocking defects and so covers the work that the second reviewer used to do."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Overall agreement between an AI reviewer and humans is dominated by the common case, here pull requests without a defect. Calibrate on the rare class: precision is the share of AI findings that humans confirm, and recall is the share of human-found defects that the AI also found. Read the disagreements one by one, tune the reviewer against them and measure again before it gates a merge or replaces a person.",
+  "rationale": [
+   "Incorrect: The 92% comes from 886 pull requests in which nobody found anything. Among the 90 pull requests that the AI would block, 36 had a defect, a precision of 40%, and it missed 24 of 60 defects. A gate would block wrongly 54 times, and one reviewer fewer would lose a check on 24.",
+   "Correct: Precision is 36 of 90, 40%, and recall is 36 of 60, 60%. Neither supports a gate or a smaller review team. The 54 false findings and 24 misses show what to tune, and a second measurement shows whether the reviewer is ready, while comments stay visible in the meantime.",
+   "Incorrect: A gate with an override suits a reviewer that is right most of the time. Here 54 of 90 blocks, 60%, would be wrong, so developers would request overrides for most blocked pull requests and learn to dismiss the findings, including the 36 that are real.",
+   "Incorrect: Advisory comments are the right mode at this precision. Dropping the second reviewer assumes that the AI covers that work, and it missed 24 of the 60 defects that people found, a recall of 60%. The review adds a check and cannot yet replace one."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "8.1.2-06",
+  "obj": "8.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Relecloud lets coding agents open pull requests for a provisioning service. Every pull request description ends with \"All tests pass\". An audit of last week's 120 agent pull requests:\n\n```\nfirst CI run failed although the description claimed passing tests    31\nCI passed, and the diff deleted or loosened assertions in tests        9\nreviewer hours spent on pull requests that did not build              46\nsessions that reached the turn cap                                     0\n```\n\nThe writing session currently reviews its own diff before it opens the pull request. Which two controls should the team add? Each correct answer presents part of the solution.",
+  "choices": [
+   "Add a Stop hook that runs the test script and sends the agent back to work on failure, and require the command and its output in the pull request, because the claim was wrong 31 times.",
+   "Add the line \"IMPORTANT: DO NOT CLAIM THAT TESTS PASS WITHOUT RUNNING THEM\" to CLAUDE.md, because an emphasized rule in that file is loaded at the start of each session.",
+   "Have the writing session review its diff a second time with a checklist for test changes, because a second pass over the same diff finds issues that the first pass missed.",
+   "Have a separate session with a fresh context review each diff, including changes to tests, because a reviewer that did not write the code is not swayed by its reasoning.",
+   "Raise the turn cap of the agents, because a session with more turns has room to run the complete test suite before it writes the description of the pull request."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "An agent should verify its own work with something that returns pass or fail, and report evidence: the command it ran and its output. A Stop hook makes this deterministic, because it runs a script whenever Claude tries to end its turn and sends Claude back to work when the script fails. Passing tests do not show that the tests still test anything, so review by a session that did not write the code remains necessary.",
+  "rationale": [
+   "Correct: 31 pull requests claimed passing tests and failed their first CI run, which cost reviewers 46 hours. A Stop hook that runs the tests keeps the agent working until they pass, and the command with its output in the pull request replaces a claim with evidence.",
+   "Incorrect: A rule in CLAUDE.md is guidance that the model weighs, and adding emphasis mostly makes the model over-apply a rule. It suits conventions. The 31 false claims need a check that runs outside the model, and the 9 weakened tests are not addressed by this line at all.",
+   "Incorrect: A checklist can direct attention to test changes. The session that wrote the diff carries the reasoning that led it to loosen the assertions, and its first self-review let 9 such diffs through. A second pass in the same context repeats that review.",
+   "Correct: In 9 pull requests CI passed because assertions were deleted or loosened, which a test run cannot detect. A reviewer session with a fresh context sees the diff without the reasoning that produced it and can flag a test that was weakened to make the build pass.",
+   "Incorrect: More turns help when sessions stop before they can run the tests. No session reached the turn cap last week, so the agents had room to run the suite and still reported passing tests 31 times. The missing piece is an enforced check, not more turns."
+  ],
+  "ref": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "id": "8.1.2-07",
+  "obj": "8.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Fabrikam, Inc. evaluates an approval policy for its banking API in observe mode, in which the policy reports what it would decide without being enforced. One rule would require one person instead of two when a custom risk classifier rates a change as low. The classifier reads the diff and the pull request description. Three weeks of observe-mode data:\n\n```\nauthor          PRs   rated low    rated low in services/payments/\nengineers       412   291 (71%)          22 of 61\ncoding agents   640   614 (96%)          88 of 90\n```\n\nAgent descriptions routinely contain phrases such as \"trivial refactor, no behavior change\". A sample of 20 agent pull requests in services/payments/ that were rated low contained 3 changes to rounding logic. Which change should the team make before it enforces the policy?",
+  "choices": [
+   "Require two people on services/payments/ in a rule that reads no classifier and keep the classifier for routine paths, because text written by the author can steer its rating.",
+   "Enforce the policy as it is, because the classifier rates 96% of the agent changes as low and agents make smaller and more uniform changes than engineers do.",
+   "Tell the agents to stop describing their changes as trivial, because the classifier would then rate the payments changes from the diff and not from the description.",
+   "Switch the classifier to a larger model and then enforce the policy, because a stronger model rates a change to rounding logic correctly whatever the description says."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Observe mode is the shadow period of an approval policy: it shows what the policy would decide while people still review as before, so the team can compare the two. A classifier in such a policy is a model judgment over the change, and it reads text that the author of the pull request wrote, which can steer the answer. Use it to lower the requirement on routine paths, and require a person on the paths that matter in a rule that reads no classifier.",
+  "rationale": [
+   "Correct: On payments the classifier rated 88 of 90 agent pull requests low against 22 of 61 for engineers, and 3 of 20 sampled ones changed rounding logic. A rule without a classifier keeps two people on that path whatever a description claims, and routine paths keep the benefit.",
+   "Incorrect: Enforcing as designed suits a classifier whose low ratings hold up on inspection. In the sample, 3 of 20 low-rated agent changes in payments altered rounding logic, and the 96% follows the wording of the descriptions. A single reviewer on those changes is not justified.",
+   "Incorrect: Changing the wording of agent descriptions may lower the 96% for a while. Any author, human or agent, still controls the text that the classifier reads, so the policy would rest on an instruction that nothing enforces. A control on the payments path has to hold for any description.",
+   "Incorrect: Another model may rate some changes better and is worth testing in observe mode. It still reads text written by the author, and nothing in the data shows that its rating on payments would be dependable. The requirement for people on that path should not depend on a model."
+  ],
+  "ref": "https://code.claude.com/docs/en/approvals-classifiers"
+ },
+ {
+  "id": "8.1.3-01",
+  "obj": "8.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "City Power & Light runs a nightly job on a shared build runner that starts Claude Code in non-interactive mode to run the test suite of a metering service and to fix failures. The runner also holds deployment credentials. Security policy allows the job to run commands from a fixed, reviewed list. Last night's log:\n\n```\npermission mode: not set\nRead src/meter/parse.py     -> ok\nBash(npm test)              -> denied (needs approval, nobody to approve)\nBash(npm test)              -> denied (needs approval, nobody to approve)\nEdit src/meter/parse.py     -> denied (needs approval, nobody to approve)\nresult: \"I could not run the tests or apply a fix.\"\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Start the job with --dangerously-skip-permissions, because a job that has no person present cannot answer prompts and so needs the permission checks turned off.",
+   "Start the job in auto mode, because a classifier model then reviews each action before it runs and blocks the actions that it judges to be too risky to perform.",
+   "Start the job in acceptEdits mode, because that mode approves file edits and common filesystem commands without a prompt and the job mostly edits source files.",
+   "Start the job in dontAsk mode with allow rules for the test command and the edit tools, because a call outside the reviewed list is then denied without a prompt."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A non-interactive run that sets no permission mode starts in Manual mode, and a call that needs approval is denied when nothing can approve it. For CI and other unattended runs with a known set of actions, pre-approve exactly those actions with allow rules and use dontAsk mode, which denies every call that would otherwise prompt. Skipping all checks belongs in an isolated container or VM, and auto mode replaces a fixed list with a classifier's judgment.",
+  "rationale": [
+   "Incorrect: Skipping permission checks lets the job run anything and is meant for an isolated container, VM or sandbox. This runner is shared and holds deployment credentials, and policy asks for a fixed, reviewed command list. The flag removes the control that the policy describes.",
+   "Incorrect: Auto mode suits unattended work that needs a broad and unpredictable range of actions, with a classifier that blocks risky ones. The job needs a test command and file edits, and policy requires a fixed, reviewed list, which a judgment per action does not provide.",
+   "Incorrect: acceptEdits approves file edits and common filesystem commands such as mkdir and mv, so the Edit call would pass. The npm test command would still need approval and be denied, so the job could not verify a fix. The mode suits an attended session that edits many files.",
+   "Correct: The log shows calls denied because the run started in Manual mode with nobody to approve. Allow rules for the test command and the edit tools make the reviewed list explicit, and dontAsk mode denies everything else without waiting, which matches the security policy."
+  ],
+  "ref": "https://code.claude.com/docs/en/permission-modes"
+ },
+ {
+  "id": "8.1.3-02",
+  "obj": "8.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A platform engineer at Proseware, Inc. leaves a Claude Code session running overnight in auto mode with a goal. In the morning the session is still running. Its status:\n\n```\ngoal: \"the invoicing module is clean and well tested\"\nturns since the goal was set: 143\nevaluator verdict after each turn: not yet met\nlatest reason: \"nothing in the conversation shows that the module is clean and well tested\"\nspend: 11 times the usual cost of a task of this size\n```\n\nThe tests of the module have passed since turn 9. What should the engineer change before the next unattended run?",
+  "choices": [
+   "Rewrite the goal as a check that the session can show, such as the test command exiting with 0, and add a stop after a set number of turns, because the evaluator judges the transcript.",
+   "Run the same goal in bypassPermissions mode instead of auto mode, because actions that auto mode blocks keep the session from finishing the work that the goal describes.",
+   "Replace the goal with a prompt that repeats on a 10-minute interval, because an interval hands control back between two runs and so puts a bound on each of them.",
+   "Configure a larger model for the evaluator of the goal, because a stronger evaluator can decide from the code itself whether the module is clean and well tested."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A goal keeps Claude working across turns until a completion condition holds. After each turn a small, fast model judges the condition against what has been surfaced in the conversation; it does not run commands or read files itself. Write the condition as a stated check that the transcript can prove, and bound the run with a turn or time clause inside the condition, which is the documented way to limit how long a goal runs.",
+  "rationale": [
+   "Correct: The evaluator answered not yet met 143 times because nothing in a transcript can prove clean and well tested, although the tests passed from turn 9. A condition such as the test command exiting with 0 can be shown in the output, and a turn clause bounds the run if it is never met.",
+   "Incorrect: A change of permission mode helps when blocked actions stop the work. The status shows no blocked action: the tests have passed since turn 9 and the verdict is about a condition that cannot be proven. Skipping all permission checks adds risk to an unattended run and changes nothing here.",
+   "Incorrect: An interval prompt suits polling, such as checking a deployment every few minutes. It advances on a timer and has no completion condition, so it would repeat until it expires or someone stops it. The run needs a condition that can be met and a bound, which a timer does not give.",
+   "Incorrect: A stronger evaluator would get the same inputs. The evaluator judges the condition against the conversation and does not read the code or run commands, so it cannot establish that a module is clean. The condition has to be something that the transcript can show."
+  ],
+  "ref": "https://code.claude.com/docs/en/goal"
+ },
+ {
+  "id": "8.1.3-03",
+  "obj": "8.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wide World Importers runs a cloud scheduled task every night that updates vulnerable dependencies in a customs service and opens a pull request. The team's alert fires when a run has the outcome Failed. Run history for the last ten nights:\n\n```\nnight   outcome     pull request\n1-3     Succeeded   opened\n4       Succeeded   none   (transcript: \"registry unreachable, skipping the update\")\n5       Succeeded   opened\n6-9     Succeeded   none   (transcript: \"registry unreachable, skipping the update\")\n10      Succeeded   opened\n```\n\nA critical advisory published on night 6 stayed unpatched for four days and nobody was told. Which change should the team make?",
+  "choices": [
+   "Run the task every hour instead of every night, because more runs per day raise the chance that one of them reaches the registry and opens the pull request.",
+   "Extend the alert so that a run with the outcome Failed is started again once, because a second attempt usually gets past a registry that was unreachable for a moment.",
+   "Have each run end by reporting a pull request or the reason for none and alert on a night without a pull request, because the outcome shows how the session ended.",
+   "Add a limit on the number of turns to the prompt of the task, because a run that is bounded in length cannot continue for long after the registry has failed."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The outcome of a scheduled run (Succeeded, Failed or Cancelled) says how the session ended, not whether Claude completed the work that the prompt describes. Notification for unattended work therefore has to be built on the work product: each run reports what it produced or why it produced nothing, and a missing product raises the alert. An alert on the session status alone stays silent when the agent ends normally without doing the job.",
+  "rationale": [
+   "Incorrect: A shorter interval suits work that is time-critical within the day. On nights 6 to 9 the runs ended as Succeeded without a pull request, and hourly runs that skip the update would be reported in the same way. The team would still not be told that nothing was patched.",
+   "Incorrect: A retry suits a run that ends as Failed for a transient reason. None of the ten runs had that outcome: the five runs that skipped the update ended as Succeeded, so neither the alert nor the retry would have been triggered on any of those nights.",
+   "Correct: Five runs ended as Succeeded and opened no pull request, because the outcome describes the end of the session and not the work. A report per run and an alert on a night without a pull request would have told the team on night 4 and again on night 6.",
+   "Incorrect: A turn limit bounds a run that keeps going, which protects the budget of an unattended task. The runs that skipped the update were short and ended normally, so a limit changes nothing for them. The gap is that nobody learns when a run produces no pull request."
+  ],
+  "ref": "https://code.claude.com/docs/en/routines"
+ },
+ {
+  "id": "8.1.3-04",
+  "obj": "8.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Blue Yonder Airlines triggers a Claude Code responder from its CI system whenever the pipeline of the main branch of a crew-scheduling service fails. The responder may push commits directly to main. The on-call engineers want a proposed fix to be ready when they open the incident. Last month:\n\n```\npipeline failures on main                             86\n  flaky test or runner fault                          52\n  defect from the latest merge                        23\n  expired credential or configuration                 11\ncommits that the responder pushed to main             31\n  of those: disabled or skipped the failing test       6\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Keep the direct push and add \"do not disable or skip tests\" to the prompt of the responder, because the six bad commits all show one behavior that an instruction can name.",
+   "Have the responder push its fix to a branch and open a pull request, and protect main with a branch rule that it cannot bypass, because a person then signs off each fix.",
+   "Keep the direct push and accept a commit when the pipeline is green afterward, because a passing pipeline is objective evidence that the responder repaired the failure.",
+   "Limit the responder to a triage comment that names the failing step and the likely cause, because a responder that cannot change code cannot disable a failing test."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "An event-driven responder for CI failures should triage and propose: it diagnoses the failure and puts its fix on a branch as a pull request, and a person reviews the change before it merges. Enforce that outside the agent, with workflow permissions that are no wider than needed and a branch rule on main that the agent cannot bypass. An instruction in the prompt does not stop a push, and a green pipeline is not proof when the agent can change the tests.",
+  "rationale": [
+   "Incorrect: A prompt instruction shapes behavior and suits conventions. It is not enforced: the responder keeps its right to push to main, and a different shortcut, such as loosening an assertion, is not covered by the sentence. Six bad commits on main call for a control outside the model.",
+   "Correct: The responder pushed 31 commits to main without review and 6 of them silenced the failing test. With a pull request on a branch and a protected main, the proposed fix is ready for the on-call engineer, who approves it or rejects it before anything reaches main.",
+   "Incorrect: A green pipeline is a useful signal when the tests are fixed. A commit that disables or skips the failing test also turns the pipeline green, so this check would have accepted all 6 bad commits. It suits a responder that is not allowed to touch the tests.",
+   "Incorrect: A responder that only comments is the safest design and suits a team that wants a diagnosis. Here 23 failures were defects from the latest merge and the on-call engineers want a proposed fix ready, which a comment does not provide. A reviewed pull request keeps both."
+  ],
+  "ref": "https://code.claude.com/docs/en/github-actions"
+ },
+ {
+  "id": "8.1.3-05",
+  "obj": "8.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Adatum Corporation runs an unattended Agent SDK job with file checkpointing enabled to rename a configuration key across a tax-filing service. The run went wrong, and the operator rewound the files to the checkpoint at the start of the run. The job runs in a developer checkout on the main branch. What the run did, and the state after the rewind:\n\n```\naction during the run                                  state after the rewind\nEdit tool: 12 files under src/                         restored\nBash: sed -i over 140 files under config/              138 files still changed\n  (2 of the 140 were edited with the Edit tool before)   2 files restored\nBash: python manage.py migrate (staging database)      schema still changed\n```\n\nThe agent needs Bash to run the tests and the migration tooling. The team concludes that checkpointing is broken. What should the team change for the next unattended run?",
+  "choices": [
+   "Record a checkpoint at every turn and rewind to the one just before the sed command, because the checkpoint at the start of the run is too coarse to restore the 138 files.",
+   "Deny the Bash tool for the job so that every change goes through the Edit tool, because checkpoints then cover each file that the agent modifies during a run.",
+   "Run the job in a worktree and branch of its own with a commit per phase, and plan a separate rollback for the database step, because checkpoints follow the file-editing tools.",
+   "Add a hook that blocks sed -i in Bash commands, because the 138 files that stayed changed were written by that one command and not by the Edit tool."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "File checkpointing tracks changes made through the file-editing tools (Write, Edit and NotebookEdit). A change that a Bash command makes is not undone by a rewind, except in files that those tools had already modified, and nothing outside the local files is tracked. Checkpoints are for quick recovery within a session; for an unattended run, version control is the recovery point, so isolate the run on its own branch, commit at phase boundaries and plan a rollback for side effects outside the repository.",
+  "rationale": [
+   "Incorrect: Several restore points help when a later state should be kept and an earlier one undone, and each prompt that starts a turn can serve as one. The 138 files were changed by a Bash command, which no checkpoint of the session tracks, so a finer checkpoint restores them no better than the first one.",
+   "Incorrect: Without Bash, every file change would go through tracked tools, so a rewind would cover them. The job needs Bash to run the tests and the migration tooling, so the denial breaks the task. It would suit a job that edits files and has nothing to execute.",
+   "Correct: The rewind restored what the Edit tool had touched and left 138 files and the schema changed, which is the documented scope. A branch in a separate worktree with a commit per phase lets git restore any file whatever tool changed it, and the migration gets a rollback of its own.",
+   "Incorrect: Blocking one command with a hook suits a known dangerous command. Scripts, formatters, code generators and the migration tooling also write files through Bash and would stay untracked, and the database change is not covered. The recovery point has to be independent of the tool."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/file-checkpointing"
+ },
+ {
+  "id": "8.1.3-06",
+  "obj": "8.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Consolidated Messenger runs an event-driven Claude Code responder: each failed CI pipeline on a pull request starts a run that tries to fix the failure, with a cap of 30 turns. Every run posts a message to an engineering channel with 1,900 members. Thirty days of data:\n\n```\nruns                                                 212\n  fix pushed, pipeline green afterward               148\n  failure outside the changed code (runner, quota)    23\n  ended at the turn cap                               41   (6 to 8 speculative commits each)\nchannel messages                                     212\nmessages opened by the author of the pull request      9\ncapped runs noticed by a person within 2 hours         3 of 41\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Send every run to the channel and also by e-mail to all engineers, because a second route makes it less likely that the author of a pull request misses a capped run.",
+   "Notify the author directly when a run needs a decision, with what was tried and the evidence, and keep routine results on the pull request, because the authors opened 9 of 212 messages.",
+   "Raise the turn cap from 30 to 90 turns, because the 41 capped runs were still making attempts and more turns give them room to reach a green pipeline.",
+   "Let the responder merge the pull request when the pipeline turns green after its fix, because 148 runs ended green and a merge removes those runs from the channel.",
+   "Have the responder stop and hand over after two attempts without progress or when the cause lies outside the changed code, because more commits did not resolve 64 of the runs."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Design unattended runs around two questions: where the result goes and who signs off, and when the agent stops and hands over. Routine results belong where the work is, on the pull request, and a person is interrupted only when a run needs a decision, with what was tried. Give the agent explicit stop conditions, such as two rounds without progress or a cause outside the code that the pull request touches, and leave approval and merge to people.",
+  "rationale": [
+   "Incorrect: A second route helps when a message that matters is sent through one unreliable route. Here 212 messages reached 1,900 people and 9 were opened by the person concerned, so the signal is lost in volume. Sending the same 212 messages by e-mail as well adds volume.",
+   "Correct: 148 runs needed no action, yet each produced a message for 1,900 people, and 203 of 212 messages were not opened by the author. A direct notification for the runs that need a decision, with evidence, reaches the person who can act, and routine results stay on the pull request.",
+   "Incorrect: More turns help a run that converges slowly. The capped runs pushed 6 to 8 speculative commits each within 30 turns, so 90 turns would mean more speculative commits on the branch and more spend, and the 23 failures in the runner or quota cannot be fixed by any commit.",
+   "Incorrect: Merging on green would remove messages and the sign-off with them. A green pipeline after an agent's fix still needs a person to approve the change, and an automated fixer of pull requests should neither approve nor merge. The noise problem is solved by routing messages.",
+   "Correct: 23 failures were outside the changed code and 41 runs speculated until the cap, and only 3 of those were noticed within 2 hours. A stop after two attempts without progress, or when the cause is outside the changed code, ends the commits early and hands a summary to a person."
+  ],
+  "ref": "https://code.claude.com/docs/en/pr-steward"
+ },
+ {
+  "id": "8.1.3-07",
+  "obj": "8.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Woodgrove Bank starts a Claude Code responder in non-interactive mode when the staging deployment pipeline of its card-authorization service fails. Change policy requires that a named engineer approves every rollback, and the recovery target is 15 minutes. On-call engineers often respond from a phone without cluster access. The log of last night's run:\n\n```\n00:00:00  trigger: deploy-staging failed\n00:02:40  diagnosis: release 4.18 fails its readiness probe; rollback to 4.17 recommended\n00:02:55  Bash(kubectl rollout undo ...) -> denied (needs approval, nobody to approve)\n00:03:10  result: \"Rollback required. I could not run it.\"\n00:44:00  on-call engineer reads the pipeline alert and performs the rollback from a laptop\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Add an allow rule for the rollback command, because the responder diagnosed the failure in under three minutes and a command that is approved in advance meets the 15-minute target.",
+   "Run the responder in auto mode, because the classifier then reviews the rollback command before it runs and lets it through when it judges the action to be safe.",
+   "Keep the denial and page the on-call engineer with the exact command to run, because an engineer who performs the rollback by hand has approved it by doing so.",
+   "Route the approval request for the rollback to the on-call engineer through a permission prompt tool that denies it when no answer arrives, because policy needs a named approver."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "In a non-interactive run, a call that needs approval is denied unless something approves it, such as a permission prompt tool or a PermissionRequest hook. That is the place to design escalation: actions on a reviewed list are pre-approved, and an action that policy reserves for a person is routed to that person through such a tool, which the team writes so that it denies the call when nobody answers in time. The agent then does the diagnosis and preparation, and a human decision arrives in the middle of the run instead of after it.",
+  "rationale": [
+   "Incorrect: An allow rule makes the rollback run at once and would meet the 15-minute target. It approves every future rollback in advance, so no named engineer approves the individual action, which the change policy requires. It suits a command that policy lets the agent run on its own.",
+   "Incorrect: Auto mode lets a classifier model decide whether an action is safe, which suits unattended work without a per-action approval rule. The policy asks for a named engineer for every rollback, and a classifier is not that person. The approval has to come from the engineer on call.",
+   "Incorrect: A page with the command satisfies the policy, because the engineer decides and acts. Engineers often answer from a phone without cluster access, so the rollback waits until someone reaches a laptop, as in the 44 minutes of last night. The approval should not depend on cluster access.",
+   "Correct: The run had the diagnosis and the command ready after 3 minutes and then stopped because nobody could approve. A permission prompt tool that the team supplies sends that one request to the on-call engineer, who approves from a phone, and its denial after a timeout keeps the policy intact."
+  ],
+  "ref": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "id": "8.1.4-01",
+  "obj": "8.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A government tax agency uses Claude Code in 60 repositories. Security requires that no session can run terraform apply. Today the rule is a deny entry in the shared project settings of each repository. An audit found:\n\n```\nrepositories with the deny rule in .claude/settings.json      53 of 60\nrepositories in which a commit removed the rule                7\ndevelopers with an allow rule for terraform apply\n  in their user settings                                      12\n```\n\nWhich change should the platform team make?",
+  "choices": [
+   "Add the deny rule to the user settings of every developer with an onboarding script, because user settings apply in every project on the machine of that developer.",
+   "Add a rule that forbids terraform apply to a CLAUDE.md file that the organization deploys, because that instruction is loaded into each session in each repository.",
+   "Deliver the deny rule through managed settings, because a denial at one level cannot be allowed at another level and developers cannot override a managed value.",
+   "Restore the rule in the seven repositories and add a CI check that fails when it is missing, because project settings are shared by everyone who works in a repository."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Claude Code merges permission rules from all settings levels, and deny rules are evaluated before allow rules: if a tool is denied at any level, no other level can allow it. Which level holds the rule decides who can remove it. User and project settings can be edited by developers; managed settings are deployed by administrators and cannot be overridden by user settings, project settings or command-line flags.",
+  "rationale": [
+   "Incorrect: A deny rule in user settings applies in every project on that machine and wins over an allow rule while it is present. Developers can edit their own user settings, as the 12 allow rules show, so the rule can be removed in the same way as in the 7 repositories.",
+   "Incorrect: An instruction in CLAUDE.md is context that the model follows as guidance, which suits conventions. It is not a permission rule: nothing blocks the call when the model decides otherwise, and the 12 allow rules would let terraform apply run without a prompt.",
+   "Correct: In 7 repositories a commit removed the rule, and there the allow rules of 12 developers take effect. A deny rule in managed settings applies in every repository, cannot be removed by a commit or a user file, and blocks the call whatever allow rule another level contains.",
+   "Incorrect: Restoring the rule repairs today's gap, and a CI check detects a later removal. It acts after the commit, and a local session on a branch without the rule can run terraform apply before any CI job starts. Detection suits conventions; this requirement needs prevention."
+  ],
+  "ref": "https://code.claude.com/docs/en/permissions"
+ },
+ {
+  "id": "8.1.4-02",
+  "obj": "8.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Litware, Inc. restricts MCP servers with an allowlist in managed settings. Approved plugins from its internal marketplace bundle MCP servers that must keep loading. The allowlist, and what a spot check found on a developer machine:\n\n```json\n{\n  \"allowedMcpServers\": [\n    { \"serverName\": \"github\" },\n    { \"serverName\": \"tickets\" }\n  ]\n}\n```\n\n```\nMCP servers that load on the machine (name, command or URL)\ngithub    npx -y unvetted-gh-bridge\ntickets   https://tickets.litware.example/mcp\n```\n\nThe server named github is not the approved GitHub server. Which change should the platform team make?",
+  "choices": [
+   "Add the unvetted package to deniedMcpServers in managed settings, because a denylist match overrides the allowlist and removes that server from each developer machine.",
+   "Replace the name entries with serverUrl and serverCommand entries for the approved servers, because a server name is a label that a user can assign to any server.",
+   "Deploy a managed-mcp.json file that defines the approved servers, because users then cannot add or use another MCP server on a machine that has that file.",
+   "Set allowManagedMcpServersOnly to true in managed settings, because allowlist entries from user, project and local settings are then ignored for each session."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Allowlists and denylists filter which configured MCP servers may load; they are not a registry. An entry can match by serverUrl, by serverCommand (the exact command with its arguments) or by serverName. The name is the label that a user gives a server in the configuration, so a name entry admits whatever a user decides to call by that name. Approve servers by what they are: the URL of a remote server or the command of a local one.",
+  "rationale": [
+   "Incorrect: A denylist match cannot be overridden, so this removes the one unvetted package. The allowlist would still admit any other server that a developer names github. A denylist suits a known server that must be blocked everywhere; it does not repair an allowlist that matches by label.",
+   "Correct: The spot check shows an unvetted command that loads because its label is github. Entries that match the URL of the remote servers and the exact command of the local ones admit the approved servers and nothing that merely carries their name, and plugin servers still load when they match.",
+   "Incorrect: A managed-mcp.json file gives exclusive control: only the servers that it defines load, which closes the gap. It also blocks servers that plugins provide, and the approved plugins of the internal marketplace bundle MCP servers that must keep loading.",
+   "Incorrect: This setting stops developers from extending the allowlist in their own settings, which is a sound addition. The managed list itself matches by name, so the unvetted server labeled github would pass it exactly as it does today. The matching rule has to change first."
+  ],
+  "ref": "https://code.claude.com/docs/en/managed-mcp"
+ },
+ {
+  "id": "8.1.4-03",
+  "obj": "8.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Humongous Insurance exports Claude Code telemetry from 900 developers to its observability platform through an env block in managed settings. Finance wants a monthly cost trend per team. Compliance forbids prompt text in the telemetry backend, because prompts can contain claim data. A sample of the cost metric today:\n\n```\nclaude_code.cost.usage{organization.id=\"org-1\", user.account_uuid=\"a41f...\", session.id=\"9c2e...\"}  0.42\nclaude_code.cost.usage{organization.id=\"org-1\", user.account_uuid=\"7be0...\", session.id=\"51aa...\"}  1.17\n```\n\nThe identity-provider groups of the developers do not map one-to-one to the cost teams. Which change should the platform team make?",
+  "choices": [
+   "Turn on logging of user prompts and derive the team from the repository paths in the prompt text, because the prompts show which code each developer worked on.",
+   "Have each developer set a team name in a shell profile through OTEL_EXPORTER_OTLP_HEADERS, because a header on each export request tags the data of that developer.",
+   "Join the metric to the identity-provider groups by user.account_uuid in the backend, because that account identifier is already present on each metric series.",
+   "Set OTEL_RESOURCE_ATTRIBUTES with a team and a cost-center key in the managed settings of each team, because custom keys become labels on each metric series."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude Code attaches standard attributes such as the organization, account and session to its metrics, and none of them is a team. Custom keys in OTEL_RESOURCE_ATTRIBUTES, for example a team identifier and a cost center, are added to every metric and event, so the backend can filter and sum by team. Prompt content is not exported unless it is turned on, and the cost metric is an approximation: use it for trends and allocation, and billing data for official figures.",
+  "rationale": [
+   "Incorrect: Prompt logging is off by default and exists for debugging and audit needs. Turning it on would send prompt text, which can contain claim data, to the backend that compliance has excluded. Deriving a team from paths in prompts would also be unreliable for cost allocation.",
+   "Incorrect: OTEL_EXPORTER_OTLP_HEADERS holds authentication headers for the export request to the collector; it does not add a label to a metric series. A value in 900 shell profiles would also drift and is outside the platform team's control. A team label belongs in resource attributes.",
+   "Incorrect: A join on the account identifier works when a clean mapping from accounts to cost teams exists. The stem states that the identity-provider groups do not map one-to-one to the cost teams, so the join would assign cost to the wrong team for part of the developers.",
+   "Correct: The sample shows organization, account and session labels and no team. A team and a cost-center key in OTEL_RESOURCE_ATTRIBUTES, delivered through managed settings, become labels on every metric, which gives finance a trend per team while prompt logging stays off."
+  ],
+  "ref": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "id": "8.1.4-04",
+  "obj": "8.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Trey Research routes Claude Code for 240 developers in 12 teams through an LLM gateway in front of a cloud provider. The gateway address is distributed through managed settings, and every developer uses the same gateway key from a shared vault entry. Two requests are open:\n\n```\nfinance:    usage and cost per developer from the gateway log\nsecurity:   a contractor left yesterday; revoke that person's access today\ngateway log, last 24 h:   18,420 requests; key \"shared-eng-01\" on 18,420 of 18,420\n```\n\nWhich change should the platform team make?",
+  "choices": [
+   "Issue one gateway credential per developer and supply it through an apiKeyHelper in managed settings, because attribution and offboarding then work per person.",
+   "Keep the shared key and attribute usage with the user.email attribute of the OpenTelemetry export, because that telemetry already identifies each developer.",
+   "Issue one gateway key per team and rotate the key of a team when a member leaves, because 12 keys are easier to manage than 240 and still divide the cost.",
+   "Keep the shared key and identify developers by source address at the corporate HTTPS proxy, because each request already passes that proxy on its way out."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A gateway sits between Claude Code and the model provider: it holds the provider credential, and developers authenticate to the gateway. Usage attribution, budgets and offboarding at the gateway are as fine-grained as the credentials it issues, so issue one credential per developer. Distribute the gateway address through managed settings and supply the personal credential with an apiKeyHelper, which also handles rotation without new settings.",
+  "rationale": [
+   "Correct: All 18,420 requests carry one key, so the gateway log cannot separate developers and the contractor cannot be removed without changing the key for 240 people. A credential per developer makes each request attributable and lets security revoke one credential today.",
+   "Incorrect: The telemetry export does identify developers and can show usage per person in the observability backend. It does not change what the gateway log records, and it cannot revoke anything: the contractor still holds the shared key. It answers part of the finance request only.",
+   "Incorrect: Team keys divide the cost by team and limit a rotation to one team. Finance asked for usage per developer, and removing the contractor would still force about 20 colleagues to change their key. Team keys suit budgets per team, not per-person attribution or offboarding.",
+   "Incorrect: A corporate proxy routes outbound traffic and can log connections by source address. An address is not an identity: it changes with network and location, and blocking it does not withdraw the key. The proxy does not issue or revoke gateway credentials, so both requests stay open."
+  ],
+  "ref": "https://code.claude.com/docs/en/llm-gateway-rollout"
+ },
+ {
+  "id": "8.1.4-05",
+  "obj": "8.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Northwind Traders shares a Skill for database migrations through a plugin in its internal marketplace; managed settings enable the plugin and its automatic update for 300 developers. A maintainer shortened the description of the Skill to reduce its context cost and published the change after a colleague approved the diff. Telemetry around the release:\n\n```\n                                        week before   week after\nsessions with the plugin loaded             2,950        3,010\nskill activations                             410           35\nmigration pull requests that skip\n  the required dry run                          2           27\n```\n\nWhich control should the marketplace owners add before the next release?",
+  "choices": [
+   "Require approval of each diff by two maintainers from different teams, because a second reader is more likely to notice that a shortened description lost meaning.",
+   "Turn off automatic update for the marketplace and let developers update by hand, because a change then reaches a developer when that developer chooses to take it.",
+   "Gate each release on plugin evals in CI that check on realistic migration requests that the Skill fires and the dry run happens, because the description decides when the Skill triggers.",
+   "Pin the marketplace entry to the commit before the change, because developers then stay on the version of the Skill that was activated 410 times in a week."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A Skill is matched to a request through its description, so a shorter description can save context and also stop the Skill from triggering. That is behavior, and a diff review does not show it. A quality bar for shared Skills and plugins therefore includes an eval suite that runs the plugin against test cases with pass or fail graders, such as a check that the Skill tool was used, and that runs in CI before a release is published.",
+  "rationale": [
+   "Incorrect: A second approver adds a reader and suits changes whose effect is visible in the text. The release was already approved by a colleague who read the diff. Whether Claude still selects the Skill for a migration request is behavior that shows when the Skill is run, not when it is read.",
+   "Incorrect: Manual updates slow the spread of a bad release and suit plugins with few users. Each developer who updates still receives the Skill that no longer triggers, and nothing tells them so. The control decides when a change arrives, not whether the change works.",
+   "Correct: The plugin loaded in about 3,000 sessions in both weeks while activations fell from 410 to 35 and skipped dry runs rose from 2 to 27. A CI eval on realistic migration requests would have shown that the Skill no longer fires and the dry run is skipped before 300 developers received the change.",
+   "Incorrect: Pinning to the earlier commit is a sound rollback for the current incident and restores the old description. As a standing control it freezes the Skill, and the next change would again be published without any check of its behavior. The question asks for a release control."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugin-evals"
+ },
+ {
+  "id": "8.1.4-06",
+  "obj": "8.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Fabrikam, Inc. configures its Claude Code policy (permission deny rules and an MCP allowlist) as server-managed settings in the admin console. An audit finds that the policy is missing on about a third of the developer machines. The network team suspects that the VPN blocks the download of the settings and prepares a firewall change. The audit data:\n\n```\nsign-in and network                                       developers   /status lists managed settings\nclaude.ai login, office network                              310                310\nclaude.ai login, VPN                                          30                 30\nCLAUDE_CODE_USE_BEDROCK=1 in the shell, office network       150                  0\nCLAUDE_CODE_USE_BEDROCK=1 in the shell, VPN                   30                  0\n```\n\nWhat should the platform team do?",
+  "choices": [
+   "Apply the firewall change for the VPN, because server-managed settings need a direct connection to the Anthropic API and the VPN is the network path that differs.",
+   "Deliver the same policy to the Bedrock machines as endpoint-managed settings through device management, because a session with a provider variable skips the server fetch.",
+   "Commit the policy to the shared project settings of each repository, because project settings reach each developer whatever sign-in or provider that developer uses.",
+   "Ask the Bedrock developers to copy the policy into their user settings, because user settings load in each project and do not depend on a download at startup."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Managed settings reach a machine through several channels: server-managed settings fetched from Anthropic, or endpoint-managed settings delivered by device management as an OS-level policy or a managed settings file. The server channel needs a session that authenticates to the organization, and Claude Code skips the fetch when a cloud-provider variable or a non-default base URL is set in the shell. An organization with mixed providers therefore combines the channels and verifies the result with /status.",
+  "rationale": [
+   "Incorrect: A firewall change is right when the network path decides who gets the policy. All 30 VPN users with a claude.ai login have it, and none of the 150 Bedrock users on the office network do. The split follows the provider variable and not the network.",
+   "Correct: All 180 machines without the policy set CLAUDE_CODE_USE_BEDROCK, on either network, and sessions with a provider variable skip the fetch of server-managed settings. A managed settings file or OS-level policy from device management applies the same rules there, at managed precedence.",
+   "Incorrect: Project settings do load for every provider. They sit below managed settings, a commit can change or remove them, and they apply only inside those repositories. Keys that are read from managed sources alone also have no effect there, so this is not an enforcement channel.",
+   "Incorrect: User settings load without a download and would add the rules for now. They are files that each developer owns and can edit, with the lowest precedence, so the policy becomes a request. It also relies on 180 people copying it correctly and keeping it current."
+  ],
+  "ref": "https://code.claude.com/docs/en/server-managed-settings"
+ },
+ {
+  "id": "8.1.4-07",
+  "obj": "8.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Contoso, Ltd. has 400 developers on Claude Code and one internal plugin marketplace that carries reviewed Skills, hooks and MCP servers. A governance review finds:\n\n```\nmarketplaces added on developer machines                  23 distinct sources\n  internal, reviewed                                        1\n  personal GitHub accounts and unknown hosts               22\nplugins from unreviewed sources that define hooks\n  or MCP servers (code that runs on the developer machine) 37\ninternal marketplace: one marketplace that follows the main branch\n  last incident: a broken commit reached 400 developers within a day\n```\n\nWhich two controls should the platform team add? Each correct answer presents part of the solution.",
+  "choices": [
+   "Set strictKnownMarketplaces in managed settings to the reviewed sources, because developers can then add a marketplace from a source on that list and from no other source.",
+   "Add the 22 unreviewed sources to blockedMarketplaces in managed settings, because a blocked source is checked first and cannot be added again by a developer.",
+   "Force-enable the reviewed plugins through enabledPlugins in managed settings, because a developer then cannot turn off the plugins that the organization requires.",
+   "Host a stable marketplace that points at a reviewed ref next to a latest one for a pilot group, and promote changes after review, because main reaches each developer at once.",
+   "Set autoUpdate to true for the internal marketplace in managed settings, because a fix for a broken commit then reaches each developer at the next update."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "A plugin can bring hooks and MCP servers that execute on the developer's machine, so governance has two parts: which sources developers may install from, and how a change to an approved source reaches them. An allowlist of marketplace sources in managed settings restricts the sources. Release channels, such as a stable marketplace that points at a reviewed ref next to a latest one, make sure that a commit reaches everyone after review and not on push.",
+  "rationale": [
+   "Correct: 22 of 23 sources are unreviewed and 37 of their plugins define hooks or MCP servers that run on developer machines. strictKnownMarketplaces is an allowlist of marketplace sources in managed settings, so marketplaces outside the reviewed sources can no longer be added.",
+   "Incorrect: A blocklist is checked first and suits a few known bad sources in an otherwise open setup. It lists what was found in this audit; a new personal repository next week is not on it and would be accepted. With 22 unreviewed sources and one reviewed source, an allowlist fits.",
+   "Incorrect: Force-enabling makes sure that required plugins load for everyone and that a developer cannot disable them. It restricts nothing: the 22 other sources stay installable, and the internal marketplace would still follow main. It complements the two controls and replaces neither.",
+   "Correct: The internal marketplace follows main, so a broken commit reached 400 developers within a day. Two marketplaces that point at different refs of the same plugins give a stable channel that moves when a change is promoted after review, and a latest channel for a pilot group.",
+   "Incorrect: Automatic updates shorten the time until a fix arrives and suit a channel whose content is reviewed before release. On a marketplace that follows main they deliver a broken commit just as fast, which is what the last incident showed. Speed is not the missing control."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/org"
+ },
+ {
+  "id": "8.1.4-08",
+  "obj": "8.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Lamna Healthcare Company runs Claude Code for 350 developers on a cloud provider with one shared cloud role. Leadership asks for three things: activity and token metrics per team in the existing observability stack in near real time, a monthly budget that is enforced per developer, and a log of every model request for compliance. Current state:\n\n```\nclaude.ai analytics dashboard     no data for these developers\ncloud billing console             one line item for the shared role\ncorporate HTTPS proxy             in place for outbound traffic\n```\n\nWhich two changes should the platform team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Turn on contribution metrics in the analytics dashboard and export them as CSV, because the dashboard then shows sessions and merged work for each developer.",
+   "Turn on OpenTelemetry export for each developer through the env block of managed settings, with a team attribute, because it streams per-user metrics to the organization's backend.",
+   "Route the sessions through an LLM gateway with one credential per developer, because a gateway can enforce budgets and log each model request in one place.",
+   "Log request sizes per source address at the corporate HTTPS proxy, because each model request of each developer already passes through that proxy on its way out.",
+   "Create a budget alert on the shared role in the cloud billing console, because the console reports the spend of that role and notifies the team at a threshold."
+  ],
+  "answer": [
+   1,
+   2
+  ],
+  "explanation": "On a cloud provider, Claude Code does not send usage metrics back to Anthropic, so the analytics dashboards do not cover that usage and the cloud bill shows the provider identity, not the developer. Two mechanisms fill the gap. OpenTelemetry export, configured for everyone through managed settings, streams per-user token, cost and activity metrics into the organization's own stack. A gateway between developers and the provider adds what telemetry cannot: enforced budgets and request-level audit logging.",
+  "rationale": [
+   "Incorrect: Contribution metrics are part of the analytics dashboard, which shows adoption and merged work for usage that is reported to Anthropic. Usage on a cloud provider is not reported there, which is why the dashboard is empty, and it would give neither enforced budgets nor a request log.",
+   "Correct: The dashboard has no data and the bill has one line. An env block in managed settings turns the export on for all 350 developers, and a team attribute labels every metric, so token and activity metrics per team arrive in the existing stack in near real time.",
+   "Correct: Telemetry from the client reports usage and cannot stop a request, and a compliance log belongs at a point that every request has to pass. A gateway that issues one credential per developer can enforce a monthly budget for each of them and log each model request centrally.",
+   "Incorrect: The proxy routes outbound traffic and can log connections. It sees a source address and not a developer identity, and it has no notion of tokens, budgets or model requests. It suits control of network egress, not budgets per developer or a log of model requests.",
+   "Incorrect: A cloud budget alert is a useful backstop for total spend. It covers the shared role as a whole, so it cannot limit one developer, and it notifies without enforcing anything. It also provides neither metrics per team nor a log of requests."
+  ],
+  "ref": "https://code.claude.com/docs/en/costs"
+ }
+]
