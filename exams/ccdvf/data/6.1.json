@@ -4,7 +4,7 @@
   "obj": "6.1.1",
   "difficulty": "easy",
   "type": "single",
-  "stem": "A code-analysis agent at Relecloud calls a tool that returns large file listings. After 40 turns the context window is nearly full. The earlier raw tool outputs are no longer needed, but the user messages and Claude's own reasoning must stay verbatim.\n\nWhich technique should you use?",
+  "stem": "A code-analysis agent at Relecloud runs on the Messages API and calls a tool that returns large file listings. After 40 turns the context window is nearly full. The earlier raw tool outputs are no longer needed, but every user message and every reply from Claude must stay verbatim.\n\nWhich technique should the developer use?",
   "choices": [
    "Compaction that replaces the whole conversation with a short summary",
    "Delegation of the remaining work to a subagent that starts with a fresh context",
@@ -14,16 +14,21 @@
   "answer": [
    2
   ],
-  "explanation": "Tool result clearing removes only stale tool outputs and leaves the user messages and reasoning untouched. Compaction summarizes everything, so verbatim content is lost; a subagent or a new conversation would drop the existing history instead of pruning it.",
+  "explanation": "Context editing's tool result clearing is the lightest way to reclaim space in an agent whose context fills with tool output: once the prompt passes a trigger, the API clears the oldest tool results, keeps the most recent ones and leaves a placeholder for each. User messages and Claude's replies are untouched. Compaction instead summarizes the conversation, and a subagent or a new conversation drops the existing history rather than pruning it.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/context-editing",
-  "src": "6.1.2-01"
+  "rationale": [
+   "Incorrect: Compaction summarizes the conversation so it can continue past the limit, which suits long back-and-forth dialogue. The summary rewrites the user messages and replies, which breaks the requirement that they stay verbatim.",
+   "Incorrect: A subagent keeps future exploration out of the main context, which helps before the reads happen. It starts without the existing history, and the bloat already sits in the main conversation, so nothing is pruned there.",
+   "Correct: Tool result clearing removes the oldest tool results once the context passes a trigger and replaces each with a placeholder, so the stale listings go while user messages and Claude's replies stay exactly as written.",
+   "Incorrect: Writing notes to a memory file and starting over suits work that spans context windows. A new conversation drops the verbatim history the stem requires; only what Claude chose to write down would come back."
+  ]
  },
  {
   "id": "6.1.1-02",
   "obj": "6.1.1",
   "difficulty": "medium",
   "type": "single",
-  "stem": "The orchestrating agent at Fabrikam, Inc. is asked which module defines retry behavior. Answering means reading about 60 source files, and only the final conclusion matters. The main conversation must not hold the file contents at any point.\n\nWhich technique should you use?",
+  "stem": "The orchestrating agent of a Claude Agent SDK application at Fabrikam, Inc. is asked which module defines retry behavior. Answering means reading about 60 source files, and only the final conclusion matters. The main conversation must not hold the file contents at any point.\n\nWhich technique should the developer use?",
   "choices": [
    "Clear old tool results from the main conversation after each search step",
    "Delegate the exploration to a subagent that returns only its final summary to the main agent",
@@ -35,7 +40,12 @@
   ],
   "explanation": "A subagent works in its own fresh context window and only its final message returns to the parent, so the file contents never enter the main conversation. Clearing and compaction run after the contents have already entered the main context, and a memory file still loads the contents back into the main context when read.",
   "ref": "https://code.claude.com/docs/en/agent-sdk/subagents",
-  "src": "6.1.2-02"
+  "rationale": [
+   "Incorrect: Tool result clearing removes old tool results after the context passes a trigger, which reclaims space in a long agent run. The file contents still enter the main conversation first, which the stem rules out.",
+   "Correct: A subagent reads the files in its own context window, and only its final message returns to the parent, so the main conversation receives the conclusion and never holds the 60 files.",
+   "Incorrect: Compaction summarizes the conversation as it grows, which keeps long sessions going. It runs after the file contents have filled the main context, so they are held there at some point, which the stem forbids.",
+   "Incorrect: A memory file keeps facts outside the context across resets. Reading the contents back loads them into the main conversation again, and the file reads that fill it still happen in the main agent."
+  ]
  },
  {
   "id": "6.1.1-03",
@@ -54,9 +64,15 @@
    0,
    3
   ],
-  "explanation": "Structured note-taking keeps decisions outside the window and compaction summarizes the conversation near the limit; Anthropic describes both as techniques for long-running agents. Truncating to five messages discards earlier decisions, parallel subagents do not fit a tightly coupled sequential task, and max_tokens limits the output length rather than the history.",
-  "ref": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
-  "src": "6.1.2-03"
+  "explanation": "Structured note-taking keeps decisions and progress outside the context window, and compaction summarizes the conversation near the limit so the work can continue; Anthropic describes both as techniques for long-horizon agents, with note-taking suited to iterative work with clear milestones. Truncating to five messages discards earlier decisions, parallel subagents do not fit a tightly coupled sequential task, and max_tokens limits the output length rather than the history.",
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+  "rationale": [
+   "Correct: Notes persisted outside the context window, such as a progress file or memory store, keep design decisions available after a reset or in a new window, which is what a long sequential task needs.",
+   "Incorrect: Truncating to the last five messages frees space but throws away the earlier design decisions that later steps depend on. Plain truncation suits chat in which old turns no longer matter.",
+   "Incorrect: Parallel subagents keep the parent context small for independent work that can return summaries. These steps depend on each other in sequence, which the stem says rules out splitting them among parallel workers.",
+   "Correct: Compaction summarizes the conversation as it approaches the limit and continues from the summary, keeping the decisions and unresolved issues that matter, so the run survives a full context window.",
+   "Incorrect: max_tokens caps the output Claude generates for one response. It adds no room for history, and the input still has to fit the context window, so it does nothing for a window that fills."
+  ]
  },
  {
   "id": "6.1.1-04",
@@ -75,33 +91,43 @@
   ],
   "explanation": "Compaction summarizes the earlier conversation near the limit and continues from the summary, keeping the gist of preferences and decisions. Clearing tool results frees little space when there are few tool calls, a single continuous dialogue cannot be split into subagents, and plain pruning loses the early preferences.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows",
-  "src": "6.1.2-04"
+  "rationale": [
+   "Correct: Compaction replaces older turns with a summary and the conversation continues from it, which keeps the gist of the user's preferences and decisions in a long dialogue with few tool calls.",
+   "Incorrect: Tool result clearing suits agents whose context fills with tool output. With very few tool calls there is little to clear, so the dialogue itself would still fill the window.",
+   "Incorrect: Subagents isolate side tasks that can return a summary. A single continuous conversation with one user cannot be split into subagents without losing the shared history the assistant must keep.",
+   "Incorrect: Dropping the oldest turns frees space, which works when old turns no longer matter. Without a summary, the early preferences and decisions disappear, which the stem says must be kept."
+  ]
  },
  {
   "id": "6.1.1-05",
   "obj": "6.1.1",
   "difficulty": "medium",
   "type": "single",
-  "stem": "A long document-review conversation is close to the context window limit. The history holds decisions the user approved, open questions, and large raw tool outputs that have already been used. You will replace the history with a summary. What should the summary keep?",
+  "stem": "A developer's document-review assistant runs one long conversation that is now close to the context window limit. The history holds decisions the user approved, open questions, and large raw tool outputs that Claude has already used. The developer will replace the history with a summary and continue the conversation from it.\n\nWhat should the summary keep?",
   "choices": [
-   "The raw tool outputs, dropping the approved decisions",
-   "Only the most recent user message and the reply",
-   "The full history, with the newest turns truncated",
-   "The approved decisions and the open questions"
+   "The approved decisions and open questions, without the raw tool outputs",
+   "The approved decisions and open questions, with every raw tool output in full",
+   "The open questions only, because the approved decisions are already settled",
+   "The most recent turns word for word, with nothing from the earlier turns"
   ],
   "answer": [
-   3
+   0
   ],
-  "explanation": "Compaction summarizes a context that is nearly full and keeps what later work depends on, such as decisions and unresolved issues, while dropping redundant tool outputs; clearing tool results that were already used is one of the lightest forms of compaction. Keeping the raw outputs wastes the space that compaction is meant to free. Keeping only the latest message loses the decisions, and truncating the newest turns removes the most current state.",
+  "explanation": "Compaction summarizes a conversation that is nearing the context limit and continues from the summary, so the summary decides what survives. Anthropic's guidance is to keep decisions, unresolved issues and the details later steps depend on, and to discard redundant tool outputs; clearing tool results that were already used is one of the lightest forms of compaction. Tune the summary for recall first, then trim what is superfluous.",
   "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
-  "src": "6.1.2-07"
+  "rationale": [
+   "Correct: A good compaction summary keeps what later work depends on, such as approved decisions and unresolved questions, and drops raw tool outputs that were already used, which frees the space compaction exists to reclaim.",
+   "Incorrect: Keeping every raw output maximizes recall, but the outputs were already used and they are the bulk of the history, so the summary would barely shrink the context it is meant to free.",
+   "Incorrect: Open questions matter, but approved decisions constrain all later work. Dropping them invites Claude to reopen or contradict what the user already approved once the history is gone.",
+   "Incorrect: Keeping recent turns verbatim helps when the latest exchange matters word for word. Discarding everything earlier loses the approved decisions, so it is truncation rather than a summary."
+  ]
  },
  {
   "id": "6.1.2-01",
   "obj": "6.1.2",
   "difficulty": "easy",
   "type": "single",
-  "stem": "Litware, Inc. sends Claude a single user message that contains task instructions, a policy excerpt and a customer email pasted one after another as plain text. Claude occasionally treats sentences from the customer email as instructions.\n\nWhich change should you make to the prompt?",
+  "stem": "Litware, Inc. builds each support request as one user message that contains the task instructions, a policy excerpt and the customer's email, pasted one after another as plain text. In the regression set, some replies follow sentences from the customer email as if they were instructions, and others quote the policy excerpt as if the customer had written it.\n\nWhich change should the team make to the prompt?",
   "choices": [
    "Assign Claude the role of a senior support agent in the system prompt and describe its tone",
    "Wrap the instructions, policy excerpt and email in separate descriptively named XML tags",
@@ -111,16 +137,21 @@
   "answer": [
    1
   ],
-  "explanation": "XML tags separate instructions, background and variable input so Claude does not mix them up, which is the symptom described. A role changes tone and focus, examples steer output format and style, and step-by-step reasoning helps with logic problems; none of them separates instructions from pasted data.",
-  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/use-xml-tags",
-  "src": "6.1.1-01"
+  "explanation": "When one prompt mixes instructions, reference material and variable input, XML tags help Claude parse it unambiguously: wrapping each type of content in its own descriptively named tag reduces misinterpretation. A role changes tone and focus, examples steer output format and style, and step-by-step reasoning helps with logic; none of them separates instructions from pasted data.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+  "rationale": [
+   "Incorrect: A role in the system prompt focuses tone and domain behavior and can improve how replies sound. It does not mark where the instructions end and the pasted policy and email begin, which is what the regression failures show.",
+   "Correct: Separate, descriptively named tags such as instructions, policy and email let Claude tell instructions from reference material and customer input, which addresses both failure patterns in the regression set.",
+   "Incorrect: Diverse examples steer the format, tone and structure of replies. They do not separate the three kinds of content in the message, so Claude can still mistake sentences from the email for instructions.",
+   "Incorrect: Asking for step-by-step reasoning helps on multistep logic. Claude would still reason over one undifferentiated block of text, so it could still treat customer sentences as instructions."
+  ]
  },
  {
   "id": "6.1.2-02",
   "obj": "6.1.2",
   "difficulty": "medium",
   "type": "single",
-  "stem": "Fabrikam, Inc. uses Claude to classify support tickets. The output is sometimes a full sentence, sometimes a bare label and sometimes a label followed by an explanation. The ticket text is already wrapped in ticket tags, the system prompt already defines the analyst role, and the labels are clearly defined.\n\nWhich change should you make to get a consistent output format?",
+  "stem": "Fabrikam, Inc. uses Claude to label support tickets, and agents read the label in a free-text field. The regression set shows that the output is sometimes a full sentence, sometimes a bare label and sometimes a label followed by an explanation. The ticket text is already wrapped in ticket tags, the system prompt already defines the analyst role, and the labels are clearly defined. The team wants to fix this in the prompt.\n\nWhich change should the team make to get a consistent output format?",
   "choices": [
    "Wrap each label definition in additional nested XML tags inside the system prompt",
    "Ask Claude to reason step by step in thinking tags before it gives the final label",
@@ -130,54 +161,69 @@
   "answer": [
    2
   ],
-  "explanation": "Few-shot (multishot) examples are the most reliable way to enforce a uniform output structure, and the stem has already used tags and a role. Extra tags only separate content, step-by-step reasoning helps with logic rather than format, and a longer role changes tone and focus rather than the shape of the answer.",
-  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/multishot-prompting",
-  "src": "6.1.1-02"
+  "explanation": "Few-shot (multishot) examples are one of the most reliable ways to steer Claude's output format, tone and structure, and Anthropic suggests three to five relevant, diverse examples wrapped in example tags. The stem has already used tags and a role, so examples are the missing lever. When code must parse the label, structured outputs with an enum constrain it fully.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+  "rationale": [
+   "Incorrect: Nested tags help Claude parse content with a natural hierarchy. The label definitions are already clear, and more tags around them say nothing about the shape of the answer, so the format would keep varying.",
+   "Incorrect: Step-by-step reasoning helps on multistep logic problems. Labeling is not failing on logic, and visible reasoning can add even more text around the label, so the inconsistent format remains.",
+   "Correct: Examples are one of the most reliable ways to steer output format. Three to five diverse tickets, each paired with the exact label-only output, show Claude the target shape directly, which the regression set can then confirm.",
+   "Incorrect: A more detailed role changes tone and focus. It does not show what the output should look like, so Claude would still choose between a sentence, a bare label and a label with an explanation."
+  ]
  },
  {
   "id": "6.1.2-03",
   "obj": "6.1.2",
   "difficulty": "hard",
   "type": "single",
-  "stem": "Tailspin Toys builds a chat assistant that must keep the same persona and tone rules on every call. To save tokens, the application trims older turns from the conversation history, and each user turn contains a different request. The team also wants the persona text to be identical across calls.\n\nWhich design should you use?",
+  "stem": "A team's chat assistant receives its persona and tone rules in the first user message of every conversation. To control cost, the application drops the oldest turns once a conversation passes 40 turns. Regression cases with long conversations show the assistant losing the persona and tone after that point, while short conversations pass. The persona text must stay identical on every request so that it can be cached as a stable prefix.\n\nWhich change should the team make?",
   "choices": [
-   "Set the persona and tone rules in the system parameter and send each request as a user message",
-   "State the persona in the first user message and rely on the conversation history to carry it forward",
-   "Write the persona into the system parameter together with the current request and rebuild it each turn",
-   "Prefill each assistant turn with a bracketed persona name and keep the tone rules in the first user message"
+   "Move the persona and tone rules into the system parameter of every request",
+   "Restate the persona and tone rules in each user turn once old turns are dropped",
+   "Compact the dropped turns into a summary that restates the persona and tone rules",
+   "Raise the turn limit so that the first user message is dropped less often"
   ],
   "answer": [
    0
   ],
-  "explanation": "The system parameter is the place for the role and persistent behavior, while the task-specific request belongs in the user turn; the system prompt is not affected when older turns are trimmed. A persona in the first user message is lost when that turn is trimmed, rebuilding the system prompt every turn defeats the identical-text goal, and the prefill option still leaves the tone rules in a turn that is trimmed.",
-  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/system-prompts",
-  "src": "6.1.1-03"
+  "explanation": "Role and persistent behavior belong in the system parameter, and the task-specific request belongs in the user turn. Because the system prompt is separate from the messages array, trimming or summarizing old turns never removes it. An unchanged system prompt is also an identical prefix on every request, which prompt caching rewards because cache prefixes are built in the order tools, system, messages.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+  "rationale": [
+   "Correct: The system parameter holds role and persistent behavior apart from the messages, so trimming turns never removes it. Sent unchanged on every request, it sits early in the cache order (tools, system, messages) as a stable, cacheable prefix.",
+   "Incorrect: Injecting reminders into user turns can keep behavior consistent in very long conversations. Each copy lands at a different position after the trimmed history, so the persona is not part of a stable prefix that can be cached.",
+   "Incorrect: Compaction keeps a long conversation going by summarizing older turns. A summary paraphrases the persona rather than repeating it exactly, so the text differs between requests and the rules can blur.",
+   "Incorrect: A higher limit postpones the moment the first message is trimmed, so the regression cases fail later instead of never. It also makes every long conversation more expensive, which the trimming was meant to avoid."
+  ]
  },
  {
   "id": "6.1.2-04",
   "obj": "6.1.2",
   "difficulty": "medium",
   "type": "single",
-  "stem": "Woodgrove Bank gives Claude three few-shot examples to extract fields from loan decision emails. All three examples use the same phrasing and all show an approved outcome. Claude now reports an approved outcome for almost every email, and the output must still match a fixed template.\n\nWhat should you do to the examples?",
+  "stem": "Woodgrove Bank gives Claude three few-shot examples to extract fields from loan decision emails into a fixed template. All three examples use the same phrasing and all show an approved outcome. The regression set shows Claude reporting an approved outcome for almost every email, including declined ones, and the output must still match the template.\n\nWhat should the team do to the examples?",
   "choices": [
-   "Add ten more examples that follow the same wording and approved outcome to reinforce the template",
-   "Remove the examples and describe the decision rules in a longer paragraph of instructions",
-   "Move the three examples from the user message into the system parameter without changing them",
-   "Replace them with diverse examples covering approved and declined outcomes and varied wording, inside example tags"
+   "Add ten more examples that follow the same wording and approved outcome",
+   "Remove the examples and describe the decision rules in a paragraph instead",
+   "Move the three examples from the user message into the system parameter",
+   "Replace them with diverse examples that cover both outcomes and varied wording"
   ],
   "answer": [
    3
   ],
-  "explanation": "Examples must be relevant and diverse so Claude does not pick up unintended patterns such as always answering approved; they also keep the template exact. More near-identical examples strengthen the bias, a paragraph of rules loses the exact template that examples demonstrate, and moving the same examples to the system parameter does not change their content.",
-  "ref": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/multishot-prompting",
-  "src": "6.1.1-04"
+  "explanation": "Examples must be relevant and diverse so that Claude does not pick up unintended patterns, such as always answering approved, and they are also the clearest way to demonstrate an exact template. Wrap them in example tags so Claude can tell them apart from instructions. More near-identical examples strengthen the bias, a paragraph of rules loses the demonstration of the template, and moving the same examples changes their position but not their content.",
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+  "rationale": [
+   "Incorrect: More examples help when the set is too small to show the pattern. Ten more near-identical approved examples strengthen the unintended pattern, so Claude would report approved outcomes even more often.",
+   "Incorrect: Written rules can explain the decision logic, but dropping the examples removes the clearest demonstration of the fixed template, so format errors would likely rise while the outcome bias is not addressed directly.",
+   "Incorrect: The system parameter suits a persistent role and rules. Moving the same three examples there changes where they sit, not what they show, so Claude still sees only approved outcomes in one phrasing.",
+   "Correct: Examples should be relevant and diverse so Claude does not pick up unintended patterns. Covering approved and declined outcomes in varied wording, inside example tags, removes the bias while still demonstrating the template."
+  ]
  },
  {
   "id": "6.1.2-05",
   "obj": "6.1.2",
   "difficulty": "medium",
   "type": "single",
-  "stem": "Answers from the service are read aloud by a text-to-speech engine. The system prompt holds a list of banned symbols without saying why. Each time you add a symbol to the list, another symbol that the engine cannot pronounce appears. What should you change?",
+  "stem": "A voice assistant's answers are read aloud by a text-to-speech engine. The system prompt contains a list of banned symbols and gives no reason for it. Each time the developer adds a symbol to the list, the next regression run surfaces another symbol that the engine cannot pronounce.\n\nWhat should the developer change in the prompt?",
   "choices": [
    "Explain that the output is read aloud by a speech engine",
    "Add every remaining symbol to the list of banned symbols",
@@ -189,15 +235,19 @@
   ],
   "explanation": "Giving the context or motivation behind an instruction, such as saying that the text is read aloud by a speech engine, lets Claude generalize from the explanation instead of following a narrow list. A longer list only covers the symbols you think of, which is the failure the stem describes. Moving or repeating the list changes where the rule appears but still gives no reason to generalize from.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
-  "src": "6.1.1-07",
-  "case_src": "C-models"
+  "rationale": [
+   "Correct: Explaining that the output is read aloud by a speech engine gives Claude the reason behind the rule, so it can generalize to any symbol the engine cannot pronounce, not just the ones on the list.",
+   "Incorrect: A longer list covers only the symbols the developer thinks of, which is the loop the regression runs already show. Lists suit closed sets; here the real constraint is open-ended.",
+   "Incorrect: Persistent rules belong in the system prompt. Repeating the list in each user message changes where it appears and adds tokens to every turn, but still gives Claude no reason to generalize from.",
+   "Incorrect: Repeating an instruction at the end of a long prompt can help when it gets lost. The list is already followed; the problem is the symbols it does not name, which repetition does not cover."
+  ]
  },
  {
   "id": "6.1.2-06",
   "obj": "6.1.2",
   "difficulty": "hard",
   "type": "single",
-  "stem": "The system prompt is written as markdown with headings and bullet lists, and it says: Do not use markdown. A parser expects plain prose paragraphs, but responses still contain headings and bullets. Structured outputs are not an option for this free-text field. What should you change?",
+  "stem": "A system prompt is written in markdown with headings and bullet lists, and one of its bullets says: Do not use markdown. A downstream parser expects plain prose paragraphs, but the regression set shows responses that still contain headings and bullets. Structured outputs are not an option for this free-text field.\n\nWhat should the developer change?",
   "choices": [
    "Repeat the rule against markdown at the end of the prompt",
    "Describe the prose you want and write the prompt in prose",
@@ -209,14 +259,19 @@
   ],
   "explanation": "Anthropic advises telling Claude what to do instead of what not to do, for example asking for smoothly flowing prose paragraphs, and matching the prompt style to the output you want, because markdown in the prompt can increase markdown in the response. Repeating the negative rule in more places keeps both problems in place. max_tokens limits length, not format, so it truncates answers without removing markdown.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
-  "src": "6.1.1-08"
+  "rationale": [
+   "Incorrect: Repeating a rule at the end can help when an instruction gets lost in a long prompt. Here the rule is negative and the prompt itself is markdown, so both causes of the markdown output stay in place.",
+   "Correct: Describing the target, such as smoothly flowing prose paragraphs, tells Claude what to do instead of what not to do, and rewriting the prompt itself in prose removes the markdown style that Claude tends to mirror.",
+   "Incorrect: Adding the same negative rule to each user message spreads it across more places and more tokens. It still says only what to avoid, and the markdown-formatted system prompt keeps pulling the output toward markdown.",
+   "Incorrect: max_tokens caps the length of a response and ends it with stop_reason max_tokens. It does not change the format, so responses keep their headings and bullets and may now be cut off mid-sentence."
+  ]
  },
  {
   "id": "6.1.2-07",
   "obj": "6.1.2",
   "difficulty": "easy",
   "type": "single",
-  "stem": "A prompt contains instructions, a question and a contract of about 40,000 tokens. Answers about the contract are weaker than answers about short documents. Which placement of the contract should you use?",
+  "stem": "A contract-review prompt contains instructions, a question and a contract of about 40,000 tokens. The regression set shows weaker answers for long contracts than for short documents under the same instructions.\n\nWhich placement of the contract should the developer use?",
   "choices": [
    "At the end, after the instructions and the question",
    "Between the instructions and the question",
@@ -228,26 +283,36 @@
   ],
   "explanation": "For inputs of roughly 20,000 tokens or more, Anthropic recommends placing long documents near the top of the prompt, above the query, instructions and examples, with the query at the end, which can noticeably improve response quality. Placing the contract after the question or between the instructions and the question reverses that order. Splitting the contract over several turns after the question also leaves the query before the document.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
-  "src": "6.1.2-05"
+  "rationale": [
+   "Incorrect: Putting the document after the question leaves the query near the start of a long prompt. Anthropic's long-context guidance is the reverse: long documents near the top and the query at the end, which improves response quality.",
+   "Incorrect: Placing the contract between the instructions and the question keeps the query at the end, but the instructions still come before 40,000 tokens of data. The guidance puts long documents above the query, instructions and examples.",
+   "Correct: For inputs of roughly 20,000 tokens or more, long documents go at the top, above the instructions and the question, with the query at the end; queries at the end can improve quality by up to 30 percent in tests.",
+   "Incorrect: Splitting the contract over several turns after the question makes Claude read the query before the document and spreads one source across turns. Long or multidocument inputs work better as tagged documents at the top."
+  ]
  },
  {
   "id": "6.1.3-01",
   "obj": "6.1.3",
   "difficulty": "easy",
   "type": "single",
-  "stem": "Fabrikam, Inc. parses invoices with Claude. A downstream service must receive JSON that conforms to a fixed schema, and a malformed payload breaks the pipeline.\n\nWhich approach should you use to get schema-conforming output?",
+  "stem": "Fabrikam, Inc. parses invoices with Claude. A downstream service must receive JSON that conforms to a fixed schema, and a malformed payload breaks the pipeline.\n\nWhich approach should the developer use to get schema-conforming output?",
   "choices": [
-   "State in the system prompt that the reply must be valid JSON without commentary",
-   "Include several examples of valid JSON replies inside example tags",
+   "Paste the schema into the system prompt and ask for valid JSON with no commentary",
+   "Include several examples of schema-valid JSON replies inside example tags",
    "Ask Claude to place the JSON inside answer tags and extract it with a regular expression",
-   "Use the structured outputs feature with a JSON schema so the response is constrained to it"
+   "Use the structured outputs feature so the response is constrained to the JSON schema"
   ],
   "answer": [
    3
   ],
-  "explanation": "Structured outputs constrain the response to the supplied JSON schema, which is stronger than any prompt-only technique. Instructions, examples and tag extraction make valid JSON likely but give no guarantee, so they are right only when a best-effort format is acceptable.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
-  "src": "6.1.3-01"
+  "explanation": "Structured outputs use constrained decoding against the supplied JSON schema, so responses parse and carry the required fields with the right types, apart from documented cases such as refusals and max_tokens cutoffs. Instructions, examples and tag extraction make valid JSON likely but give no guarantee, so they fit only when best-effort formatting is acceptable or another feature, such as citations, rules out structured outputs.",
+  "rationale": [
+   "Incorrect: A schema in the prompt plus an instruction improves format adherence, but it is guidance rather than a constraint, so an occasional malformed or incomplete payload can still reach the service and break the pipeline.",
+   "Incorrect: Examples are a strong way to show a format and help when structured outputs are not an option, but the model can still deviate from them, so the downstream service gets no guarantee that every payload conforms.",
+   "Incorrect: Tag extraction isolates JSON from surrounding prose, which suits free-text replies, but the JSON inside the tags is still unconstrained, so a missing field or a syntax error can still break the pipeline.",
+   "Correct: Structured outputs constrain decoding to the JSON schema, so every normally completed response parses and carries the required fields with the right types, which a pipeline that breaks on malformed payloads needs."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
   "id": "6.1.3-02",
@@ -256,17 +321,22 @@
   "type": "single",
   "stem": "Woodgrove Bank calls Claude with structured outputs. For long documents the JSON parser intermittently fails with an unexpected end of input. The logs show that every failing call has a stop_reason of max_tokens.\n\nWhat should you do in the application?",
   "choices": [
-   "Set temperature to 0 so the output is deterministic",
-   "Check stop_reason before parsing and retry with a higher max_tokens limit when the response was cut off",
+   "Switch the request to streaming so that long outputs are not cut off",
+   "Check stop_reason before parsing and retry with a higher max_tokens value",
    "Retry the request whenever the API returns an HTTP 5xx status code",
-   "Strip trailing characters from the reply with a regular expression and parse the remainder"
+   "Strip the trailing characters with a regular expression and parse the rest"
   ],
   "answer": [
    1
   ],
-  "explanation": "A max_tokens stop means the output was truncated, so the JSON is incomplete and may not comply with the schema; the fix is to check stop_reason and retry with a higher limit. Temperature does not change the output length, the calls succeed at the HTTP level so a 5xx retry never triggers, and trimming characters cannot restore missing content.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons",
-  "src": "6.1.3-02"
+  "explanation": "A max_tokens stop means generation reached the output limit, so the structured output might be incomplete and not match the schema even though the call succeeded. The structured outputs docs list this as one of the cases where output can violate the schema and advise retrying with a higher max_tokens value, so code should check stop_reason before it parses. Streaming changes how tokens are delivered, not how many are allowed, and repairing truncated text cannot restore fields that were never generated.",
+  "rationale": [
+   "Incorrect: Streaming delivers tokens as they are generated and helps avoid HTTP timeouts on long requests, but the same max_tokens limit still applies, so the stream would end at the same point with incomplete JSON.",
+   "Correct: A max_tokens stop marks the output as truncated and possibly not schema-valid. Checking stop_reason first keeps broken JSON away from the parser, and a retry with a higher limit returns the complete object.",
+   "Incorrect: Retrying on 5xx errors handles server-side failures such as overloads. These calls succeed at the HTTP level and report stop_reason max_tokens in the body, so a 5xx retry rule never triggers for them.",
+   "Incorrect: Trimming can make the text parse only by guessing where the object ends, and the fields that were never generated stay missing, so downstream code would receive partial data that looks complete."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
   "id": "6.1.3-03",
@@ -276,93 +346,755 @@
   "stem": "Litware, Inc. extracts invoice data with structured outputs. Every response is schema-valid and stop_reason is end_turn on every affected call. Some objects still break business rules: the invoice total does not equal the sum of the line items, or the supplier ID does not exist in the supplier table.\n\nWhich change should you make?",
   "choices": [
    "Mark every property in the JSON schema as required and disallow additional properties",
-   "Switch to prompt-only JSON, which offers stronger value checking than a schema does",
-   "Validate the parsed object against the business rules in code and send failures back to Claude",
+   "Add a pattern for the supplier ID format and enum values for the currency field",
+   "Check the business rules in code and return any failures to Claude for a retry",
    "Raise max_tokens so that the object is not cut off before it is complete"
   ],
   "answer": [
    2
   ],
-  "explanation": "A schema guarantees structure and types, not whether values are correct, and cross-field or database checks cannot be expressed in it, so the application must validate and retry with the error as feedback. Required properties do not check values, prompt-only JSON has weaker guarantees than a schema, and truncation is ruled out by the end_turn stop reason.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
-  "src": "6.1.3-03"
+  "explanation": "A JSON schema guarantees structure and types, not whether values are correct: cross-field arithmetic and lookups against a database cannot be expressed in it. The application must validate the parsed object against its business rules and, on failure, send the specific error back to Claude so it can correct the values. Schema keywords such as required, pattern and enum tighten shape and allowed values but never check relationships between fields or external data.",
+  "rationale": [
+   "Incorrect: required and additionalProperties false control which keys appear, and the responses already satisfy the schema. Neither keyword can compare the total with the line items or check that a supplier exists.",
+   "Incorrect: pattern and enum are supported and constrain single values, which suits fixed code lists. A well-formed supplier ID can still be missing from the supplier table, and the totals rule spans several fields.",
+   "Correct: Code can sum the line items and query the supplier table, which no schema keyword can do. Returning the specific failure to Claude lets it fix the values in a retry instead of passing bad data downstream.",
+   "Incorrect: A higher limit fixes responses that stop with max_tokens and arrive incomplete. These responses end with end_turn and are complete and schema-valid, so truncation is not the cause of the bad values."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
   "id": "6.1.3-04",
   "obj": "6.1.3",
   "difficulty": "hard",
   "type": "single",
-  "stem": "Structured outputs return a category from an enum that includes 'Contract Review'. Rarely, a response with stop_reason end_turn contains 'Contract review', and your parser rejects it. The API returns no error for these responses. What should you change?",
+  "stem": "A ticket router at Proseware, Inc. uses structured outputs to return a category from an enum that includes 'Contract Review'. Rarely, a response with stop_reason end_turn contains 'Contract review', and the parser rejects it. The API returns no error for these responses.\n\nWhat should the developer change?",
   "choices": [
-   "Retry the request until the value matches exactly",
-   "Add enum values that differ only in capitalization",
-   "Check for stop_reason max_tokens before parsing",
-   "Compare the enum values without regard to case"
+   "Retry the request until the value matches the enum exactly",
+   "Add enum values that differ from the others only in capitalization",
+   "Return the category through a strict tool instead of JSON outputs",
+   "Compare the returned value with the enum values case-insensitively"
   ],
   "answer": [
    3
   ],
-  "explanation": "Structured outputs do not guarantee the capitalization of string enum values, so a value can differ from the schema only in case while the response completes normally, with no error and no special stop_reason. The documented approach is to compare enum values case-insensitively and avoid values that differ only in capitalization. Retrying spends tokens without guaranteeing a match, and a max_tokens check does not apply because the response ended with end_turn.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
-  "src": "6.1.3-06"
+  "explanation": "Structured outputs do not guarantee the capitalization of string enum and const values: a value can differ from the schema only in case, typically in the first letter of a word after a space, while the response completes normally with no error and no special stop_reason. The caveat applies to both JSON outputs and strict tool use. The documented approach is to compare enum values case-insensitively and to avoid enum values that differ only in capitalization.",
+  "rationale": [
+   "Incorrect: A retry often returns the expected casing, but nothing guarantees it, so the loop adds cost and latency and can still fail. Retries suit transient errors, not a documented property of how enum values are generated.",
+   "Incorrect: Adding 'Contract review' as a second value would accept this case, but the docs advise against enum values that differ only in capitalization, and downstream code would then see two labels for one category.",
+   "Incorrect: Strict tool use suits validated tool inputs, but it uses the same grammar pipeline and the casing caveat applies to it as well, so a tool input could still carry 'Contract review' instead of the schema value.",
+   "Correct: Case-insensitive comparison maps 'Contract review' to the 'Contract Review' category, which is the documented way to handle enum casing differences that arrive without an error or special stop reason."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
   "id": "6.1.3-05",
   "obj": "6.1.3",
   "difficulty": "hard",
   "type": "multi",
-  "stem": "Your extraction code uses structured outputs. Each result needs a score from 1 to 5, a numeric range that you removed from the schema because the API rejected it. Rarely, a response has stop_reason refusal. Which two checks should you add before you store a result? Each correct answer presents part of the solution.",
+  "stem": "A developer's extraction code uses structured outputs. Each result has a confidence field that must be a decimal between 0 and 1, but the API returned a 400 error when the schema contained minimum and maximum, so the developer removed them. Logs show rare responses with stop_reason refusal whose text does not match the schema; every other response ends with end_turn.\n\nWhich two changes should the developer make before results are stored? Each correct answer presents part of the solution.",
   "choices": [
-   "Check stop_reason and handle refusal before parsing",
-   "Validate the score range in your own code after parsing",
-   "Skip validation because the schema guarantees the output",
-   "Strip the first and last characters before parsing",
-   "Raise the temperature when a request is retried"
+   "Check stop_reason and handle a refusal before parsing the text",
+   "Validate the confidence range in code after parsing the JSON",
+   "Treat only HTTP 4xx and 5xx responses as failed extractions",
+   "Retry with a higher max_tokens value whenever parsing fails",
+   "Move minimum and maximum into a strict tool input_schema"
   ],
   "answer": [
    0,
    1
   ],
-  "explanation": "A refusal returns status 200 with stop_reason refusal, and its output might not match the schema, so stop_reason must be checked before parsing. Numeric range constraints are not supported in the schema itself, so your code must enforce them after parsing, as the SDK helpers do. The schema guarantee covers neither refusals nor constraints removed from the schema, and stripping characters or changing the temperature validates nothing.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
-  "src": "6.1.3-07"
+  "explanation": "Structured outputs guarantee the schema except in documented cases: a refusal returns HTTP 200 with stop_reason refusal, and its output might not match the schema, so stop_reason must be checked before parsing. Numerical constraints such as minimum and maximum are not supported in the schema, so the application must enforce them after parsing, which is what SDK helpers that validate responses do with the constraints they strip. Strict tool use compiles through the same pipeline and has the same limits.",
+  "rationale": [
+   "Correct: A refusal arrives as a normal 200 response whose text might not match the schema. Checking stop_reason first routes it to refusal handling instead of sending it to the parser or the database.",
+   "Correct: Without minimum and maximum, the schema only guarantees a number, so a value such as 1.4 is still schema-valid. Checking the range in code, as validating SDK helpers do, keeps it out of storage.",
+   "Incorrect: Error status codes catch failed requests such as invalid schemas or overloads. A refusal is a successful 200 response with stop_reason refusal, so this rule would let it through to the parser.",
+   "Incorrect: A higher max_tokens fixes output cut off with stop_reason max_tokens. Every logged response ends with end_turn or refusal, so neither failure here is truncation, and a retry would not check the range.",
+   "Incorrect: Strict tool use compiles input_schema through the same grammar pipeline and shares the JSON Schema limits, so numerical constraints are unsupported there too and the request would still be rejected."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
  },
  {
   "id": "6.1.4-01",
   "obj": "6.1.4",
   "difficulty": "hard",
   "type": "single",
-  "stem": "Users ask questions about a knowledge base of thousands of documents that is far larger than the context window. Each question needs only a few passages, and the documents change every week. Which approach should you use?",
+  "stem": "A support assistant at Tailspin Toys answers questions from a knowledge base of about 600,000 tokens, which fits in the context window of the current model. Each question needs only two or three passages, the assistant handles thousands of questions an hour, articles are edited several times a day, and the team wants to cut the cost per request.\n\nWhich approach should the developer use to supply the articles?",
   "choices": [
-   "Send all documents in each request and cache them",
-   "Retrieve the relevant passages at query time and send them",
-   "Fine-tune the model on the knowledge base every week",
-   "Summarize the whole knowledge base into the system prompt"
+   "Send the whole knowledge base in each request and cache it as a prefix",
+   "Retrieve the relevant passages for each question and send only those",
+   "Upload the articles with the Files API and reference them by file_id",
+   "Summarize the knowledge base into the system prompt and cache that"
   ],
   "answer": [
    1
   ],
-  "explanation": "Retrieval augmented generation retrieves the relevant information at runtime and passes it into the context window with the query, which grounds answers and suits up-to-date, domain-specific knowledge. Sending every document cannot fit a knowledge base larger than the context window, and caching does not change what counts toward the window. The Claude API does not currently offer fine-tuning, and one summary of thousands of documents loses the passages that answers need.",
-  "ref": "https://platform.claude.com/docs/en/about-claude/glossary",
-  "src": "6.1.2-06"
+  "explanation": "Supplying the full corpus and retrieving passages both ground answers; the choice turns on corpus size, cost and freshness. Anthropic suggests including a knowledge base in the prompt when it is small, under about 200,000 tokens, and retrieval once it grows larger. Every token sent counts toward cost and the context window, caching only discounts an identical prefix that frequent edits keep invalidating, and accuracy degrades as context grows, so a large, changing corpus where each question needs a few passages calls for retrieval.",
+  "rationale": [
+   "Incorrect: Full context with caching suits a small, stable corpus. Here every request would still carry about 600,000 tokens, each edit invalidates the cached prefix, and a very long context lowers recall when only a few passages matter.",
+   "Correct: Retrieval sends only the few passages each question needs, which cuts the cost per request, avoids the accuracy loss of a very long context, and reflects edits as soon as the index picks them up.",
+   "Incorrect: The Files API saves re-uploading content, but a document referenced by file_id is still placed in the request and its content is priced as input tokens, so cost per request and context size stay the same.",
+   "Incorrect: A summary is cheaper per request but drops the detail that answers depend on, and a cached summary goes stale with each edit unless it is rebuilt. Grounding works when the source passages themselves are in context."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
  },
  {
   "id": "6.1.4-02",
   "obj": "6.1.4",
   "difficulty": "hard",
   "type": "single",
-  "stem": "To improve accuracy, a teammate adds all 300 reference documents to every request and relies on prompt caching to keep the cost down. Accuracy drops, and some requests now fail with a 'prompt is too long' error. Most questions need only two or three of the documents. What should you do?",
+  "stem": "A research assistant answers questions from a library of reference documents. To improve accuracy, a teammate adds all 300 documents to every request and relies on prompt caching to keep the cost down. Accuracy drops, and some requests now fail with a 'prompt is too long' error. Most questions need only two or three of the documents.\n\nWhat should the developer do?",
   "choices": [
-   "Use the 1-hour cache so cached documents leave the window",
-   "Raise max_tokens so that the longer prompts fit the window",
-   "Include only the documents relevant to each request",
-   "Move the documents into the system prompt to exclude them"
+   "Cache the documents with the 1-hour duration instead of 5 minutes",
+   "Move the requests to a model with a larger context window",
+   "Send only the documents that are relevant to each question",
+   "Move the documents from the user turn into the system prompt"
   ],
   "answer": [
    2
   ],
-  "explanation": "More context is not automatically better: as the token count grows, accuracy and recall degrade, so curating what is in context matters as much as the space available. Cached prefixes still occupy the context window, and the system prompt counts toward it like everything else in the request, so neither caching nor moving the documents fixes the overflow. Raising max_tokens asks for more output and does not enlarge the window.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows",
-  "src": "6.1.2-08"
+  "explanation": "More context is not automatically better: as token count grows, accuracy and recall degrade, a phenomenon the docs call context rot, so curating what is in context matters as much as the space available. Cached prefixes still occupy the context window, and the system prompt counts toward it like every message, so neither caching nor moving the documents fixes the overflow. Sending only the relevant documents addresses the errors, the accuracy drop and the cost at once.",
+  "rationale": [
+   "Incorrect: The 1-hour duration keeps a cached prefix alive longer between requests, which helps cost when traffic is sparse. Cached tokens still count toward the context window, so the errors and the accuracy drop remain.",
+   "Incorrect: A larger window could stop the prompt-too-long errors, but accuracy degrades as token count grows and most questions need two or three documents, so the accuracy drop would remain and every request would cost more.",
+   "Correct: Including only the documents each question needs keeps requests within the window, removes the noise that lowered accuracy, and cuts the input tokens that caching was meant to discount.",
+   "Incorrect: The system prompt is part of the request and counts toward the context window like the messages do. Moving the documents changes their position, not their size, so the long requests still fail."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "id": "6.1.1-06",
+  "obj": "6.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer asks Claude Code to fix date parsing in a command-line tool. The first change breaks time-zone handling; after the developer points this out, the second change restores time zones but brings back the original parsing bug. A second correction produces the same back-and-forth, and the session now holds both failed attempts and both corrections.\n\nWhat should the developer do next?",
+  "choices": [
+   "Run /clear and send one new prompt that states both requirements up front",
+   "Send a third correction that marks both requirements as IMPORTANT in capitals",
+   "Run /compact so that a summary of the corrections carries into the next attempt",
+   "Hand the fix to a forked subagent that inherits the current conversation"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A long session is not always worth keeping. When the same correction has failed twice, the conversation holds two failed attempts that Claude keeps re-reading, and the Claude Code guidance is to run /clear and write one better prompt that folds in what was learned instead of sending a third correction. The signal for a fresh start here is a history full of failed approaches, not the size of the context.",
+  "rationale": [
+   "Correct: /clear removes both failed attempts from the context, and one prompt that names the parsing fix and the time-zone requirement together gives Claude the full target at once, which the docs say works better almost every time than a third correction.",
+   "Incorrect: Piling on emphasis rarely fixes this kind of loop and can make Claude over-apply a rule. The third correction also lands in a conversation that still contains both failed attempts, which is what keeps the back-and-forth going.",
+   "Incorrect: /compact keeps a summary of the session, which can still carry the failed approaches forward, and on a long session it is itself a large request. Use it to continue a session whose history is still useful, not to escape one that went wrong.",
+   "Incorrect: A fork inherits the parent conversation, so it starts with the same two failed attempts in view. Forks suit side tasks that need the current context; a cleared session is what removes the history here."
+  ],
+  "ref": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "id": "6.1.1-07",
+  "obj": "6.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A procurement assistant built on the Messages API uses on-demand compaction with the default summarization prompt. After a compaction, Claude no longer knows the exact part numbers and quantities that the user approved early in the conversation, because the summary says only that several parts were approved. The compaction requests end with stop_reason compaction.\n\nWhich change should the developer make?",
+  "choices": [
+   "Raise max_tokens on the compaction request so that the summary has more room",
+   "Add instructions to the compaction request that list the details to preserve",
+   "Keep the most recent turns word for word after the compaction block",
+   "Replace compaction with context editing that clears the oldest tool results"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Compaction replaces older turns with a summary, so anything the summary leaves out is gone for later turns. When the default summary drops details that a later turn needs, the documented fix is to write your own summarization prompt: a non-blank instructions string in the compaction request replaces the default prompt entirely, so it should state what the summary must retain and tell the model not to call tools.",
+  "rationale": [
+   "Incorrect: A larger max_tokens helps when the summary is cut off, which shows up as stop_reason max_tokens. These requests end with stop_reason compaction, so the summary is complete; it simply was not asked to keep the approved items.",
+   "Correct: Custom instructions replace the default summarization prompt. Naming the approved part numbers and quantities as details to keep, and telling the model not to call tools, makes the summary carry what later turns depend on.",
+   "Incorrect: Keeping recent turns verbatim protects the last few exchanges word for word. The approvals happened early in the conversation, so they would still fall inside the summarized range and be reduced to the same vague sentence.",
+   "Incorrect: Tool result clearing removes stale tool outputs and suits agents whose context fills with search or file results. The approvals live in user and assistant turns, so clearing would neither keep them nor stop the conversation from growing."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand"
+ },
+ {
+  "id": "6.1.1-08",
+  "obj": "6.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Early in a Claude Code session, a developer and Claude worked out a detailed migration plan with exact table names and the order of the steps. A long detour followed: several rounds of debugging a flaky test filled the context with logs and stack traces, and the test is now fixed. The developer wants to continue the migration with the plan discussion kept word for word and the detour reduced to its outcome.\n\nWhich action should the developer take?",
+  "choices": [
+   "Run /compact with a focus that tells it to keep the migration plan",
+   "Run /rewind, pick the first debugging prompt and choose Summarize from here",
+   "Run /rewind, pick the first debugging prompt and choose Restore conversation",
+   "Run /branch and continue the migration work in the new branch of the session"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Claude Code can compact part of a session instead of all of it. In the /rewind menu, Summarize from here compresses the conversation from the selected message onward and keeps everything before it intact, while Summarize up to here does the reverse; both work like a targeted /compact and leave files on disk unchanged. This fits a verbose detour that has gone stale while earlier instructions must stay exact.",
+  "rationale": [
+   "Incorrect: A focused /compact keeps chosen details in a summary of the whole conversation, which suits continuing a long task. The plan discussion is summarized too, so it is no longer kept word for word as the developer wants.",
+   "Correct: Summarize from here compresses the conversation from the selected prompt onward and keeps every earlier message intact, so the plan stays verbatim and the debugging detour shrinks to its outcome. Files on disk do not change.",
+   "Incorrect: Restore conversation rewinds the conversation to that prompt while keeping the current code. It frees the space, but Claude loses any record of the detour, including how the flaky test was fixed, instead of keeping its outcome.",
+   "Incorrect: /branch forks the session to try a different approach while the original stays intact. The new branch carries the same history, logs and stack traces included, so nothing is reduced."
+  ],
+  "ref": "https://code.claude.com/docs/en/checkpointing"
+ },
+ {
+  "id": "6.1.1-09",
+  "obj": "6.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A support-research agent on the Messages API uses context editing with the tool result clearing strategy at its default settings. Each conversation starts with one get_account_profile call whose result the agent needs until the end, followed by dozens of large search_tickets calls whose results must still be cleared. Once clearing starts, the agent calls get_account_profile again and again, and facts it found in early search results are lost.\n\nWhich two changes should the developer make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Add get_account_profile to the exclude_tools list of the strategy",
+   "Set clear_tool_inputs to true so that tool call parameters are cleared too",
+   "Add the memory tool so that Claude can save key findings before clearing",
+   "Raise the trigger to a higher input token count so that clearing starts later",
+   "Set clear_at_least to a larger value so that each clearing pass removes more"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Tool result clearing removes the oldest tool results once the context passes a trigger and replaces each one with a placeholder, which keeps agents with bulky tool output inside the window. Two settings decide what survives: exclude_tools names tools whose results are never cleared, and pairing the strategy with the memory tool lets Claude, which is warned as the threshold approaches, write important findings to memory files before they are cleared.",
+  "rationale": [
+   "Correct: Tools listed in exclude_tools never have their uses or results cleared, so the profile stays in context for the whole conversation and the agent stops calling the tool again, while search results are still cleared as before.",
+   "Incorrect: clear_tool_inputs also removes the parameters of cleared tool calls, which saves more space. It clears more, not less, so the profile and the early findings would still disappear from the context.",
+   "Correct: With the memory tool enabled, Claude receives a warning as the context nears the clearing threshold and can store the facts it extracted from search results in memory files, then read them back after the results are cleared.",
+   "Incorrect: A later trigger only postpones clearing. The profile and early search results are still the oldest results when clearing starts, so the same loss happens later in each conversation, with a larger context in the meantime.",
+   "Incorrect: clear_at_least sets a minimum amount to clear in each pass, mainly so that the resulting cache invalidation is worth it. Clearing more per pass removes the profile and the early findings just as before."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "id": "6.1.1-10",
+  "obj": "6.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A team runs a coding agent on the Messages API for multi-day feature work. After each step the agent updates progress.txt, records test status in tests.json and commits to git, so these files always reflect the current state. When a context window fills, the harness compacts, and after four or five compactions the summaries no longer say which tests were failing or why, so the agent repeats finished work. Each step depends on the steps before it.\n\nWhich change should the team make?",
+  "choices": [
+   "Clear old tool results with context editing instead of compacting the history",
+   "Start a fresh context window that first reads progress.txt, tests.json and git log",
+   "Split the remaining steps across parallel subagents that each start with no history",
+   "Move to a model with a larger context window so that compaction runs less often"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Compaction keeps a conversation going, but a summary of a summary loses detail with every pass. When an agent already writes its state to files and git, Anthropic suggests considering a brand new context window instead of compaction, because current models are very effective at discovering state from the local filesystem. The first prompt of the new window should be prescriptive about what to read, such as progress notes, test status and the git log.",
+  "rationale": [
+   "Incorrect: Tool result clearing removes stale tool outputs and is a light way to reclaim space. It does not stop the history from growing, and the lost test status came from repeated summarization, which clearing does not repair.",
+   "Correct: The files hold the authoritative, current state, so a new window that starts by reading progress.txt, tests.json and the git log recovers exactly where the work stands instead of relying on a summary that has degraded over several passes.",
+   "Incorrect: Parallel subagents suit independent work that can return summaries. These steps depend on earlier steps, so splitting them across workers that start without history would break the sequence the task needs.",
+   "Incorrect: A larger window delays compaction but does not change what happens when it runs, so over a multi-day task the summaries would still degrade. A fuller window also costs more per request and suffers more context rot."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "6.1.1-11",
+  "obj": "6.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A contract assistant on the Messages API uploads a 60-page PDF through the Files API and attaches it by file_id as a document block in the first user turn. The conversation has few tool calls and uses on-demand compaction when it grows long. After a compaction, answers about specific clauses turn into vague paraphrases and Claude cannot quote clause text, although the summary mentions the contract.\n\nWhich change should the developer make?",
+  "choices": [
+   "Attach the PDF again by file_id in a turn after the compaction block when needed",
+   "Write summarization instructions that tell the summarizer to copy each clause",
+   "Keep the most recent turns word for word when the conversation is compacted",
+   "Switch from compaction to context editing that clears the oldest tool results"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A compaction summary carries text only. Images, documents, container uploads and fetched URLs inside the summarized messages are gone once the compaction block replaces them, so any document that a later turn still needs must be restated or attached again. Custom summarization instructions shape what the summary keeps, but they cannot turn a summary into a substitute for the source document.",
+  "rationale": [
+   "Correct: The docs say documents inside summarized messages are gone after the block replaces them and must be re-uploaded or restated. Attaching the uploaded file again by file_id after the block puts the full clause text back in context for the turns that need it.",
+   "Incorrect: Custom instructions decide what the summary keeps, which works well for decisions and facts. Copying a 60-page contract into the summary would make it nearly as large as the document and defeat the purpose of compacting.",
+   "Incorrect: Keeping recent turns verbatim protects the latest exchanges word for word. The PDF sits in the first user turn, so it falls inside the summarized range either way and is still dropped.",
+   "Incorrect: Tool result clearing frees space only where tool output accumulates. With few tool calls, the conversation would keep growing toward the limit, because clearing never summarizes or removes the user and assistant turns."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand"
+ },
+ {
+  "id": "6.1.2-08",
+  "obj": "6.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. generates release notes with the instruction: Summarize the changes briefly. The regression set shows outputs that range from one sentence to four paragraphs, some with headings and some with bullet lists. The release page shows at most three sentences of plain text.\n\nWhich revision should the team make to the prompt?",
+  "choices": [
+   "Lower max_tokens so that long summaries are cut off before they grow",
+   "Give Claude the role of an experienced technical writer in the system prompt",
+   "Ask for at most three plain-text sentences that describe user-visible changes",
+   "Write the word briefly in capital letters and repeat it at the end of the prompt"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Vague words such as briefly leave length and format to Claude's judgment, so outputs vary from call to call. Anthropic recommends being specific about the output format and constraints you want and phrasing them as what to do, such as a sentence limit and plain prose, rather than relying on emphasis or on a token limit that cuts text off mid-sentence.",
+  "rationale": [
+   "Incorrect: max_tokens is a hard stop on generation, so long summaries end mid-sentence with stop_reason max_tokens. It limits length crudely and does nothing about the headings or bullet lists in the outputs.",
+   "Incorrect: A role focuses tone and domain behavior and can improve style. It does not tell Claude that the page allows three plain-text sentences, so length and format would still vary across outputs.",
+   "Correct: A stated limit and format, three plain-text sentences about user-visible changes, replaces the vague word with a checkable constraint that matches the release page, which is what the regression set measures.",
+   "Incorrect: Emphasis repeats the same vague instruction more loudly. Current models follow plainly worded constraints, and capitals tend to make Claude over-apply a rule rather than learn the exact limit."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "6.1.2-09",
+  "obj": "6.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank's assistant handles card-replacement requests. The system prompt describes the procedure in one long paragraph: confirm the customer's identity, check whether the card was reported lost, freeze the card, then order a replacement. The regression set shows replies that order the replacement before freezing the card, and some that skip the identity check.\n\nWhich change should the team make to the prompt?",
+  "choices": [
+   "Rewrite the procedure as a numbered list of steps in the required order",
+   "Move the paragraph from the system prompt into each user message",
+   "Add a sentence that tells Claude not to order a replacement card first",
+   "Give Claude the role of a senior card-services agent in the system prompt"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When the order or completeness of steps matters, Anthropic recommends giving instructions as sequential steps in a numbered or bulleted list instead of burying them in prose. A list makes each step and its position explicit, so a skipped or reordered step stands out to the model and to reviewers, and the regression set can check each step.",
+  "rationale": [
+   "Correct: Numbered steps make the sequence and every required step explicit, which addresses both failures in the regression set: the replacement ordered before the freeze, and the skipped identity check.",
+   "Incorrect: Persistent procedures belong in the system prompt. Moving the same paragraph into user messages keeps its ambiguous structure, repeats it on every turn and does not make the order of the steps any clearer.",
+   "Incorrect: A negative instruction covers one symptom and says what not to do rather than what to do. It leaves the skipped identity check unaddressed and the overall sequence still buried in a paragraph.",
+   "Incorrect: A role sets tone and focus for the domain and can improve how replies sound. It adds no structure to the procedure, so steps can still be skipped or reordered as before."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "6.1.2-10",
+  "obj": "6.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer's triage prompt inserts each support ticket between <ticket> tags, followed by a severity rubric. Tickets from a new web form arrive as raw HTML with layout markup, inline styles and tracking links, and the markup makes up most of each ticket's tokens. In the regression set, web-form tickets match the expected severity far less often than plain-text tickets, and some ticket summaries quote HTML attributes. Each request must stay within a fixed token budget.\n\nWhich change should the developer make?",
+  "choices": [
+   "Encode each raw HTML ticket as a JSON string value before inserting it",
+   "Convert each ticket from HTML to plain text in code before inserting it",
+   "Add an instruction to the rubric that tells Claude to ignore HTML markup",
+   "Add few-shot examples of HTML tickets paired with their correct severity"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Input sanitization means cleaning variable input in code before it enters the prompt template, so the model receives the content that matters in a consistent form. Context engineering aims for the smallest set of high-signal tokens; layout markup, inline styles and tracking links are low-signal, so converting HTML to plain text closes the gap between web-form and plain-text tickets and cuts tokens. Encoding protects the boundaries of input that must be kept as it is; it does not remove noise.",
+  "rationale": [
+   "Incorrect: JSON encoding gives inserted text unambiguous delimiters, which helps when input could close a tag or quote in the template. The markup is still there, escaped, so the noise and the token cost stay the same or grow.",
+   "Correct: Sanitizing the input in code removes markup that carries no meaning for triage, so Claude reads the customer's words in the same form as plain-text tickets and each request uses far fewer tokens. Re-run the regression set to confirm.",
+   "Incorrect: A clearer instruction can help Claude disregard noise, but every request still carries the markup, so the token budget is still spent on it and the model must still find the text inside the noise on every call.",
+   "Incorrect: Examples steer judgment and format and help calibrate severity. HTML examples add even more tokens to a prompt that is already over budget, and the noisy input that causes the gap stays in place."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "id": "6.1.2-11",
+  "obj": "6.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Lucerne Publishing summarizes customer tickets with the instruction: Summarize the customer's issue in one sentence. Production logs surfaced 12 tickets that raise two separate issues, where the summary drops the second one; the regression set contains no tickets like them, and the failing summaries end with stop_reason end_turn well under max_tokens. A teammate proposes a line that names the issue pairs seen in those 12 tickets, such as billing plus shipping, and tells Claude to mention both issues when one of those pairs appears. The team wants a fix that also holds for multi-issue tickets it has not seen and stays fixed after later prompt edits.\n\nWhich two actions should the team take? Each correct answer presents part of the solution.",
+  "choices": [
+   "Change the instruction to summarize every distinct issue, one sentence per issue",
+   "Add the teammate's line that names the issue pairs seen in the 12 tickets",
+   "Add the 12 tickets and expected summaries to the regression set and run it on every edit",
+   "Paste the 12 tickets into the prompt as worked examples of two-issue summaries",
+   "Raise max_tokens so that each summary has room to describe a second issue"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Closing a gap means fixing its cause at the right altitude: a general instruction that states what the output must cover, not hardcoded handling of the cases that happened to fail. Keeping it closed means turning the observed failures into regression cases and running the whole set on every prompt change, so a later edit that reopens the gap, or breaks something else, fails before release. Regression evals should pass at close to 100 percent, so any drop is a signal.",
+  "rationale": [
+   "Correct: The instruction asks for one sentence about the issue, so a two-issue ticket loses one. Asking for every distinct issue, one sentence each, fixes the cause in general terms, so it also covers issue combinations the team has not seen.",
+   "Incorrect: Listing the observed pairs patches exactly the 12 failures. It is brittle, hardcoded logic: a ticket with a new combination of issues still loses its second issue, and the one-sentence instruction that causes the gap remains.",
+   "Correct: The regression set had no multi-issue tickets, which is why the gap reached production. Adding the 12 cases with expected summaries and running the full set on every edit catches a reopened gap and any regression elsewhere.",
+   "Incorrect: Examples of two-issue summaries can help, but these 12 tickets are the cases that must test the fix. With their worked answers in the prompt, the eval no longer shows whether the fix generalizes. Use other tickets as examples.",
+   "Incorrect: A larger max_tokens helps when responses are cut off with stop_reason max_tokens. These summaries end with end_turn well under the limit, so the length cap is not what drops the second issue."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "6.1.2-12",
+  "obj": "6.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "After an earlier regression, a team added this line to a support assistant's system prompt: CRITICAL: You MUST escalate to a human agent whenever the customer mentions a refund. The regression set now shows escalations for messages such as \"I do not need a refund, just my tracking number\" and for questions about the published refund policy, which the assistant should answer itself. Real refund requests still escalate correctly.\n\nWhich revision should the team make?",
+  "choices": [
+   "Add a second capitalized rule that lists the messages that must not be escalated",
+   "Restate the rule plainly: escalate when the customer asks for or disputes a refund",
+   "Lower the effort setting so that the assistant acts less aggressively on each turn",
+   "Move the escalation rule out of the system prompt and into each user message"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Aggressive emphasis such as CRITICAL and MUST can make current models over-apply a rule, especially when the trigger is broad, like any mention of a word. Anthropic's guidance is to soften the language and state the exact condition in normal wording, ideally with the reason behind it, then re-run the regression set to confirm that the false escalations stop and real refund requests still escalate.",
+  "rationale": [
+   "Incorrect: Exceptions written as more capitalized rules add emphasis on top of emphasis, which tends to make Claude over-apply rules further. The original trigger, any mention of a refund, also stays as broad as before.",
+   "Correct: The broad trigger and the shouting caused the overtriggering. A plain rule that escalates actual refund requests or disputes, optionally with the reason that only agents can issue refunds, fixes the condition while keeping the cases that pass.",
+   "Incorrect: The prompting guide treats a lower effort setting as a fallback for behavior that stays overly aggressive after the prompt is fixed. It changes reasoning depth on every request and leaves the over-broad trigger in place, so false escalations stay likely.",
+   "Incorrect: Persistent behavior rules belong in the system prompt. Repeating the same over-broad rule in every user message keeps the trigger unchanged and adds tokens to each turn without fixing the escalations."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "6.1.3-06",
+  "obj": "6.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso, Ltd. gives Claude a reserve_stock tool whose input_schema requires a sku string and an integer quantity. The inventory API rejects some calls because quantity arrives as the string \"12\" or sku is missing. The team wants every call to match the schema without a validate-and-retry loop.\n\nWhich change should the developer make?",
+  "choices": [
+   "Set strict to true in the reserve_stock tool definition",
+   "Add output_config.format with the same JSON schema to the request",
+   "Describe the expected types in more detail in the tool description",
+   "Validate inputs in the tool and return an error result so Claude retries"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Setting strict to true on a tool definition makes the API constrain Claude's tool inputs to the input_schema through grammar-constrained sampling, so types and required fields are guaranteed and the tool name is always valid. JSON outputs through output_config.format solve a different problem: they constrain Claude's response text, not the arguments of a tool call.",
+  "rationale": [
+   "Correct: Strict tool use guarantees that the input of each reserve_stock call follows the schema, so quantity is always an integer and sku is always present, with no need to validate the call and retry it.",
+   "Incorrect: output_config.format constrains Claude's final response to a schema, which suits structured answers. It does not apply to tool inputs, so reserve_stock calls could still carry a string quantity.",
+   "Incorrect: A clearer description improves how Claude chooses and fills a tool, but it is guidance, not a guarantee. Some calls could still arrive with the wrong type, which the inventory API rejects.",
+   "Incorrect: Returning an error result lets Claude correct a bad call and is a good fallback for non-strict tools. It is exactly the validate-and-retry loop the team wants to avoid, with extra turns and tokens."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
+ },
+ {
+  "id": "6.1.3-07",
+  "obj": "6.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer extracts payment details with structured outputs. The schema uses oneOf so that the payment property is either a card object or a bank_transfer object. Every request now fails with a 400 error whose details point to the schema.\n\nWhich change should the developer make?",
+  "choices": [
+   "Replace oneOf with anyOf for the two payment object variants",
+   "Remove additionalProperties false from both payment objects",
+   "Move the schema into a tool input_schema and set strict to true",
+   "Retry the request with exponential backoff until it succeeds"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Structured outputs support a subset of JSON Schema, and an unsupported feature returns a 400 error with details rather than a weaker guarantee. oneOf is not supported and anyOf is the documented replacement; other unsupported features include recursive schemas, numeric and string length constraints, and additionalProperties set to anything other than false. Strict tool use compiles schemas through the same pipeline and has the same limits.",
+  "rationale": [
+   "Correct: The docs list oneOf as unsupported and name anyOf as the replacement. With anyOf, the payment property can still take one of the two object shapes, and the schema compiles without the 400 error.",
+   "Incorrect: Structured outputs need additionalProperties set to false on objects; any other value is unsupported. Changing it would not fix the oneOf error and could add a second schema error to the request.",
+   "Incorrect: Strict tool use compiles schemas through the same grammar pipeline and has the same JSON Schema limitations, so oneOf would fail there too. Use strict tools when the goal is validated tool inputs.",
+   "Incorrect: Backoff suits transient errors such as rate limits or overloaded responses. A 400 error for an unsupported schema feature fails the same way on every retry, so retrying only adds latency."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "6.1.3-08",
+  "obj": "6.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A travel agent sends one request that has a strict search_flights tool and output_config.format for the final itinerary. The code always runs json.loads(response.content[0].text), and on some responses it raises an error even though the API call succeeded.\n\nWhich change should the developer make?",
+  "choices": [
+   "Wrap json.loads in try/except and resend the same request when it fails",
+   "Branch on stop_reason and block type before parsing any JSON text",
+   "Remove strict from the tool so that Claude answers in JSON more often",
+   "Raise max_tokens so that the itinerary fits within the first block"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "JSON outputs and strict tool use work together in one request, but each response is still either a tool call or a final answer. When Claude needs flight data it returns a tool_use block with stop_reason tool_use, and only the final turn carries the JSON text. Defensive code checks stop_reason and each block's type, runs tools for tool_use blocks, and parses JSON only from the final text block.",
+  "rationale": [
+   "Incorrect: Resending the same request is likely to produce the same valid tool call, so the loop wastes tokens and time. The response is not malformed; the code is reading the wrong kind of content block.",
+   "Correct: A tool_use stop means Claude wants search_flights run first. Checking stop_reason and block types sends tool calls to the tool loop and parses only the final text, which output_config.format constrains to the schema.",
+   "Incorrect: Making the tool non-strict removes the guarantee on its inputs and does not stop Claude from calling it. Claude still has to call the tool before it can produce the itinerary.",
+   "Incorrect: A higher max_tokens helps when responses stop with max_tokens. These responses end normally with a tool call, and a larger budget would not change which block comes first in the content."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "6.1.3-09",
+  "obj": "6.1.3",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A data team writes each structured output object to a CSV file by iterating over its values in order. The schema lists the properties invoice_id, notes, total and currency in the same order as the CSV header, and only invoice_id and total are required. Every row has the total in the notes column and the notes in the total column, although each object is schema-valid.\n\nWhich two changes should the team make? Each correct answer presents a complete solution.",
+  "choices": [
+   "Mark every property as required in the schema",
+   "Write each CSV column by reading its value by key name",
+   "Tell Claude in the prompt to emit the keys in header order",
+   "List the required properties last in the schema properties",
+   "Retry the request until the keys come back in header order"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Structured outputs keep the property order from the schema with one caveat: required properties come first, followed by optional ones. Code that reads values by position therefore breaks when required and optional properties are interleaved. The documented fixes are to mark all properties as required, so the schema order is kept, or to account for the reordering in the parser, for example by reading values by key.",
+  "rationale": [
+   "Correct: When every property is required, none is moved behind the others, so the output follows the schema order, which already matches the CSV header. Fields that are often empty can still be returned, for example as empty strings.",
+   "Correct: Reading each value by its key makes the CSV independent of property order, so the required-first rule no longer matters. This is the more robust choice when the schema must keep optional properties.",
+   "Incorrect: The output order follows the documented schema rule, required properties first, so a prompt instruction is not a reliable way to change it. The parser would still depend on an order nothing guarantees.",
+   "Incorrect: The required-first rule applies wherever required properties appear in the list, so moving them last still outputs invoice_id and total before notes and currency, and the columns stay swapped.",
+   "Incorrect: Every response follows the same ordering rule, so retries return the same key order and only add cost and latency. The fix belongs in the schema or in the parser."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "6.1.3-10",
+  "obj": "6.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A support agent at Wingtip Toys sends many tools with each request, every one with strict set to true and several optional filter parameters. After two more tools were added, every request fails with a 400 error that says: Schema is too complex for compilation. Only issue_refund and close_account have caused incidents when called with wrong types; the other tools are read-only lookups that Claude fills correctly without strict mode.\n\nWhich change should the developer make?",
+  "choices": [
+   "Keep strict on issue_refund and close_account and remove it from the lookups",
+   "Allow null on each optional filter with a type array such as string or null",
+   "Retry the failed requests with exponential backoff until the schema compiles",
+   "Shorten the tool descriptions so that the combined schemas become smaller"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Strict tools and JSON outputs compile every strict schema in a request into one grammar, and the API enforces complexity limits on the combined total, including the number of strict tools, optional parameters and parameters with union types. A Schema is too complex for compilation error is deterministic. The documented first step is to mark only critical tools as strict and rely on Claude's natural adherence for simpler tools; reducing optional parameters, flattening nested objects and splitting tools across requests come next.",
+  "rationale": [
+   "Correct: Non-strict tools do not count toward the strict limits, so dropping strict from the reliable lookups shrinks the grammar while the two write tools keep their guaranteed input types, as the docs advise.",
+   "Incorrect: Type arrays such as string or null are union types, which the docs call especially expensive because they add exponential compilation cost. This change would make the grammar larger, not small enough to compile.",
+   "Incorrect: Backoff suits transient errors such as rate limits or overloads. A schema that is too complex fails the same way on every attempt, so retries only add latency until the schemas themselves change.",
+   "Incorrect: Grammar size comes from schema structure such as optional parameters, union types, nesting and the number of strict tools. Descriptions guide Claude, but shortening them does not change that structure."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "6.1.3-11",
+  "obj": "6.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A contract-intake team needs four fields from each contract (party, start_date, term and governing_law), each with a citation that points reviewers to the supporting text. The contract is sent as a document with citations enabled. When the developer adds output_config.format to get JSON, the API returns a 400 error.\n\nWhich approach should the developer use?",
+  "choices": [
+   "Keep citations and tell Claude to return a JSON object with no other text",
+   "Ask for one field: value line per field, then parse and check each line in code",
+   "Turn off citations and add a quote property for each field to the JSON schema",
+   "Send the contract as a custom content document so the two features combine"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Citations and structured outputs are incompatible: enabling citations on any document while sending output_config.format returns a 400 error, because citations interleave citation blocks with text. To get structured data with a citation for each value, prompt for one field: value line per field, parse the text blocks in code, and check that every field has a value and at least one citation, since the API guarantees neither.",
+  "rationale": [
+   "Incorrect: The request succeeds, but the docs warn that prompts asking for only JSON can return few or no citations, and the JSON has no schema guarantee. Reviewers would lose the citations they rely on.",
+   "Correct: Line-per-field output keeps citations attached to each value. The parser splits lines at the first colon, skips unknown names, and flags any field without a value or a citation instead of passing it on.",
+   "Incorrect: Structured outputs would then work, but a quote inside JSON is model-written text with no guaranteed pointer into the contract. Citations are what guarantee valid locations in the document.",
+   "Incorrect: Custom content changes how a document is chunked for citations; it does not lift the incompatibility. Citations on any document combined with output_config.format still return a 400 error."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "id": "6.1.4-03",
+  "obj": "6.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A help-center assistant at Relecloud answers questions from five articles included in the request as plain text. The prompt asks Claude to end each sentence with a bracketed article number and an exact quote. Reviewers find quotes that do not appear in the article they point to, and the quotes add many output tokens.\n\nWhich change should the team make?",
+  "choices": [
+   "Add few-shot examples that show sentences with correct bracketed quotes",
+   "Send the articles as document blocks with citations enabled on each one",
+   "Ask Claude to check every quote against its article before it finishes",
+   "Request structured outputs with a quote and article field per sentence"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The citations feature returns the passages that support each claim as structured citations on the response's text blocks. Because the API extracts cited_text itself, citations are guaranteed to point to valid locations in the supplied documents, and cited_text does not count toward output tokens. Prompt-based quoting relies on the model to reproduce text exactly and pays for every quoted word in output tokens.",
+  "rationale": [
+   "Incorrect: Examples make the bracket format more consistent, but the quotes are still generated text with no guaranteed link to the article. The invalid pointers and the output token cost would both remain.",
+   "Correct: With citations enabled, the API parses citations into valid pointers to the documents, which fixes the mismatched quotes, and cited_text is not billed as output tokens, which removes the extra cost.",
+   "Incorrect: A self-check pass can catch some mismatches, but it is still model-generated verification with no guarantee, and it adds output tokens instead of removing them.",
+   "Incorrect: A schema guarantees the shape of the response, not that a quote exists in the article. Structured outputs also cannot be combined with citations, the feature that guarantees valid pointers."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "id": "6.1.4-04",
+  "obj": "6.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "An HR assistant at Trey Research answers employee questions from the policy documents included in each request. When the policies do not cover a question, such as one about a benefit the company does not offer, the assistant answers confidently from general knowledge. The app must show a fixed message whenever the policies lack the answer.\n\nWhich change should the team make?",
+  "choices": [
+   "Restrict answers to the policies and reply with an exact not-found phrase otherwise",
+   "Enable citations on the policy documents so that answers show their sources",
+   "Add more policy documents to each request so that the answer is likelier there",
+   "Move the assistant to a larger model tier that knows more about HR benefits"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Grounding has two halves: restrict Claude to the supplied documents, and give it explicit permission and a defined way to say that the answer is not there. Anthropic recommends telling Claude to use only the provided documents rather than its general knowledge and allowing it to say it does not know; a fixed phrase lets application code detect the case and show its own message.",
+  "rationale": [
+   "Correct: The restriction stops answers drawn from general knowledge, and an exact phrase such as Not found in the policies gives the app a string to detect, so it can show its fixed message whenever the documents lack the answer.",
+   "Incorrect: Citations make supported claims verifiable by pointing to source passages. They do not tell Claude to decline questions that the documents cannot answer, so unsupported answers could still appear.",
+   "Incorrect: The benefit is not offered, so no policy contains the answer. More documents add tokens and noise without giving Claude a defined way to say that the answer is missing.",
+   "Incorrect: A larger model knows more general HR facts, which can make confident ungrounded answers more likely, not less. The app needs answers limited to the company's own policies."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "6.1.4-05",
+  "obj": "6.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "An internal assistant at Fourth Coffee answers questions about a 70-page operations handbook of about 45,000 tokens that changes a few times a year. It handles thousands of questions a day, and many answers combine rules from different chapters. The team is weighing a vector retrieval pipeline.\n\nWhich approach should the team use?",
+  "choices": [
+   "Retrieve the five most similar chunks for each question and send just those",
+   "Send the whole handbook in each request and cache it as a stable prefix",
+   "Summarize the handbook into a short system prompt and send the summary",
+   "Split the handbook by chapter and route each question to one chapter"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Supplying the full document set and retrieving passages are both ways to ground answers, and the choice depends on corpus size, cost and freshness. Anthropic notes that a knowledge base under about 200,000 tokens can simply be included in the prompt, and that prompt caching makes this faster and cheaper. Retrieval is the typical solution once a corpus no longer fits in the context window.",
+  "rationale": [
+   "Incorrect: Retrieval is the usual choice when a corpus is too large for the window. For a 45,000-token handbook it adds a pipeline to maintain, and five chunks can miss rules from other chapters that answers need.",
+   "Correct: The handbook fits easily and rarely changes, so including all of it gives every answer access to every chapter, and caching the identical prefix across thousands of daily questions cuts cost and latency.",
+   "Incorrect: A short summary is cheaper per call but drops the detailed rules that answers depend on. Grounding works only when the source text itself is in the context.",
+   "Incorrect: Chapter routing reduces tokens, but questions that combine rules from several chapters would see one chapter, and the router becomes another component that can choose wrongly."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "6.1.4-06",
+  "obj": "6.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A compliance tool at Humongous Insurance answers questions about 30-page audit reports in PDF format that contain extractable text. Auditors need the page number of every supporting passage. The current code extracts the text of each PDF and sends it as a plain-text document with citations enabled, so citations give character positions.\n\nWhich change should the team make?",
+  "choices": [
+   "Ask Claude to write the page number after each claim in its answer",
+   "Send each PDF itself as a document block with citations enabled",
+   "Insert a Page N marker line into the extracted text at each page break",
+   "Send the text as custom content with one content block per paragraph"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Citation locations depend on the document type: plain text gives character ranges, PDFs give 1-indexed page ranges, and custom content gives block indices. Sending the PDF itself lets the API extract its text and return page-based citations, which suits answers that must point to pages. Scanned PDFs without extractable text cannot be cited, because Claude cannot cite images.",
+  "rationale": [
+   "Incorrect: Page numbers written by the model are prompt-based and unverified, and extracted plain text may not show Claude where pages break. Auditors need locations that come from the citation data itself.",
+   "Correct: For PDF documents, citations include the page range of each cited passage, so auditors get page numbers directly from the citation data instead of from character offsets or model-written text.",
+   "Incorrect: Markers give Claude hints, but citations on a plain-text document still report character positions, so code would have to map offsets back to markers, and page numbers Claude writes are unverified.",
+   "Incorrect: Custom content citations return block indices. One block per paragraph gives paragraph positions, not page numbers, so auditors still could not see which page a passage is on."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "id": "6.1.4-07",
+  "obj": "6.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A meeting-notes app at Northwind Traders answers questions about call transcripts, each sent as a plain-text document with citations enabled. Reviewers want every citation to cover exactly one complete speaker turn. Today citations often cover one sentence from the middle of a turn, or consecutive sentences that run from the end of one turn into the next.\n\nWhich change should the team make?",
+  "choices": [
+   "Tell Claude in the prompt to cite complete speaker turns and nothing smaller",
+   "Send each transcript as custom content with one block per speaker turn",
+   "Send each speaker turn as its own plain-text document in the request",
+   "Convert each transcript to PDF and send it with citations enabled"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Citation granularity follows chunking. Plain-text and PDF documents are chunked into sentences, so Claude can cite one sentence or chain consecutive sentences, while custom content documents use each supplied text block as one chunk with no further chunking. When citations must align with units such as transcript turns or list items, put each unit in its own block of a custom content document.",
+  "rationale": [
+   "Incorrect: Chunking happens in the API before Claude cites, so the smallest citable unit stays a sentence whatever the prompt says. The instruction cannot make a speaker turn one indivisible chunk.",
+   "Correct: Custom content documents are not chunked further, so each speaker turn becomes the smallest citable unit, and citations return block indices that map directly to turns.",
+   "Incorrect: Separate documents stop citations from crossing turn boundaries, but each document is still split into sentences, so a citation can still cover just part of a turn.",
+   "Incorrect: PDF text is also chunked into sentences and cited by page range, so citations would point to pages and sentences rather than to individual speaker turns."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "id": "6.1.4-08",
+  "obj": "6.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A retail assistant at Wide World Importers answers questions about current promotions. All active promotion pages together total about 25,000 tokens and are edited many times a day. The team indexes them in a vector store that is rebuilt every night, and customers get answers about promotions that ended that morning.\n\nWhich approach should the team use?",
+  "choices": [
+   "Rebuild the vector index every hour instead of once each night",
+   "Tell Claude to ignore promotions that may already have ended",
+   "Send the full set of current promotion pages with each request",
+   "Load all the pages at startup into a cached system prompt prefix"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Freshness is part of the full-set-versus-retrieval decision. A small corpus that fits easily in the context window can be read from its live source and sent in full with every request, so answers reflect the current version and nothing goes stale between index builds. Prompt caching still helps between edits, because cache hits need an identical prefix, and an edit simply invalidates the cached prefix so the next request writes a new one.",
+  "rationale": [
+   "Incorrect: Hourly rebuilds shrink the stale window but do not close it, and they add indexing work. For 25,000 tokens of content, an index is not needed to stay within the context window.",
+   "Incorrect: Claude cannot tell which promotions ended from text that does not say so. The stale pages still look current in the retrieved passages, so an instruction cannot fix the data.",
+   "Correct: The full set is small, so sending the current pages with each request removes the stale index, and answers change as soon as a page is edited; caching still cuts cost while the pages are unchanged.",
+   "Incorrect: A startup snapshot goes stale at the first edit, just like the nightly index. Caching speeds up the prompt but keeps serving whatever version was loaded at startup."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "6.1.4-09",
+  "obj": "6.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A field-service assistant at Alpine Ski House answers technician questions from a 90,000-token equipment manual placed at the top of the prompt, with the question at the end. Reviewers find answers that mix correct manual content with torque values that appear nowhere in the manual. When the manual has no answer, technicians must be told so instead of getting a guess.\n\nWhich change should the team make to the prompt?",
+  "choices": [
+   "Place the question above the manual so that Claude reads it first",
+   "Raise the effort setting so that Claude reasons more about each answer",
+   "Extract relevant quotes first, answer only from them, or say none exist",
+   "Split the manual by chapter and send each chapter in a separate request"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "For long documents, Anthropic recommends asking Claude to extract word-for-word quotes relevant to the task before answering and to base the answer on those quotes alone. Quote extraction focuses Claude on the actual text and makes invented details easy to spot, and an explicit instruction to state that no relevant quotes were found gives Claude a sanctioned way to report a missing answer.",
+  "rationale": [
+   "Incorrect: With long documents, the query works best at the end, after the document. Moving it to the top reverses the recommended order and tends to lower answer quality on long inputs.",
+   "Incorrect: More reasoning effort can help with hard questions, but it does not restrict Claude to the manual or give it a way to say the answer is missing, so invented values can remain.",
+   "Correct: Extracting quotes first grounds each answer in the manual's own words, answering from the quotes keeps unsupported torque values out, and the no-quotes path tells technicians when the manual has no answer.",
+   "Incorrect: Chapter-sized requests multiply calls and miss answers that span chapters. Each request would still have no rule against filling gaps from general knowledge."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "6.1.4-10",
+  "obj": "6.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A research tool at Coho Winery sends each retrieved market report as a plain-text document with citations enabled. To show provenance, the code prepends a line such as Source: Q3 market survey | Published: 2026-07-01 to each document's text. Some citations now cite only that header line instead of the findings, and Claude should still see each report's date to favor newer reports.\n\nWhich change should the team make?",
+  "choices": [
+   "Tell Claude in the prompt not to cite the first line of a document",
+   "Move the source and date into the title and context fields of each document",
+   "Send each report as custom content with the header line in its own block",
+   "Remove the header line and keep the source and date in the database"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Only the text in a document's source content can be cited. The optional title and context fields are passed to the model but are not used for cited content, and because title length is limited, context is the place for metadata such as dates or stringified JSON. Keeping provenance in those fields lets Claude use it while citations point to the document body.",
+  "rationale": [
+   "Incorrect: The header is part of the citable text, so a prompt rule is a request rather than a guarantee. Citations that land on the header line could still appear in some responses.",
+   "Correct: Title and context reach the model but are not citable, so Claude still knows each report's source and date while every citation points to the report's findings.",
+   "Incorrect: In custom content, each block is a citable chunk, so a header block can still be cited on its own. It changes granularity without making the metadata non-citable.",
+   "Incorrect: Removing the header stops the bad citations but hides the publication date from Claude, which then cannot favor newer reports as the team requires."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "id": "6.1.4-11",
+  "obj": "6.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Margie's Travel builds an assistant that answers questions from 40,000 destination guides, far more text than any context window holds, and new guides are added every day. Each claim in an answer must link to the guide it came from by URL and title, and when the material supplied for a question does not answer it, the assistant must reply: Not found in the guides.\n\nWhich two actions should the developer take? Each correct answer presents part of the solution.",
+  "choices": [
+   "Return the top passages from a search tool as search_result blocks with citations enabled",
+   "Tell Claude to answer from the supplied passages and give the exact not-found reply otherwise",
+   "Send every guide in each request and rely on prompt caching to keep the cost down",
+   "Request structured outputs with a source_url field per claim, with citations enabled",
+   "Fine-tune a model on the guides each week so that no passages need to be supplied"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "When a corpus is far larger than the context window and changes daily, retrieve the relevant passages at query time. Returning them as search_result blocks with citations enabled makes each citation carry the source and title you supplied, and an instruction to answer from those passages with an exact not-found reply covers questions that the retrieved material cannot answer.",
+  "rationale": [
+   "Correct: Retrieval keeps each request small and current as guides are added, and search_result blocks make citations carry the URL and title supplied as source and title, so each claim links to its guide.",
+   "Correct: Restricting answers to the supplied passages and defining the exact reply for missing answers covers the not-found requirement, including questions where retrieval returns nothing relevant.",
+   "Incorrect: Caching lowers the price of a repeated prefix, but cached tokens still count toward the context window, and 40,000 guides do not fit. Sending the full set suits corpora small enough to fit.",
+   "Incorrect: Citations and structured outputs cannot be combined; citations on search results plus output_config.format return a 400 error. A model-written URL field would also carry no guarantee.",
+   "Incorrect: The Claude API does not currently offer fine-tuning, and a weekly model would lag behind daily additions and could not cite passages. Grounding needs the source text in the context."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/search-results"
  }
 ]
