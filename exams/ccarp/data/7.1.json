@@ -1,0 +1,590 @@
+[
+ {
+  "id": "7.1.1-01",
+  "obj": "7.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fabrikam, Inc. has a Claude Code workflow that one team proved over six months: two skills for release preparation, a hook that runs the formatter after every edit, a reviewer subagent, and the MCP server configuration for the internal ticket system. All of it lives in that team's repository, in its .claude/ folder and its .mcp.json file. The platform team now wants 40 other teams to adopt it. Each developer must be able to install the whole workflow with one command, and fixes must reach every team from one versioned source.\n\nWhich approach should the platform team use?",
+  "choices": [
+   "Ask each developer to save the skills in ~/.claude/skills/ and to add the hook and the MCP server to their own user settings",
+   "Deploy a managed policy CLAUDE.md that describes each workflow step so Claude follows it in every repository",
+   "Package the skills, hook, subagent, and MCP configuration as a plugin and list it in a marketplace that the teams add",
+   "Copy the team's .claude/ folder and its .mcp.json file into each of the 40 repositories"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Skills, subagents, hooks, and MCP servers each work on their own, but a plugin bundles them into one installable, versioned unit. A marketplace is the catalog that lists plugins and where to fetch each one, so teams add it once and install by name. Choose a plugin when a setup must be shared across many projects with one install and controlled updates.",
+  "rationale": [
+   "Incorrect: personal skills in ~/.claude/skills/ work in every project on that machine, but each developer repeats several manual steps and receives no updates. Personal configuration suits an individual's own tools, not a team workflow that must stay in sync.",
+   "Incorrect: a managed CLAUDE.md gives organization-wide guidance that Claude reads, but it installs no hook, subagent, or MCP server, and Claude may decide a guideline does not apply. It suits shared conventions, not distribution of executable components.",
+   "Correct: a plugin packages skills, hooks, subagents, and MCP servers as one unit. Developers install it from the marketplace with one command, and a new plugin version reaches every team from that single catalog, which meets both stated requirements.",
+   "Incorrect: copying the .claude/ folder and the root .mcp.json delivers every component, but there is no single install and each of the 40 copies drifts as fixes land. Committing these files is right when one repository's contributors share a setup that needs no separate versioning."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/overview"
+ },
+ {
+  "id": "7.1.1-02",
+  "obj": "7.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailspin Toys distributes a Claude Code plugin to its backend teams. The plugin includes a skill that tells Claude not to modify files under db/migrations/, because applied migrations are immutable. The rule has no exceptions. In two recent sessions, Claude edited an applied migration anyway while it fixed an unrelated bug.\n\nWhich plugin component should carry the migration rule?",
+  "choices": [
+   "A PreToolUse hook in hooks/hooks.json that exits with code 2 when an Edit or Write call targets db/migrations/",
+   "A PostToolUse hook in hooks/hooks.json that reports to Claude when an Edit or Write call changed db/migrations/",
+   "A subagent in agents/ whose tools field omits Edit and Write, described as the agent for migration work",
+   "A command in commands/ that developers run to restate the migration rule before they start their work"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Skills, commands, and CLAUDE.md content are instructions the model weighs, so they work most of the time but cannot guarantee a rule. Hooks run at fixed lifecycle points and are executed by the harness: a PreToolUse hook that exits with code 2 blocks the call before it runs. Put zero-exception rules in a hook and leave preferences in skills.",
+  "rationale": [
+   "Correct: hooks are executed by Claude Code, not chosen by the model. A PreToolUse hook runs before the tool call and exit code 2 blocks it, so the edit never happens. The plugin docs recommend a hook rather than a skill for a rule that must hold every time.",
+   "Incorrect: a PostToolUse hook fires after the tool has already run, so it cannot undo the edit to the applied migration. Use PostToolUse for follow-up work such as running a formatter or logging what changed after an edit succeeds.",
+   "Incorrect: restricting a subagent's tools makes that subagent read-only, but the main session still has Edit and Write and made the change. A restricted subagent is right when you want a reviewer or analyst that cannot modify files during its delegated task.",
+   "Incorrect: a command injects instructions when someone runs it, so Claude still decides whether to follow the rule, and the stem shows it does not do so reliably. Commands, now superseded by skills, fit repeatable prompts that a user starts on purpose."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/components"
+ },
+ {
+  "id": "7.1.1-03",
+  "obj": "7.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Alpine Ski House hosts its Claude Code marketplace in a private GitHub repository. An administrator set autoUpdate to true for this marketplace in managed settings, and developers have read access to the repository. Over two weeks the platform team pushed four fixes to the hook script of the security-scan plugin. The plugin's manifest contains:\n\n```json\n{\n  \"name\": \"security-scan\",\n  \"version\": \"1.2.0\",\n  \"description\": \"Blocks commits that contain secrets\"\n}\n```\n\nDevelopers report that their sessions still run the hook script from before the fixes.\n\nWhat should the platform team do so that future fixes reach developers?",
+  "choices": [
+   "Pin the marketplace entry's source to the main branch with a ref so that installs follow new commits",
+   "Ask developers to run /reload-plugins at the start of each session so that the latest files load",
+   "Ask developers to run /plugin marketplace update every morning instead of relying on auto-update",
+   "Increase the version in plugin.json with each release that developers should receive"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Marketplace installs are cached per version. Whether updates arrive through background auto-update or a manual update, a user receives a new copy only when the plugin's computed version changes, taken from plugin.json first and then from the marketplace entry. Bump the version on every release, or omit it in both places so the commit SHA acts as the version.",
+  "rationale": [
+   "Incorrect: ref and sha on a plugin source choose which branch, tag, or commit users get, which is useful for holding users on a release. A ref that moves without a version change still leaves users on the cached copy, so the fixes would not arrive.",
+   "Incorrect: /reload-plugins reloads what is already installed. It picks up edits directly for plugins loaded in place from a local directory marketplace; installs from a hosted marketplace run from the plugin cache until a new version is fetched.",
+   "Incorrect: a manual marketplace update refreshes the catalog the same way background auto-update does, and auto-update is already on. Either path installs a new plugin copy when the computed version differs, so the stale 1.2.0 copy stays in place.",
+   "Correct: Claude Code gives a user a new copy of a plugin only when its computed version changes, and plugin.json is read first. Commits pushed under an unchanged 1.2.0 leave everyone on the cached copy; bumping the version, or omitting it to track commits, delivers the fixes."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/host-marketplace"
+ },
+ {
+  "id": "7.1.1-04",
+  "obj": "7.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Woodgrove Bank's security team built a Claude Code plugin named secret-guard that blocks commands which could print credentials. It is listed in the bank's marketplace, bank-tools, in a private GitHub repository. The team must ensure that secret-guard is installed and enabled on every developer workstation and that a developer cannot turn it off. Developers must still be able to install other plugins from Anthropic's official marketplace.\n\nWhich configuration should the security team deploy?",
+  "choices": [
+   "Managed settings that set disableSideloadFlags to true so that developers cannot load an unapproved copy of the plugin",
+   "Managed settings that register bank-tools in extraKnownMarketplaces and set secret-guard@bank-tools to true in enabledPlugins",
+   "A committed .claude/settings.json in every repository that registers bank-tools and sets secret-guard@bank-tools to true there",
+   "Managed settings with a strictKnownMarketplaces allowlist that names the bank-tools repository as the single source"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "To require a plugin across a fleet, set two keys together in managed settings: extraKnownMarketplaces registers the marketplace and enabledPlugins names the plugin to install and enable. Because managed settings sit above user, project, and local scopes, users cannot switch a force-enabled plugin off. Allowlists and sideload controls restrict sources but install nothing.",
+  "rationale": [
+   "Incorrect: disableSideloadFlags rejects --plugin-dir and similar flags, which closes a sideloading path, but it neither installs secret-guard nor stops a developer from disabling it. Pair it with an allowlist when the goal is to restrict what developers load.",
+   "Correct: extraKnownMarketplaces registers the marketplace on each machine and a managed enabledPlugins entry installs and force-enables the plugin. Managed settings take precedence over every other scope, so a developer who disables it still has it loaded, and other marketplaces stay usable.",
+   "Incorrect: repository settings suit one repository's contributors, but the marketplace entry waits for workspace trust, enabledPlugins there does not install the plugin, and a developer can opt out at their own scope. It also misses repositories without the file.",
+   "Incorrect: the allowlist restricts where plugins may come from, but it registers no marketplace and installs nothing. Naming bank-tools as the single source would also block Anthropic's official marketplace, which developers must keep using."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/org"
+ },
+ {
+  "id": "7.1.1-05",
+  "obj": "7.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Contoso, Ltd. lets developers use Claude Code plugins from two places: the company marketplace in the GitHub organization contoso-eng and Anthropic's official marketplace. A security review found that some developers start sessions with --plugin-dir pointing at plugins cloned from personal repositories, and that others added marketplaces from unknown GitHub owners. The administrator must restrict plugin sources to the two approved marketplaces and stop single-session loading of plugins from local folders. Developers must keep installing approved plugins themselves.\n\nWhich managed settings configuration should the administrator deploy?",
+  "choices": [
+   "blockedMarketplaces naming the unknown GitHub owners found in the review, together with disableSideloadFlags set to true",
+   "strictPluginOnlyCustomization set to true for skills, agents, hooks, and MCP servers, plus disableSideloadFlags set to true",
+   "strictKnownMarketplaces naming both approved marketplace sources, together with disableSideloadFlags set to true",
+   "strictKnownMarketplaces naming both approved marketplace sources, with each also registered in extraKnownMarketplaces"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Plugin source policy uses separate controls: strictKnownMarketplaces is an allowlist of marketplace sources, blockedMarketplaces is a blocklist checked first, and disableSideloadFlags rejects --plugin-dir, --plugin-url, and similar flags. The allowlist neither registers marketplaces nor covers --plugin-dir, so a lockdown that must also stop sideloading pairs it with disableSideloadFlags in managed settings.",
+  "rationale": [
+   "Incorrect: blockedMarketplaces stops the sources it names and disableSideloadFlags stops --plugin-dir, but a blocklist admits every source it does not list, so a new unknown owner would pass. Use a blocklist for known-bad sources when you do not need an allowlist.",
+   "Incorrect: strictPluginOnlyCustomization blocks skills, agents, hooks, and MCP servers from user and project sources, but it does not restrict which plugins or marketplaces developers install. It suits forcing customization through plugins, paired with an allowlist.",
+   "Correct: the strictKnownMarketplaces allowlist limits which marketplace sources developers can add and install from, but it does not cover --plugin-dir. disableSideloadFlags rejects --plugin-dir and the other sideload flags at startup, so together they close both gaps while self-service installs continue.",
+   "Incorrect: registering both marketplaces with extraKnownMarketplaces is good practice for availability, and the allowlist blocks other sources. Neither key rejects --plugin-dir, so the single-session loading from personal clones that the review found would continue."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/org"
+ },
+ {
+  "id": "7.1.1-06",
+  "obj": "7.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Northwind Traders runs claude -p in CI on every pull request from branches in its monorepo. The job uses the company's review plugin, which is pre-installed in the runner image and whose PreToolUse hook the job depends on. The job needs no MCP servers. A security review showed that a contributor could add a hook to the repository's .claude/settings.json, or a server to its .mcp.json, in a pull request, and that the next CI run would execute it on the runner. The fix must be enforced in the runner image rather than in files that a pull request can change.\n\nWhich two actions should the platform team take? Each correct answer presents part of the solution.",
+  "choices": [
+   "Start the job with --bare and load the review plugin with --plugin-dir so that repository hooks and servers are skipped",
+   "Run the job with --permission-mode dontAsk and a narrow --allowedTools list so that unapproved tool calls are denied",
+   "Commit disableAllHooks set to true and an empty .mcp.json to the repository so that the next CI run ignores them",
+   "In the runner image's managed settings, force-enable the review plugin in enabledPlugins and set allowManagedHooksOnly to true",
+   "Deploy a managed-mcp.json file with an empty server map in the runner image so that no repository-defined server can load"
+  ],
+  "answer": [
+   3,
+   4
+  ],
+  "explanation": "A claude -p run shows no workspace trust dialog, so without --bare it runs the hooks in a repository's .claude/settings.json and connects the servers in its .mcp.json. For unattended runs on untrusted changes, put controls where the change cannot reach them: managed settings and managed-mcp.json in the runner image. allowManagedHooksOnly keeps force-enabled plugin hooks while blocking repository hooks, and an empty managed-mcp.json disables configured MCP servers.",
+  "rationale": [
+   "Incorrect: --bare skips project hooks, plugins, and .mcp.json servers, but hooks from a plugin loaded with a flag do not run in bare mode either. The job depends on the plugin's PreToolUse hook; bare mode fits scripted runs that need no hooks.",
+   "Incorrect: dontAsk with a narrow allowlist denies tool calls that would prompt, which is the right posture for locked-down CI. It does not stop hooks from executing as shell commands at their events or a .mcp.json server from starting, so the risk remains.",
+   "Incorrect: these files would switch off repository hooks and servers, but they sit in the repository that every pull request can modify. The stem requires enforcement in the runner image; repository settings suit team defaults that contributors are trusted to keep.",
+   "Correct: with allowManagedHooksOnly, Claude Code blocks user, project, and local hooks, so a hook added to .claude/settings.json in a pull request does not run. Hooks from plugins force-enabled in managed enabledPlugins are exempt, so the review plugin's PreToolUse hook keeps working.",
+   "Correct: a managed-mcp.json takes exclusive control of MCP, and an empty server map loads no configured server, including those in a repository's .mcp.json. The job needs no MCP servers, and the file lives in the runner image where a pull request cannot change it."
+  ],
+  "ref": "https://code.claude.com/docs/en/permissions"
+ },
+ {
+  "id": "7.1.1-07",
+  "obj": "7.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Relecloud's data engineering team, the 12 contributors to a single repository, wants a plugin from the company marketplace for their dbt workflow. The organization's administrators do not want the plugin on any other repository and will not change managed settings for one team.\n\nWhich approach should the team use?",
+  "choices": [
+   "Register the marketplace at project scope in the committed repository settings and have each contributor install the plugin there",
+   "Ask the administrators to add the marketplace to extraKnownMarketplaces and the plugin to enabledPlugins in their managed settings",
+   "Have each contributor add the marketplace and install the plugin at user scope on their own workstation",
+   "Have each contributor start Claude Code with --plugin-dir pointing at a local clone of the plugin repository"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Install scope decides who gets a plugin: user scope covers every project on one machine, project scope covers everyone in a repository through the committed .claude/settings.json, and managed settings cover the whole fleet. For one repository's team, register the marketplace at project scope and have contributors install there; keep managed settings for organization-wide requirements.",
+  "rationale": [
+   "Correct: claude plugin marketplace add with --scope project writes the marketplace to the committed .claude/settings.json, so it applies to this repository's contributors once they trust the folder. Each contributor then installs at project scope, and no managed change is needed.",
+   "Incorrect: managed extraKnownMarketplaces and enabledPlugins install and enable a plugin on every machine that receives the settings. That fits a fleet-wide requirement, but the administrators refuse a managed change and do not want the plugin elsewhere.",
+   "Incorrect: a user-scope install enables the plugin in every project on that workstation, so it would also load in the contributors' other repositories. User scope suits personal tools that a developer wants everywhere, not a setup tied to one repository.",
+   "Incorrect: --plugin-dir loads a plugin from a folder for a single session and is meant for developing or testing a plugin. Contributors would repeat the flag every session and receive no marketplace updates, so it does not fit a team rollout."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/host-marketplace"
+ },
+ {
+  "id": "7.1.1-08",
+  "obj": "7.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. moved its release-notes subagent from one project's .claude/agents/ folder into the company plugin so that every team gets it. The frontmatter is unchanged:\n\n```yaml\nname: release-notes\ndescription: Drafts release notes from merged pull requests. Use when preparing a release.\nmodel: sonnet\nmcpServers:\n  - jira\nhooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n        - type: command\n          command: ./scripts/block-git-push.sh\n```\n\nSince the move, the subagent cannot reach Jira and the push-blocking hook does not fire. The subagent must keep being distributed and updated through the plugin, with no setup on individual machines.\n\nWhat should the team change?",
+  "choices": [
+   "Add an Agent(release-notes) allow rule to managed settings so that the plugin subagent may use its own servers",
+   "Copy the agent file into ~/.claude/agents/ on each workstation so that its frontmatter fields load again",
+   "Move the Jira server into the plugin's .mcp.json and the push-blocking hook into the plugin's hooks/hooks.json",
+   "Have each developer accept the workspace trust dialog, because subagent frontmatter hooks wait for folder trust"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "For security reasons, Claude Code ignores permissionMode, hooks, and mcpServers in the frontmatter of subagents that come from a plugin, so an agent file cannot add hooks or servers on its own. A plugin supplies those through its own hooks/hooks.json and .mcp.json, which load whenever the plugin is enabled; plugin hooks apply to the whole session, and a script can read the agent_type input field to act only inside one subagent. Check which frontmatter fields a scope supports before moving an agent between scopes.",
+  "rationale": [
+   "Incorrect: Agent(name) rules control whether Claude may use a subagent, and they are typically added as deny rules to disable one. An allow rule does not make Claude Code read frontmatter fields that it ignores for plugin agents.",
+   "Incorrect: a user-level agent in ~/.claude/agents/ does honor hooks and mcpServers, so this would work technically. It requires a manual step on every workstation and loses plugin updates, which the stem rules out.",
+   "Correct: plugin subagents ignore the hooks, mcpServers, and permissionMode frontmatter fields for security reasons. The plugin docs say to add those as plugin hooks and MCP servers instead, which restores Jira access and the push block through the same plugin install.",
+   "Incorrect: frontmatter hooks in a project subagent do wait for workspace trust, which is why trust matters for .claude/agents/. A plugin subagent ignores the hooks field entirely, so accepting trust changes nothing for this agent and adds a step on every machine."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/components"
+ },
+ {
+  "id": "7.1.2-01",
+  "obj": "7.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "An architect at Adatum Corporation wants Claude Code to study a legacy billing module and propose how to split it into services. Claude may read files and run read-only commands while it investigates. No source file may change until the architect has reviewed the proposed approach as a whole and approved it, after which Claude should implement it in the same session.\n\nWhich permission mode should the architect start the session in?",
+  "choices": [
+   "acceptEdits",
+   "plan",
+   "default",
+   "dontAsk"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Permission modes set a session's baseline: default prompts for most actions, acceptEdits auto-approves edits, plan explores read-only until a plan is approved, auto lets a classifier review actions, dontAsk denies anything that would prompt, and bypassPermissions skips prompts for isolated environments. Plan mode is the built-in way to separate investigation from implementation with a human approval in between.",
+  "rationale": [
+   "Incorrect: acceptEdits auto-approves file edits and common filesystem commands in the working directory, so source files could change before any review. It fits iterating on code you are actively reviewing, not an analysis phase that must not modify anything.",
+   "Correct: in plan mode Claude reads files and runs shell commands to explore, and edits to source stay blocked until you approve the plan. Approving the plan switches the session to an editing mode, so Claude implements it in the same session, which matches the review-then-build requirement.",
+   "Incorrect: default mode prompts before each edit, so Claude could start changing files as soon as someone approves an individual prompt, before the approach is reviewed as a whole. Use it for sensitive work where you want to approve actions one at a time.",
+   "Incorrect: dontAsk turns every prompt into a denial and has no plan-approval step, so the architect would have to switch modes by hand before any edit could run. The mode is meant for locked-down scripts and CI with an exact allowlist."
+  ],
+  "ref": "https://code.claude.com/docs/en/permission-modes"
+ },
+ {
+  "id": "7.1.2-02",
+  "obj": "7.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A team at Litware, Inc. wants Claude Code to push to feature branches without asking, and to be unable to push to any other branch. A developer committed this to the repository's .claude/settings.json:\n\n```json\n{\n  \"permissions\": {\n    \"allow\": [\"Bash(git push origin feature/*)\"],\n    \"deny\": [\"Bash(git push *)\"]\n  }\n}\n```\n\nEvery push is now refused, including git push origin feature/login-fix.\n\nWhat should the team change?",
+  "choices": [
+   "Place the allow rule in .claude/settings.local.json, which takes precedence over the shared project settings",
+   "Replace the broad deny rule with a deny rule for Bash(git push origin main) and keep the narrower allow rule as it is",
+   "Remove the deny rule and add a PreToolUse hook that exits with code 2 for any git push outside the feature/ branches",
+   "Move Bash(git push *) from the deny list to the ask list so that the narrower allow rule can take effect before it"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Claude Code evaluates permission rules in the order deny, ask, allow, and the first match wins regardless of how specific a rule is, so an allow rule cannot carve an exception out of a broader deny or ask rule. Rules also merge across settings files. When you need an exception to a broad block, allow the narrow case and enforce the block with a PreToolUse hook that applies your own logic.",
+  "rationale": [
+   "Incorrect: settings precedence decides which file wins for a single-value key, but permission rules from every file are combined and a deny rule at any level blocks the call. Moving the allow rule to the local file leaves the broad deny in force.",
+   "Incorrect: a deny rule for main stops that one target, but pushes to release or hotfix branches would match no rule and fall back to a prompt instead of being refused. It fits a policy that protects a single branch, not one that refuses every non-feature branch.",
+   "Correct: deny rules are evaluated before allow rules and specificity does not change that, so the broad deny wins. Keeping the allow rule and adding a PreToolUse hook that inspects the command and exits 2 for other targets lets feature pushes run without a prompt and blocks every other push before it runs.",
+   "Incorrect: ask rules are also evaluated before allow rules, so a matching ask rule prompts even when the narrower allow rule matches. Feature pushes would then ask every time, which breaks the no-prompt requirement. Use ask for actions that should need a confirmation each time."
+  ],
+  "ref": "https://code.claude.com/docs/en/permissions"
+ },
+ {
+  "id": "7.1.2-03",
+  "obj": "7.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Coho Winery registered this script as a PreToolUse hook with the matcher Bash in its shared project settings, to stop Claude Code from applying Terraform changes without a ticket:\n\n```python\nimport json\nimport sys\n\ndata = json.load(sys.stdin)\ncommand = data.get(\"tool_input\", {}).get(\"command\", \"\")\nif \"terraform apply\" in command:\n    print(\"Blocked: terraform apply requires a change ticket\", file=sys.stderr)\n    sys.exit(1)\nsys.exit(0)\n```\n\nIn testing, the hook runs and its message appears as a hook error, but terraform apply still executes.\n\nWhat should the team change?",
+  "choices": [
+   "Print the message to stdout instead of stderr before exiting with code 1",
+   "Register the same script as a PostToolUse hook instead of a PreToolUse hook",
+   "Print a top-level JSON object {\"permissionDecision\": \"deny\"} and exit with code 0",
+   "Exit with code 2 instead of 1 when the command contains terraform apply"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Command hooks report results through exit codes and stdout. Exit 0 means no objection, exit 2 blocks the action on events that can block and returns stderr to Claude, and other codes are non-blocking errors. For structured control, exit 0 and print hookSpecificOutput with permissionDecision set to deny, ask, or allow.",
+  "rationale": [
+   "Incorrect: exit code 1 stays a non-blocking error wherever the message is printed, so the command still runs. Plain stdout is added as context on some events, such as UserPromptSubmit and SessionStart, and does not block a PreToolUse call.",
+   "Incorrect: PostToolUse fires after the tool has already run, so it cannot stop terraform apply or undo it. PostToolUse suits follow-up work such as formatting a file or logging a command after it succeeds.",
+   "Incorrect: JSON control does work with exit code 0, but permissionDecision belongs inside hookSpecificOutput along with hookEventName. At the top level it is not a PreToolUse decision field, so the hook denies nothing and terraform apply goes through the normal permission flow.",
+   "Correct: for PreToolUse, exit code 2 is the blocking error: Claude Code cancels the tool call and passes stderr to Claude as the reason. Any other non-zero code without valid JSON output is a non-blocking error, which is why the command still ran."
+  ],
+  "ref": "https://code.claude.com/docs/en/hooks-guide"
+ },
+ {
+  "id": "7.1.2-04",
+  "obj": "7.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Developers at Fourth Coffee usually run Claude Code in acceptEdits mode. They added this project subagent so that Claude can get an independent review before it opens a pull request:\n\n```yaml\nname: pr-reviewer\ndescription: Reviews the current diff for defects. Use before opening a pull request.\nmodel: haiku\npermissionMode: plan\n```\n\nThe body tells the subagent to report defects and not to change files. During a review last week, the subagent edited two files. The reviewer must be unable to modify files whatever mode the main session runs in.\n\nWhat should the team change in the subagent definition?",
+  "choices": [
+   "Add a tools field that lists Read, Grep, and Glob",
+   "Change the permissionMode field from plan to dontAsk",
+   "Repeat the no-changes instruction at the top of the body in capitals",
+   "Change the model field from haiku to opus for better instruction following"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A subagent's capabilities come from its tools and disallowedTools fields; if tools is omitted, it inherits every tool available to subagents. Its permissionMode applies when the main session runs in default or dontAsk mode, because acceptEdits, auto, and bypassPermissions are inherited and plan mode is kept. To make a reviewer read-only, restrict its tools instead of relying on the prompt or the mode.",
+  "rationale": [
+   "Correct: when tools is omitted, a subagent inherits every tool available to subagents, including Edit and Write. An allowlist of Read, Grep, and Glob removes the editing tools, and Claude Code enforces that limit regardless of the main session's permission mode.",
+   "Incorrect: when the main conversation runs in acceptEdits, bypassPermissions, or auto mode, the subagent uses that mode and ignores its permissionMode field. That is why plan had no effect, and dontAsk would be ignored the same way.",
+   "Incorrect: instructions in the subagent's system prompt shape what Claude tries to do, but the model still decides, and the body already told it not to edit. Use prompt guidance for preferences and the tools field for limits that must hold.",
+   "Incorrect: a more capable model may follow the instruction more often, but it does not remove the editing tools, so the limit still depends on the model. Choose the model for review quality and cost, and enforce capabilities with tools or disallowedTools."
+  ],
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "7.1.2-05",
+  "obj": "7.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Consolidated Messenger runs a Claude Agent SDK job on an ephemeral CI runner that is created fresh for each run. Nobody is available to approve tool calls, and the security team does not allow unrestricted shell access. The job is configured as follows:\n\n```python\noptions = ClaudeAgentOptions(\n    permission_mode=\"dontAsk\",\n    allowed_tools=[\"Read\", \"Grep\", \"Glob\", \"Agent\"],\n    agents={\n        \"test-runner\": AgentDefinition(\n            description=\"Runs the pytest suite and reports failing tests.\",\n            prompt=\"Run pytest with the project defaults and summarize failures.\",\n            tools=[\"Bash\", \"Read\"],\n            model=\"haiku\",\n        )\n    },\n)\n```\n\nThe main agent delegates to test-runner as expected, but every pytest command that the subagent attempts is denied.\n\nWhat should the team change?",
+  "choices": [
+   "Add a Bash(pytest *) allow rule to the repository .claude/settings.json and load project settings",
+   "Change permission_mode to \"acceptEdits\" so that the subagent commands are approved",
+   "Add \"Bash(pytest *)\" to allowed_tools in the ClaudeAgentOptions",
+   "Set permissionMode=\"bypassPermissions\" in the test-runner AgentDefinition"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "In the Agent SDK, the tools list on an AgentDefinition controls which tools a subagent has; approval still comes from the permission flow of hooks, deny and ask rules, the mode, and allow rules. In dontAsk mode anything not pre-approved is denied, so locked-down jobs pair dontAsk with narrow allowed_tools entries. Project allow rules also wait for workspace trust, which a fresh CI runner never grants.",
+  "rationale": [
+   "Incorrect: allow rules in a project's .claude/settings.json apply after the folder is trusted, and an SDK run on a freshly created runner has never accepted workspace trust, so the rule is skipped with a warning. Settings rules suit trusted developer workspaces.",
+   "Incorrect: acceptEdits approves file edits and common filesystem commands such as mkdir, rm, and mv inside the working directory. It does not approve pytest, and it would auto-approve file removals that the locked-down job should not allow.",
+   "Correct: listing Bash in a subagent's tools makes the tool available but does not pre-approve it, and dontAsk denies anything not approved. A scoped allow rule for pytest approves exactly those commands, leaves other shell commands denied, and needs no human.",
+   "Incorrect: a subagent's permissionMode applies under a default or dontAsk main session, but Claude Code does not apply a bypassPermissions value to a subagent. It would also amount to unrestricted shell access, which the security team forbids."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/permissions"
+ },
+ {
+  "id": "7.1.2-06",
+  "obj": "7.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Margie's Travel runs a nightly claude -p job on a CI runner that fixes lint failures. The job must meet three guardrails. First, Claude may read and edit files in the checkout and run make lint and make test without prompts. Second, Claude must not read the repository's .env file, whether through the Read tool or a shell command such as cat. Third, every other call that would need approval must be denied at once, because nobody watches the run.\n\nWhich two configuration changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Add an instruction to the repository CLAUDE.md that tells Claude not to open or print the .env file",
+   "Run with --permission-mode dontAsk and pre-approve file edits plus the two make commands with --allowedTools",
+   "Add a Read(./.env) deny rule to the settings that the run loads, for example through the --settings flag",
+   "Run with --permission-mode acceptEdits and pre-approve the two make commands with --allowedTools",
+   "Run with --dangerously-skip-permissions and list file edits and the two make commands in --allowedTools"
+  ],
+  "answer": [
+   1,
+   2
+  ],
+  "explanation": "Headless runs combine a permission mode with rules: dontAsk turns prompts into denials, --allowedTools pre-approves what the job needs, and deny rules block specific access in every mode. Reads inside the working directory need no approval, so protecting a secret file takes an explicit Read deny rule. Avoid acceptEdits and bypassPermissions when anything outside an exact allowlist must be refused.",
+  "rationale": [
+   "Incorrect: a CLAUDE.md instruction is guidance that Claude weighs, and nothing enforces it. Use CLAUDE.md for conventions that have exceptions, and use a deny rule or a hook for a rule that must hold in every run.",
+   "Correct: dontAsk denies every call that would otherwise prompt, while file reads in the working directory and calls covered by --allowedTools still run. That gives prompt-free edits and make runs and an immediate denial for anything else.",
+   "Correct: file reads inside the working directory need no approval, so the allowlist alone would let Claude read .env. A Read deny rule holds in every permission mode, and Claude Code also applies it to common file-reading commands such as cat.",
+   "Incorrect: acceptEdits auto-approves edits and filesystem commands such as rm, mv, and cp in the working directory, so calls beyond the guardrails would run without approval. It also does nothing about reading .env. Use it when you iterate on code you are reviewing.",
+   "Incorrect: bypassPermissions approves calls to tools you did not list, so --allowedTools does not constrain it. Reserve it for isolated containers or VMs where Claude cannot cause damage, not for a job with explicit denial guardrails."
+  ],
+  "ref": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "id": "7.1.2-07",
+  "obj": "7.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Wide World Importers is rolling out the Claude Code GitHub Action to 60 repositories through one reusable workflow. The security team sets three requirements: no long-lived Claude credential may be stored in GitHub, access must not depend on any employee's personal Claude subscription, and each run must stop after a fixed number of conversation turns.\n\nWhich two actions should the platform team take? Each correct answer presents part of the solution.",
+  "choices": [
+   "Pass --max-turns with a fixed value in the claude_args input of the anthropics/claude-code-action step",
+   "Store a token generated with claude setup-token as an organization-level Actions secret named CLAUDE_CODE_OAUTH_TOKEN",
+   "Store a Claude Console API key as an organization-level Actions secret and pass it in the anthropic_api_key input",
+   "Set timeout-minutes on the job in the reusable workflow so that a long-running review is stopped",
+   "Authenticate through workload identity federation by setting the federation rule and organization ID inputs and granting id-token: write"
+  ],
+  "answer": [
+   0,
+   4
+  ],
+  "explanation": "The Claude Code GitHub Action can authenticate with an API key, a subscription OAuth token, or workload identity federation through GitHub OIDC, and only federation avoids storing a long-lived secret. The claude_args input passes CLI flags such as --max-turns, --model, and --allowedTools to bound each run. For organization rollouts, choose the credential model first, then add turn and time limits.",
+  "rationale": [
+   "Correct: claude_args passes CLI arguments to Claude Code, and --max-turns limits the number of conversation turns in each run. That meets the fixed-turn requirement for every repository that calls the reusable workflow.",
+   "Incorrect: a setup-token value is a long-lived OAuth token tied to the subscription of the person who generated it, so it breaks two of the requirements. Subscription tokens suit an individual's own repositories and automation.",
+   "Incorrect: an organization-level API key avoids dependence on one person's subscription and is the documented choice for a shared secret, but it is still a long-lived credential stored in GitHub, which the first requirement forbids.",
+   "Incorrect: a job timeout is a sensible cost control that stops runaway jobs by wall-clock time, but it does not cap conversation turns, so a fast run could still exceed the fixed number. Use it alongside --max-turns.",
+   "Correct: workload identity federation exchanges the workflow's GitHub OIDC token for Claude API access through a Console service account, so no long-lived secret is stored. It needs the id-token: write permission and is not tied to any person's subscription."
+  ],
+  "ref": "https://code.claude.com/docs/en/github-actions"
+ },
+ {
+  "id": "7.1.2-08",
+  "obj": "7.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Developers at VanArsdel, Ltd. run Claude Code in auto mode to reduce prompts, and they often ask Claude to inspect clusters with kubectl. The platform lead requires that any kubectl command naming the production context waits for a developer's explicit confirmation every time, while kubectl commands against staging keep running without prompts. Developers do need production commands once they confirm them.\n\nWhich configuration should the platform lead add to the team's shared settings?",
+  "choices": [
+   "A deny rule that matches kubectl commands naming the production context",
+   "An allow rule that matches kubectl commands naming the staging context",
+   "A CLAUDE.md line telling Claude to request approval before production kubectl",
+   "An ask rule that matches kubectl commands naming the production context"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Permission rules are checked before the auto mode classifier: deny blocks, ask prompts, and allow pre-approves. Explicit ask rules, like deny rules, are honored even in auto and bypassPermissions modes, so they are the deterministic way to require a human confirmation for a specific action without blocking it. Keep judgment-based controls such as the classifier or CLAUDE.md for behavior that may have exceptions.",
+  "rationale": [
+   "Incorrect: a deny rule blocks matching calls in every mode, including auto and bypassPermissions, so developers could not run production commands even after confirming. Use deny for actions that must not happen at all, such as reading secret files.",
+   "Incorrect: an allow rule for staging pre-approves those commands but says nothing about production. In auto mode the production commands would go to the classifier, which allows or blocks them without asking the developer, so no confirmation is guaranteed.",
+   "Incorrect: CLAUDE.md is guidance that Claude decides how to apply, and the auto mode classifier is a judgment instead of a hard rule. A requirement that must hold every time belongs in a permission rule or a hook, not in instructions.",
+   "Correct: an explicit ask rule is one of the actions no permission mode auto-approves, auto mode included, because rules resolve before the classifier runs. Production commands prompt each time and still run after confirmation, while staging commands follow the normal auto mode flow."
+  ],
+  "ref": "https://code.claude.com/docs/en/permission-modes"
+ },
+ {
+  "id": "7.1.3-01",
+  "obj": "7.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Blue Yonder Airlines turned on Claude Code Review for its payments repository. A team lead proposes letting a pull request merge without any human approval whenever the review's check reports that it found no issues, to shorten cycle time. The engineering director requires that a named person stays accountable for every change that reaches main.\n\nWhich control should the director keep or put in place?",
+  "choices": [
+   "A branch rule on main that makes the Claude Code Review check run a required status check before merging",
+   "A Deep review level for the payments repository so that each automated review is as thorough as possible",
+   "A REVIEW.md file that lists the payment defects Code Review must flag before a pull request can merge",
+   "A branch rule on main that requires an approving review from a person other than the pull request author"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude Code Review posts inline findings, a summary, and a check run, but by itself it does not approve or block a pull request. Human ownership comes from the merge gate: a branch rule that requires approval from a person other than the author. Use AI review to improve what the human reviewer sees, not to replace the approval.",
+  "rationale": [
+   "Incorrect: the Claude Code Review check run does not conclude as a failure, so requiring it would not block a merge, and no person would approve anything. Required checks fit deterministic gates such as CI builds and test suites.",
+   "Incorrect: a deeper review finds more issues at higher cost, but it is still automated, and the docs warn that a review with no findings does not mean the code is error-free or secure. It would not create human accountability.",
+   "Incorrect: REVIEW.md tunes what Code Review flags, which improves the findings a human reviewer sees. It does not add an approver, so a change could still reach main without any accountable person accepting it.",
+   "Correct: requiring an approval from someone other than the author makes a person accept responsibility for each merge. Code Review's inline findings then inform that reviewer, which matches the docs: a review on its own neither approves nor blocks a pull request."
+  ],
+  "ref": "https://code.claude.com/docs/en/code-review"
+ },
+ {
+  "id": "7.1.3-02",
+  "obj": "7.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wingtip Toys' developers hand dependency-pin updates to Claude Code cloud sessions in auto mode and leave the sessions to run on their own. The team connected GitHub for these sessions with an account that holds the repository administrator role, and the ruleset on main requires a reviewed pull request but lets administrators bypass it. Last week a session pushed a change straight to main because its task description said to push the fix. Developers must keep delegating these tasks without watching them, and no change may reach main without review.\n\nWhat should the team do?",
+  "choices": [
+   "Keep the sessions in auto mode, whose classifier reviews each push before it runs and blocks unsafe ones",
+   "Remove the bypass for the GitHub access the sessions use so that the ruleset applies to their pushes",
+   "Add an ask rule for git push to the repository's .claude/settings.json so that every push waits for a person",
+   "Change the task template so that each session pushes to a feature branch and opens a pull request"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Branch protection is the deterministic control over what reaches main, but GitHub evaluates it against the identity that pushes. A Claude Code cloud session pushes with the GitHub access that was connected for it, so a ruleset bypass for that access silently disables the rule for every session. Protect main with a rule that the automation's access cannot bypass, and treat task descriptions and the auto mode classifier as guidance on top.",
+  "rationale": [
+   "Incorrect: the auto mode classifier judges each action, and by default it lets Claude push to any branch of the repository it works in, including the default branch. It is a judgment, not enforcement; the docs note that the remote's own branch protection still applies. Auto mode suits long tasks with fewer prompts.",
+   "Correct: GitHub applies a repository's branch protection rules and rulesets to the GitHub access a cloud session connects with, and a rule that access can bypass does not block the push. Removing the bypass, or connecting access without it, makes GitHub refuse direct pushes to main while the sessions keep running unattended.",
+   "Incorrect: an explicit ask rule prompts even in auto mode, so each push would wait for a person, but the session would stall until someone answers, which breaks the requirement to delegate without watching. Ask rules fit interactive sessions where a developer is present to confirm.",
+   "Incorrect: pushing to a feature branch and opening a pull request is the right workflow, but a task description is an instruction, not enforcement. A later description could direct a push to main again, and the administrator bypass would still let it through. Use the template as guidance on top of the rule."
+  ],
+  "ref": "https://code.claude.com/docs/en/security"
+ },
+ {
+  "id": "7.1.3-03",
+  "obj": "7.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Humongous Insurance's audit policy requires every commit that Claude Code helps write to carry the company's standard AI trailer. An audit found commits without it: some developers set attribution.commit to an empty string in their user settings, and others added a CLAUDE.md line telling Claude to leave attribution out. Developers must not be able to remove the trailer.\n\nWhich configuration should the company deploy?",
+  "choices": [
+   "attribution.commit with the company's trailer text in managed settings",
+   "attribution.commit with the company's trailer text in each repository's .claude/settings.json",
+   "includeCoAuthoredBy set to true in managed settings and in each repository's settings",
+   "A line in each repository's CLAUDE.md that requires the company's trailer on every commit"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The attribution setting controls the commit trailer and pull request text that Claude Code adds, and it can be set in any settings file. A managed value is both immune to user and local overrides and treated by Claude as taking precedence over CLAUDE.md instructions about attribution. Use managed settings when attribution is an audit requirement and not a team preference.",
+  "rationale": [
+   "Correct: managed settings override user, project, and local values, so an empty attribution.commit in user settings no longer applies. Claude Code also tells Claude that CLAUDE.md instructions about attribution take precedence over these lines unless the line is set in managed settings.",
+   "Incorrect: project settings override user settings, but a developer can still override them in .claude/settings.local.json, and a CLAUDE.md instruction to omit attribution takes precedence over attribution lines that are not managed. It fits a team default.",
+   "Incorrect: includeCoAuthoredBy is deprecated in favor of attribution, true is already its default, and it cannot carry the company's own trailer text. Claude Code ignores it once attribution.commit is set, which the developers have done.",
+   "Incorrect: a repository CLAUDE.md line is guidance that Claude weighs against other instructions, including a developer's own CLAUDE.md telling it to omit attribution. Nothing enforces it, so the audit gap would remain."
+  ],
+  "ref": "https://code.claude.com/docs/en/settings-reference"
+ },
+ {
+  "id": "7.1.3-04",
+  "obj": "7.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "At Trey Research, developers increasingly open pull requests whose descriptions say that Claude Code wrote the change and ask reviewers to check it. Reviewers report that authors cannot explain design choices when asked. The engineering manager wants ownership of each change to stay with a human, without adding a second reviewer to every pull request.\n\nWhich control should the manager introduce?",
+  "choices": [
+   "Every pull request that contains AI-written changes needs approval from two human reviewers instead of one",
+   "Every commit keeps the Co-Authored-By trailer so that reviewers can see which code Claude helped write",
+   "The developer who opens a pull request owns it, reviews the full diff first, and can explain every change in it",
+   "Pull requests with AI-written changes are opened from the Claude GitHub App identity to separate them from human work"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "AI assistance changes who types the code, not who answers for it. Claude Code's guidance places responsibility on the person who reviews and accepts Claude's proposals, so the author who submits AI-written code should be able to explain it as if they had written it. Attribution, bot identities, and extra reviewers are useful additions, but none replaces an accountable author.",
+  "rationale": [
+   "Incorrect: a second reviewer adds scrutiny, but the manager explicitly does not want an extra reviewer on every pull request, and it still leaves an author who cannot explain the change. Extra reviewers fit high-risk paths such as billing or authentication.",
+   "Incorrect: the trailer records that Claude contributed, which supports transparency and audit, but it does not make the author understand or answer for the change. Attribution complements ownership; it does not create it.",
+   "Correct: Claude Code's security guidance states that users are responsible for reviewing proposed code before they approve it. Making the pull request author that accountable person, able to explain each change, keeps ownership human without adding reviewers.",
+   "Incorrect: opening pull requests as a bot identity removes the human author, so nobody owns the change and reviewers carry all the accountability. Bot-authored pull requests suit automation whose output a named maintainer reviews and approves."
+  ],
+  "ref": "https://code.claude.com/docs/en/security"
+ },
+ {
+  "id": "7.1.3-05",
+  "obj": "7.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lamna Healthcare Company's compliance team must be able to reconstruct, for any AI-assisted change, which shell commands Claude Code ran and in which developer's session. A team lead proposes adding the OpenTelemetry exporter variables to the env block of each repository's .claude/settings.json, pointing at the company collector. Developers must not be able to switch the export off or redirect it.\n\nWhich approach should the compliance team require?",
+  "choices": [
+   "Set the OpenTelemetry exporter and tool-detail variables in each repository's .claude/settings.json, as the team lead proposed",
+   "Require the Co-Authored-By trailer on every commit and reconstruct Claude's activity from the commit history",
+   "Collect each developer's local session transcript files every week and archive them in the compliance store",
+   "Set the OpenTelemetry exporter and tool-detail variables in the env block of managed settings, sending events to the collector"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude Code's OpenTelemetry export records prompts, tool decisions, and tool results with user and session identifiers, and OTEL_LOG_TOOL_DETAILS adds commands and parameters. Telemetry configuration is enforceable from managed settings: repository files cannot set the exporter destination, and managed values replace developer endpoints. Combine this with the code host's review records to tie actions to approvals.",
+  "rationale": [
+   "Incorrect: Claude Code drops the OpenTelemetry exporter variables from a repository's .claude/settings.json and .claude/settings.local.json, so this would export nothing; a repository can only turn a signal off. Repository settings suit team defaults, not telemetry enforcement.",
+   "Incorrect: the trailer shows that Claude contributed to a commit, which helps attribution, but it records nothing about the commands Claude ran or tool calls that never produced a commit. It cannot meet a command-level audit requirement.",
+   "Incorrect: transcripts live on each machine, can be deleted or cleaned up, and use an internal format that the docs say is not a stable contract. Developers control them, so they cannot serve as a tamper-resistant central audit trail.",
+   "Correct: Claude Code exports tool_result and tool_decision events with user and session attributes, and OTEL_LOG_TOOL_DETAILS adds the Bash command text. Set in the managed env block, the exporter selectors and endpoint override developer values, giving a central record."
+  ],
+  "ref": "https://code.claude.com/docs/en/monitoring-usage"
+ },
+ {
+  "id": "7.1.3-06",
+  "obj": "7.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Contoso, Ltd. turned on Code Review for its claims-processing repository. The ruleset on main requires one approving review. In one week, a pull request merged while Code Review still had two Important findings open on it, and another merged on an approval given before the author pushed three more Claude-generated commits. The engineering director requires that every merge carries a human approval of the code that actually merges, and that no pull request merges while a Code Review finding thread is unresolved.\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Add the Claude Code Review check run to the ruleset on main as a required status check",
+   "Turn on dismissal of stale approvals when new commits are pushed in the ruleset on main",
+   "Turn on required conversation resolution before merging in the ruleset on main",
+   "Raise the review level for the repository to Deep so that each review finds more defects",
+   "Add a REVIEW.md file that tells Code Review which claims-processing defects it must flag"
+  ],
+  "answer": [
+   1,
+   2
+  ],
+  "explanation": "Code Review posts inline findings, a summary, and a check run, but by itself it neither approves nor blocks a pull request, and its check run concludes as neutral, which GitHub treats as passing. Human ownership therefore comes from the code host's merge rules: an approval that GitHub dismisses or requires again when new commits arrive, and required conversation resolution so that each AI finding gets a deliberate human decision. Tuning the review improves the findings but never replaces those gates.",
+  "rationale": [
+   "Incorrect: the Claude Code Review check run concludes as neutral, or as skipped after some pushes, and GitHub counts both as passing for a required check, so open findings would not block a merge. Required checks fit deterministic gates such as a test suite that fails on errors.",
+   "Correct: GitHub can keep counting an approval given on an earlier commit. Dismissing stale approvals when new commits are pushed, or requiring approval of the most recent reviewable push, makes the approval cover the Claude-generated commits that actually merge.",
+   "Correct: Code Review posts each finding as an inline comment thread, and by default a pull request can merge with findings still open. Required conversation resolution makes someone resolve each finding's thread, by fixing it or dismissing it on purpose, before GitHub allows the merge.",
+   "Incorrect: Deep is the most thorough and most expensive review level, so it may find more defects, but a review by itself neither approves nor blocks a pull request. It suits critical codebases where extra findings justify the cost, not a missing merge gate.",
+   "Incorrect: REVIEW.md tunes what Code Review flags and how it ranks severity, which improves what reviewers see. It adds no merge gate, so a pull request could still merge with findings open or on an approval that predates the latest commits."
+  ],
+  "ref": "https://code.claude.com/docs/en/code-review-pull-requests"
+ },
+ {
+  "id": "7.1.3-07",
+  "obj": "7.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Developers at Northwind Traders ask the same Claude Code session that implemented a change to review its own diff before they open a pull request. Post-merge analysis shows that these self-reviews keep missing defects that come from wrong assumptions made during implementation. A human still approves every merge, and the team wants better findings before that review without extra human effort.\n\nWhich change should the team make to the pre-review step?",
+  "choices": [
+   "Run the review in a fresh subagent or session that has not seen the implementation conversation and cannot edit files",
+   "Ask the implementing session to review its diff again at a higher effort level and to challenge each of its decisions",
+   "Add a review checklist to the project CLAUDE.md that the implementing session must apply before it reports done",
+   "Have the implementing session write unit tests for its change and treat a passing test run as the pre-review"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A reviewer is most useful when it did not write the code: the Claude Code best practices recommend reviewing in a fresh subagent or session that never saw the implementation conversation. Give that reviewer read-only tools so it reports instead of editing, and keep the human approval as the final decision. Effort, checklists, and self-written tests improve a self-review but do not remove its shared blind spots.",
+  "rationale": [
+   "Correct: a reviewer in a fresh context sees the diff without the reasoning that produced it, so it is not swayed by the same assumptions. Claude Code's /code-review works this way, and a reviewer subagent limited to Read, Grep, and Glob cannot edit what it reviews.",
+   "Incorrect: more effort makes the same session reason longer, but it still carries the conversation and assumptions that caused the defects. Raise effort when a hard problem needs deeper reasoning, not when the reviewer needs independence from the author.",
+   "Incorrect: a checklist makes the self-review more systematic, but the session applying it is the one holding the wrong assumptions, and a CLAUDE.md line is guidance it may skip. Checklists help most when given to an independent reviewer.",
+   "Incorrect: tests give Claude a check to run and are worth having, but tests written by the same session encode the same assumptions as the code, so they pass on the defects in question. Pair tests with an independent review."
+  ],
+  "ref": "https://code.claude.com/docs/en/best-practices"
+ },
+ {
+  "id": "7.1.3-08",
+  "obj": "7.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Coho Winery's platform group produces many AI-authored pull requests, and its human reviewers are overloaded. Leadership wants automated approval for low-risk paths such as documentation and test fixtures, while payment and authentication code stays under human ownership. Auditors also want evidence over time that automated approvals can be trusted. The current proposal lets the agent that implemented a change review and approve it on low-risk paths.\n\nWhich design should the architect recommend?",
+  "choices": [
+   "A separate review agent with its own context approves every path, including payment and authentication, and humans audit a logged sample of its approvals each week",
+   "A separate review agent with its own context approves low-risk paths, a non-author human approves payment and authentication changes, and humans audit a logged sample of its approvals",
+   "The implementing agent approves low-risk paths after it writes a proof for each finding, a non-author human approves payment and authentication changes, and every approval it makes is logged",
+   "A non-author human approves every pull request on every path, including documentation and test fixtures, and every approval is logged with the reviewer and the reasoning behind it"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Scaling AI-assisted development means tiering code by risk. Anthropic describes reserving human review for critical code, using separate agents with separate contexts as checks on each other, logging every approval with its reasoning, and having humans review a risk-weighted sample of automated approvals. An agent should not approve its own changes, and the highest-risk paths keep a human owner.",
+  "rationale": [
+   "Incorrect: an independent agent with human sampling is a reasonable control for low-risk paths, but extending it to payment and authentication removes the human ownership that leadership requires for that code.",
+   "Correct: a separate agent with its own context checks the implementer, high-risk paths keep a human owner, and a logged, human-audited sample of automated approvals produces the evidence auditors want. This mirrors how Anthropic describes securing its own AI-native development.",
+   "Incorrect: requiring a proof for each finding improves review quality, but the implementer approving its own work removes the independent check that separate agents provide. The low-risk tier would have no separation between author and reviewer.",
+   "Incorrect: human approval on every path keeps ownership everywhere, and logging supports audits, but it does nothing for the overloaded reviewers that leadership wants to relieve. It fits regulated codebases where each change must have a human approver."
+  ],
+  "ref": "https://claude.com/blog/how-anthropic-secures-its-ai-native-software-development-lifecycle"
+ }
+]
