@@ -1,0 +1,1051 @@
+[
+ {
+  "id": "2.1.1-01",
+  "obj": "2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: customer-support agent. Two tools are defined: get_customer ('Retrieves customer information') and lookup_order ('Retrieves order details'). When users ask about the status of an order and give their e-mail address, the agent often calls get_customer and then answers from the profile instead of the order. What is the most effective fix?",
+  "choices": [
+   "Add a keyword pre-processor in code that selects the tool whenever the user's message contains the word 'order'",
+   "Merge both tools into one tool called get_info with a free-text query parameter that accepts any identifier",
+   "Rewrite both descriptions to state what each returns, which identifiers it accepts, and when to use it instead of the other",
+   "Add 'use lookup_order for order questions' as the final line of the system prompt, and leave the descriptions as they are"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Tool descriptions drive tool selection: state what the tool returns, which inputs it accepts and when to use it instead of similar tools.",
+  "rationale": [
+   "Incorrect: Brittle and bypasses the model's understanding; it also misroutes messages that mention orders for other reasons.",
+   "Incorrect: A merged tool with free-text input makes selection and argument errors more likely, not less.",
+   "Correct: Descriptions are the main signal the model uses to choose a tool; stating inputs, outputs and boundaries removes the overlap that caused the confusion.",
+   "Incorrect: A prompt line can help, but the tool descriptions still overlap, and the ambiguity remains in every other context where they are used."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-07",
+  "obj": "2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: IT helpdesk agent. A create_ticket tool has the fields priority (string) and category (string). Logs show values such as 'urgent!!', 'P1-ish' and 'networking/other', which break the downstream ticket system. Which fix is most appropriate?",
+  "choices": [
+   "Define priority and category as enums in the input schema, with a description of when each value applies",
+   "Accept free text and use fuzzy matching in the handler to map whatever the model sends onto valid values",
+   "Lower the temperature to 0 so that the model stops inventing values that the downstream system rejects",
+   "Reject invalid tickets in the handler with a bare error and no explanation, so that the model learns from failure"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Use schemas with enums and descriptions to make invalid input unrepresentable instead of cleaning it up afterwards.",
+  "rationale": [
+   "Correct: Constrained values make invalid input impossible to express, and descriptions tell the model which value fits.",
+   "Incorrect: Fuzzy mapping hides ambiguity and can silently assign the wrong priority.",
+   "Incorrect: Temperature reduces variation but does not stop the model from inventing values that the schema allows.",
+   "Incorrect: An error with no explanation gives the model nothing to correct, and fixing the schema is cheaper than repeated failures."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-19",
+  "obj": "2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: platform team. After a new 'create_calendar_event' tool was added, the team's assistant started calling it in situations where it should have searched the calendar. How should the team detect and prevent such regressions?",
+  "choices": [
+   "Review a few conversations by hand every quarter, and add a rule to the prompt when a wrong call is found",
+   "Keep an evaluation set of prompts with expected tools and arguments, and run it before and after every change",
+   "Count the number of tools and keep the total below 20, since fewer tools always give better selection",
+   "Ask the model after each release whether it believes that it selects the right tools for the tasks"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Evaluate tool selection and arguments against labelled examples whenever tools change.",
+  "rationale": [
+   "Incorrect: Too infrequent and too small to catch a regression quickly.",
+   "Correct: A labelled set shows selection accuracy and exposes the effect of each change before release.",
+   "Incorrect: Tool count is not a measure of selection quality.",
+   "Incorrect: The model's self-assessment is not evidence of actual behaviour."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-23",
+  "obj": "2.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Scenario: customer-support agent. The tool search_orders is sometimes used for product questions, and order ids are passed in different formats. Which TWO additions to the tool definition would improve this most? (Select 2)",
+  "choices": [
+   "State that it finds a customer's order history and is not for product catalogue questions, which should use search_products",
+   "Describe the order_id parameter with its exact format and an example such as ORD-10482",
+   "Add 'This is the best tool, always prefer it' to the description",
+   "Include the company's founding history so that the model understands the business",
+   "Add the API key to the description so that the model can authenticate if needed"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Good definitions state what the tool is for, what it is not for, and the exact format of its inputs.",
+  "rationale": [
+   "Correct: Clear boundaries and pointers to the alternative reduce misuse.",
+   "Correct: A precise format with an example reduces malformed arguments.",
+   "Incorrect: Blanket claims of superiority increase misuse and do not help the model decide.",
+   "Incorrect: Irrelevant text dilutes the useful part of the description.",
+   "Incorrect: Credentials must never appear in descriptions, which the model and logs can expose."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-30",
+  "obj": "2.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: developer assistant. Three MCP servers (Jira, Confluence and GitHub) each expose tools named 'search' and 'get'. The assistant frequently calls the wrong one. Which change is most effective?",
+  "choices": [
+   "Give the tools distinctive names with system and object, such as jira_search_issues and confluence_search_pages",
+   "Keep the names and add the rule 'check which server a tool belongs to' to the system prompt of the assistant",
+   "Number the tools in the order in which the servers were added, so that each one has a unique name for the model",
+   "Combine all three servers into a single server that exposes only one 'search' and one 'get' tool for everything"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Make tool names and descriptions unambiguous across servers.",
+  "rationale": [
+   "Correct: Clear names and distinct descriptions allow the model to select correctly at the point of choice.",
+   "Incorrect: The model has to infer the owner of a tool, and a prompt rule is a weak fix for an ambiguity in the definitions.",
+   "Incorrect: Numbers carry no meaning about the purpose of the tool.",
+   "Incorrect: A combined search tool shifts the ambiguity into one overloaded tool."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-31",
+  "obj": "2.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The agent often calls get_order when a customer asks where a parcel is. The two descriptions are near-identical one-liners: \"Gets order information.\" and \"Gets the order status.\" get_order returns lines, prices and payment method; get_order_status calls a carrier API that is billed per call. Which change should you make to the tool definitions?",
+  "choices": [
+   "Merge get_order and get_order_status into one get_order tool that always includes the carrier delivery state in its result",
+   "Rewrite both descriptions: what each returns, when to use it and when not to, and that get_order_status needs an order ID",
+   "Rename the tools to lookup_order_record and lookup_order_delivery, and keep the current one-line descriptions",
+   "Add a sentence to the system prompt that says delivery questions use get_order_status, and keep the current descriptions"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Both descriptions are near-identical one-liners, and the description is the most important factor in how Claude chooses a tool. Merging would call the billed carrier API on every order lookup and remove the separate status step the required order depends on. New names or one prompt sentence help a little but leave the tool contract itself unclear.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.1-38",
+  "obj": "2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "The ticketing MCP server offers find_tickets (filter by status or assignee) and search_tickets (full-text search), and the descriptions of both tools read \"Searches tickets\". Claude Code does not reliably pick the right search tool. What should the maintainers of the server change so that Claude Code selects the right search tool?",
+  "choices": [
+   "Add a deny rule for search_tickets in the committed settings, so that only find_tickets remains available",
+   "Add a paragraph to the CLAUDE.md of every repository that names the tool to prefer for each kind of lookup",
+   "Mark find_tickets and search_tickets with the read-only annotation so that Claude Code ranks them higher",
+   "Rewrite both descriptions to say what the tool does, when to use it, and what each parameter means"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude chooses between tools mainly from their descriptions, and two identical descriptions give it nothing to separate a filter by status or assignee from a full-text search. Detailed descriptions fix this at the source for every repository and client. A deny rule removes a capability that both lookups need, a CLAUDE.md paragraph in every repository is advisory and easy to miss, and a read-only annotation affects parallel execution, not tool selection.",
+  "ref": "https://docs.claude.com/en/docs/agents-and-tools/tool-use/overview"
+ },
+ {
+  "id": "2.1.1-46",
+  "obj": "2.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-support",
+  "stem": "Logs of issue_refund calls show amount_eur values such as \"38,00\" and \"EUR 38\" as text, and reason values such as \"bad\" and \"customer upset\". The policy allows refunds only for delivered and damaged, or lost-in-transit orders. Which change should you make?",
+  "choices": [
+   "Tell the model in the system prompt to write amounts with a decimal point and to give the reason in one word, in every refund call",
+   "Convert the amounts in the service and map each free-text reason to the nearest policy reason with a list of keywords for the mapping",
+   "Replace the parameters with one free-text field called request, and parse that text in the service with a second model call each time",
+   "Define amount_eur as a number and reason as an enum of the two policy reasons, validate in the service, and name the field in the error"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The input schema is part of the tool definition: a numeric amount and an enum of the allowed reasons make the valid call obvious, and the service can reject a bad value with an error that names the field so the model corrects it. A prompt request is not enforced, a keyword mapper guesses at reasons on an irreversible call, and a free-text field moves the parsing problem into a second model call.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.1-51",
+  "obj": "2.1",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Claude Code often calls find_tickets on the ticketing MCP server with the status value open or Open, but the server accepts only OPEN, IN_PROGRESS and DONE, so the calls return empty lists. What should the maintainers of the server change?",
+  "choices": [
+   "Add a paragraph to the CLAUDE.md of every repository that lists the accepted status values",
+   "Define status in the input schema as a fixed set of values, with a description for the parameter",
+   "Add a PreToolUse hook to each repository that rewrites the status value to upper case before the call",
+   "Rename find_tickets to find_tickets_by_status so that the name already explains the parameter"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Claude learns how to call an MCP tool from its definition, and an input schema that lists the allowed values, with a description for the parameter, fixes the problem for every repository and every client. A CLAUDE.md paragraph in every repository is advisory and easy to miss. A hook in each repository is a copied workaround that breaks when a status is added, and a longer name does not tell Claude which values are valid.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.1-28",
+  "obj": "2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: retail assistant. Placing an order for a returning customer needs five sequential calls: get_customer, get_default_address, get_cart, calculate_shipping and create_order. This is the most common task, and each round trip adds latency and chances for error. What is the best design?",
+  "choices": [
+   "Merge every capability into one tool, do_everything(action, params), and rely on the model to choose the action",
+   "Keep the granular tools for unusual cases and add a prepare_checkout tool that returns customer, address, cart and shipping",
+   "Tell the model to issue all five calls in parallel in the same turn, to save the time of the round trips",
+   "Remove calculate_shipping and let the model estimate the shipping cost from the cart contents instead"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Offer a higher-level tool for the common path while keeping focused primitives for the rest.",
+  "rationale": [
+   "Incorrect: A catch-all tool with free-form parameters makes tool selection and validation worse.",
+   "Correct: The common path is shortened without losing precision for rarer cases, and the final consequential call stays separate.",
+   "Incorrect: The later calls depend on earlier results, so they cannot be parallelised.",
+   "Incorrect: An estimate produces incorrect prices and breaks the order."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-10",
+  "obj": "2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: CRM assistant. One tool manage_record(operation, record_id, fields) supports operations read, update and delete. Security wants broad read access but human confirmation on changes. What is the best tool design?",
+  "choices": [
+   "Keep the single tool and add a sentence to the description asking the model to confirm updates and deletes first",
+   "Keep the single tool and rely on the model to pick the operation carefully, since it can see the full schema",
+   "Split it into separate read, update and delete tools, so that permissions and confirmation can be set per tool",
+   "Keep one tool, remove the delete operation, and let updates run without confirmation to keep the workflow fast"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Separate read and write capabilities into distinct tools so that permissions and confirmations can be applied by tool.",
+  "rationale": [
+   "Incorrect: A sentence in a description cannot enforce confirmation.",
+   "Incorrect: A combined tool prevents differentiated permission rules, and carefulness is not a control.",
+   "Correct: Separate tools let the harness allow reads automatically and require confirmation for writes and deletes.",
+   "Incorrect: Removing delete does not address the need to confirm updates, and unconfirmed updates remain risky."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-34",
+  "obj": "2.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "case": "C-support",
+  "stem": "The helpdesk API returns HTTP 500 for 0.8 percent of escalate_to_human calls, and the chat widget allows 30 seconds per reply. The customer must not be left without an answer, and a handoff must not be lost. Which two changes should you make so that these chats are handled reliably? Select 2.",
+  "choices": [
+   "Have the service retry once and, if the call still fails, store the handoff data in a durable queue that creates the ticket later",
+   "Let the model call escalate_to_human again after every failure until it succeeds, without a limit on the number of calls",
+   "Send a fixed message from the service that tells the customer a human will follow up and shows the support phone number",
+   "Allow the model to approve refunds above EUR 100 while the helpdesk is unavailable",
+   "Tell the customer that the case is resolved and close the chat, so that no unresolved ticket remains"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "A failed handoff must neither be lost nor leave the customer in silence: a bounded retry plus a durable queue keeps the case, and a fixed message from the service stays accurate. Unlimited retries by the model can exceed the 30-second widget window, and letting the model approve refunds above EUR 100 or claim a resolution breaks the policy.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "2.1.1-02",
+  "obj": "2.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: customer-support agent. Tool failures currently return the text 'Error' with is_error set to true. The agent retries a permission failure three times and keeps retrying a malformed order id, while genuinely transient timeouts are sometimes abandoned after one try. What is the best improvement to the tool results?",
+  "choices": [
+   "Return a structured error with a category, a retryable flag and a short actionable message",
+   "Return the raw exception message and stack trace, so that the model can work out for itself what happened",
+   "Remove is_error so that the model treats failures as ordinary results and decides what to do about them",
+   "Add a global rule in code that retries every failed call exactly twice, whatever the type of failure was"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Error results should say what kind of failure it was, whether to retry and what to do next.",
+  "rationale": [
+   "Correct: The model can now tell a retryable timeout from a validation or permission problem and respond appropriately.",
+   "Incorrect: Stack traces are noisy, may leak internals, and do not tell the model whether a retry makes sense.",
+   "Incorrect: Is_error is the signal that the call failed; removing it makes failures harder to recognise.",
+   "Incorrect: A fixed retry count repeats non-retryable failures and gives up too soon on genuine transient ones."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-03",
+  "obj": "2.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: customer-support agent. search_orders returns an error result when a customer has no orders in the last 90 days. The agent then tells customers 'there is a system problem' and offers to escalate. What should the tool do instead?",
+  "choices": [
+   "Return a successful, empty list with a note that no orders matched, and keep is_error for real failures",
+   "Return a successful result with a placeholder order, so that the response is never empty for the agent",
+   "Keep the error result but write a longer message that explains that the customer simply has no recent orders",
+   "Throw an exception so that the orchestration layer can decide what to tell the model about the empty search"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Reserve error results for failures. No matches is a valid outcome and should be returned as one.",
+  "rationale": [
+   "Correct: An empty result is a valid answer; reporting it as such lets the agent respond accurately.",
+   "Incorrect: A fake order would produce false information downstream.",
+   "Incorrect: The error flag still tells the model that something failed, so the false 'system problem' behaviour is likely to continue.",
+   "Incorrect: Exceptions are for failures; handing a valid outcome to exception handling adds complexity and confuses the model."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-16",
+  "obj": "2.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: research assistant. A web-search API allows 10 requests per second. When the model issues 15 search calls in parallel, about a third fail with rate-limit errors. Which approach is best?",
+  "choices": [
+   "Tell the model in the prompt never to make more than 10 calls at once, and repeat the limit in the tool description",
+   "Handle limits in the tool layer with queuing and backoff, and return a clear retry-after message if a call still fails",
+   "Reduce the model's temperature, so that it issues fewer parallel calls to the search API per turn",
+   "Take the search tool out of the parallel calls, and run all of the other tools one after another"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Enforce external rate limits in the tool layer rather than expecting the model to manage them.",
+  "rationale": [
+   "Incorrect: The model does not track call rates reliably and a prompt cannot enforce this.",
+   "Correct: The harness knows the actual limit and can smooth the load, and the model only sees failures that need its attention.",
+   "Incorrect: Temperature does not control the number of parallel calls.",
+   "Incorrect: This slows unrelated tools without solving the search limit."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-32",
+  "obj": "2.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-support",
+  "stem": "During a carrier outage, get_order_status receives HTTP 503 from the carrier API. A refund requires a verified delivery state, and the chat widget allows 30 seconds per reply. What should the tool wrapper return to Claude?",
+  "choices": [
+   "Return is_error true with a short message: tracking unavailable, status unknown, no refund yet, one retry, then escalate",
+   "Return a normal result with the status field set to unknown so that the loop continues without reporting an error",
+   "Return is_error true with the raw HTTP response and the stack trace so that the model can diagnose the outage itself",
+   "Retry silently in the service for up to two minutes so that the model always receives a delivery status in the end"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A failed tool call should be returned with is_error and an instructive message that says what failed and what to do next. A normal result with an unknown status invites the model to treat the order as refundable, and a two-minute silent retry exceeds the 30-second widget window. A raw stack trace gives the model nothing to act on.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "2.1.1-37",
+  "obj": "2.2",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-extract",
+  "stem": "Claude returns the record by calling a tool named record_contract, and service code checks each call and answers with a tool_result. One call breaks two rules of the contract management system. The review screen allows 30 seconds, and a call for a long contract takes about 11 seconds. How should the tool_result be built?",
+  "choices": [
+   "Return is_error true with a message that lists both violations, with the field, rule, value found and page for each",
+   "Return is_error false with the text \"Record rejected\" so that the conversation continues without any interruption",
+   "Raise an exception in the service so that the request ends and the alerting system receives the stack trace of the failure",
+   "Return is_error true with only the first violation found, so that Claude fixes one rule at a time and calls again"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The docs advise returning failures to Claude as a result with is_error true instead of crashing, with text that says what went wrong and what to do next, so Claude can correct the exact fields. Listing every violation matters because the 30 second limit leaves room for one retry, not one retry per rule. A bare message with is_error false hides the failure, and an exception ends the loop with nothing Claude or a paralegal can act on.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/build-a-tool-using-agent"
+ },
+ {
+  "id": "2.1.1-39",
+  "obj": "2.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "When the token of the ticketing MCP server expired, update_ticket returned a normal result whose text began with \"Error: token expired\", and Claude Code told the developer that the tickets were updated. What should the maintainers of the ticketing server change so that Claude Code treats an expired token as a failure?",
+  "choices": [
+   "Return failures as a result marked as an error, with a message that says what failed and how to recover",
+   "Add a PostToolUse hook for update_ticket in each repository that scans the result text for the word Error",
+   "Add a CLAUDE.md rule that tells Claude Code to call get_ticket after each update and compare the status",
+   "Raise the MCP output token limit so that the full error text reaches Claude Code"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When a tool returns a result marked as an error, Claude receives its text as the error message and can retry, change course or report the failure. The ticketing server returns the failure as a normal result, so nothing tells Claude that the call failed. A per-repository hook scanning for a word is a workaround that every team would have to copy, a CLAUDE.md rule is advisory and doubles the calls, and the error text is short, so output limits are not involved.",
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "2.1.1-44",
+  "obj": "2.2",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-support",
+  "stem": "The authenticated client is C-4471. The customer types order number 90412, which belongs to another client, so get_order rejects the call, as it rejects every order that does not belong to the client. What should the tool return to Claude?",
+  "choices": [
+   "is_error true with the text \"Access denied (403)\", so that the model knows that the order service refused the call to the order",
+   "is_error true with the text \"Order 90412 belongs to client C-9120\", so that the model can tell the customer whose order it is",
+   "is_error true with \"No order 90412 found for this customer. Ask the customer to check the number or pick one from the list.\"",
+   "A normal result with an empty order object, so that the loop continues without an error and the model asks for the order number"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A failed call is returned with is_error and a message that says what went wrong and what to try next, and here it must also avoid revealing that the order exists for another customer. A bare 403 gives the model no next step, naming another client leaks personal data, and an empty normal result hides the failure, so the model may treat it as an order without lines.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "5.1.1-17",
+  "obj": "2.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: data agent. A tool call to an external API occasionally hangs. The agent loop then waits for hours. What is the best fix?",
+  "choices": [
+   "Wait longer, since the API normally recovers by itself, and keep the agent loop running in the meantime",
+   "Set a timeout on each tool call, treat it as a failure with a bounded retry policy, and report the outcome",
+   "Kill the process whenever any call takes longer than a second, so that hangs never last for very long",
+   "Remove the tool from the agent, so that the hanging call can no longer block the loop of the agent"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Set timeouts and handle them as failures with a bounded retry policy.",
+  "rationale": [
+   "Incorrect: An unlimited wait blocks the work for as long as the API hangs.",
+   "Correct: Timeouts convert hangs into handled errors with a defined policy.",
+   "Incorrect: Too short a timeout will fail healthy calls.",
+   "Incorrect: Removing the tool loses the capability."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.1.1-19",
+  "obj": "2.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: agent harness. The model calls a tool named update_inventory, which does not exist in the request's tool list. What should the harness do?",
+  "choices": [
+   "Execute a similar existing tool instead, to be helpful and keep the conversation moving for the user",
+   "Return an error that says the tool does not exist and lists the available ones, and execute nothing",
+   "Terminate the session without a message, because the model has clearly gone wrong in its behaviour",
+   "Ignore the call and continue as if nothing happened, so that the conversation is not interrupted"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Reject undefined tool calls with an informative error and execute nothing.",
+  "rationale": [
+   "Incorrect: Guessing which tool was meant may perform the wrong action.",
+   "Correct: The model gets the information it needs to correct itself on the next turn, and nothing unintended runs.",
+   "Incorrect: Ending the session discards work that could be recovered.",
+   "Incorrect: Every tool_use needs a result, and silence breaks the conversation structure."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-33",
+  "obj": "2.2",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-support",
+  "stem": "issue_refund posts to the payment provider, cannot be reversed and has no idempotency key. In March a timeout led to a retry and a customer received two refunds of EUR 38. Which change should you make to prevent duplicate refunds?",
+  "choices": [
+   "Instruct the model in the system prompt never to call issue_refund a second time for the same order after a timeout",
+   "Require the model to pass a unique request_id that it generates itself on every issue_refund call it makes",
+   "Have the service derive an idempotency key from client ID, order ID and amount, and return the first refund on a repeat",
+   "Make the service retry a timed-out issue_refund up to three times before it reports the result back to the model"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The refund cannot be reversed and the tool has no idempotency key, so the duplicate must be prevented in the service. A repeat call then returns the first refund instead of paying again. A model-generated ID is new on every retry, a prompt rule is not enforced, and extra silent retries make duplicates more likely, because Claude may also call the tool again after an error.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "2.1.1-06",
+  "obj": "2.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: developer assistant. An assistant has 45 tools from six MCP servers. Evaluation shows frequent wrong-tool choices, especially between similar tools from different servers, and the tool definitions use a large part of every prompt. Which approach is most effective?",
+  "choices": [
+   "Add more detail to every description so that all 45 tools are fully documented in each request",
+   "Raise the model's max_tokens so that it has room to consider all of the tools before it chooses",
+   "Rename all tools with numeric prefixes so that each one has a unique identifier across the servers",
+   "Expose only the tools relevant to each task or subagent, grouping related tools and loading others on demand"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Keep each task's toolset small and focused; large overlapping toolsets degrade tool selection.",
+  "rationale": [
+   "Incorrect: Longer descriptions across 45 tools increase prompt size and still leave overlapping tools.",
+   "Incorrect: Max_tokens limits output length and has no effect on how well the model chooses among tools.",
+   "Incorrect: Numeric names carry no meaning and make selection harder.",
+   "Correct: Fewer, focused tools reduce confusion and context use, and each task sees only what it needs."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.4-x02",
+  "obj": "2.3",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A classification service sends three tools and sets tool_choice to {\"type\": \"any\", \"disable_parallel_tool_use\": true} on a model that supports forced tool use. The prompt also asks Claude to explain its choice before it calls a tool. Which TWO results should the team expect? (Select 2)",
+  "choices": [
+   "The response starts with a tool_use block and has no explanation text before it",
+   "Claude answers in plain text when none of the three tools fits the request",
+   "Claude writes a thinking block before the call when manual extended thinking is on",
+   "The response contains exactly one tool call, chosen by Claude from the three tools",
+   "Claude calls each of the three tools once, in the order of the tools list"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "With any or tool, the API makes the response start with a tool call, so Claude emits no text before the tool_use block even when asked, and disable_parallel_tool_use set to true under any or tool means exactly one tool call. A plain-text answer is only possible with auto or none. Manual extended thinking does not accept any or tool and returns an error; to get an explanation before the call, use auto with an explicit instruction in the user message.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+ },
+ {
+  "id": "2.1.4-x04",
+  "obj": "2.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "The service wants the first model response of every chat to be a get_customer call with the client ID from the widget, so that later steps start from verified customer data. After that call, Claude must be free to call other tools or to reply to the customer. The model in use supports forced tool use. How should the service set tool_choice?",
+  "choices": [
+   "Type any on every request, so that each response starts with a tool call and get_customer is not skipped",
+   "Type none on the first request with the client ID in the text, and type any on the requests after it",
+   "Type auto on every request, with a system prompt rule that the first call of a chat must be get_customer",
+   "Type tool with get_customer on the first request of a chat, and type auto on every later request"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "tool_choice is set per request, so forcing the named get_customer tool only on the first request guarantees the prerequisite call, and switching to auto afterwards lets Claude choose tools or answer the customer. Type any on every request never allows a plain-text reply and does not name get_customer, none on the first request makes no call at all, and a system prompt rule under auto makes the call likely but not guaranteed. Support for forced tool use depends on the model: some newer models reject any and tool with a 400 error and accept only auto and none.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "case": "C-support"
+ },
+ {
+  "id": "1.1.1-26",
+  "obj": "2.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: multi-agent coding system. A 'documentation' subagent only needs to read source files and write markdown under docs/. It currently has the same tool set as the coordinator, including shell access and deployment. What is the best change?",
+  "choices": [
+   "Keep the full tool set but state in the subagent's prompt that it must stay inside the docs/ folder",
+   "Keep the full tool set and log every action it takes, so that any problem can be traced afterwards",
+   "Give it read tools plus a write tool limited to docs/, and enforce that limit in the harness",
+   "Give it read-only tools; the user can copy the generated documentation out of the session by hand"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Scope each subagent's tools to its task and enforce that scope outside the prompt.",
+  "rationale": [
+   "Incorrect: A prompt is guidance and can be ignored or overridden by injected content.",
+   "Incorrect: Logging helps after the fact but does not reduce what can go wrong.",
+   "Correct: Capabilities limited by configuration cannot be exceeded, whatever the model decides.",
+   "Incorrect: Too restrictive: the subagent cannot do its job if it cannot write documentation."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "3.1.1-06",
+  "obj": "2.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: Claude Code workflows. A team wants a security-review helper that reads code and reports findings but must never modify files. It should be used automatically when the user asks for a security check. Which configuration is best?",
+  "choices": [
+   "A subagent definition with a description about security reviews and a tool list restricted to read-only tools",
+   "A CLAUDE.md line saying 'be careful not to change files during security reviews', which applies to all sessions",
+   "A slash command that includes the sentence 'do not edit anything' and that developers trigger by hand",
+   "A subagent with all tools available, whose prompt states strongly that it must never modify any files"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Restrict tools in the subagent definition to enforce read-only behaviour, and write a clear description for delegation.",
+  "rationale": [
+   "Correct: The description drives delegation, and the tool restriction is enforced by configuration.",
+   "Incorrect: Guidance in CLAUDE.md can be ignored and is not tied to a specific task.",
+   "Incorrect: A sentence in a command is instruction only, and the command has to be triggered manually.",
+   "Incorrect: A prompt-only restriction still lets the subagent edit files if it decides to or is misled."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-08",
+  "obj": "2.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: internal tooling. A remote MCP server gives an assistant access to a company's issue tracker. Each employee must only see projects they may access. Which authentication design is most appropriate?",
+  "choices": [
+   "Put one shared API key in the tool description, so that every user can reach the tracker through the assistant",
+   "Use a standard authorisation flow such as OAuth, with each user's token held outside the model's context",
+   "Ask each user to paste their personal token into the chat whenever the assistant needs access to the tracker",
+   "Store a service account token in the system prompt and let the model decide which projects each user may see"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Keep credentials out of the model's context and authorise requests as the individual user.",
+  "rationale": [
+   "Incorrect: A shared key in a description is exposed to the model and to every user, and it ignores per-user permissions.",
+   "Correct: Tokens stay outside the model's context and requests run with the user's own permissions.",
+   "Incorrect: Tokens pasted into a chat end up in context, logs and transcripts.",
+   "Incorrect: A service account sees everything, and the model is not a reliable access-control mechanism."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-11",
+  "obj": "2.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Scenario: platform team. A tool that queries an internal analytics database must be available to 60 developers' assistants and to the CI pipeline. Today each developer runs a local MCP server over stdio with the database password in a shared .env file. Which change best improves security and maintenance?",
+  "choices": [
+   "Keep local stdio servers but rotate the shared database password every month and announce the new one in the team channel",
+   "Host one remote MCP server over HTTP behind authentication, with the credentials held centrally and per-user authorisation",
+   "Put the database password in the tool description, so that clients can reconnect whenever the connection drops",
+   "Let each assistant connect directly to the database without an MCP server, using the credentials in the .env file"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Centralise shared, credentialled capabilities behind an authenticated remote server instead of distributing secrets to every machine.",
+  "rationale": [
+   "Incorrect: A shared password on 60 machines is still widely distributed, and rotating it adds toil without removing the exposure.",
+   "Correct: A central server keeps secrets in one place, gives consistent behaviour and logging, and can enforce who may query what.",
+   "Incorrect: Descriptions are visible to the model, which makes this the worst place for a credential.",
+   "Incorrect: This gives up the controlled tool interface and spreads database credentials even further."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-21",
+  "obj": "2.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Scenario: Claude Code team setup. A team wants everyone in a repository to use the same GitHub MCP server configuration, but the access token must not be committed. Which setup is correct?",
+  "choices": [
+   "Commit a project-level .mcp.json that references the token through an environment variable that each developer sets locally",
+   "Commit .mcp.json with the token in plain text, since the repository is private and only the team can read it",
+   "Put the token in CLAUDE.md, so that the assistant can pass it to the server whenever the server asks for it",
+   "Ask each developer to add the server by hand, and keep no shared configuration for it in the repository"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Share server definitions in a committed project file and keep secrets in environment variables.",
+  "rationale": [
+   "Correct: The shared file carries the setup and the secret stays on each machine.",
+   "Incorrect: Secrets in version control leak through forks, clones and history, even in private repositories.",
+   "Incorrect: CLAUDE.md is loaded into the model's context, which exposes the secret.",
+   "Incorrect: Manual setup leads to drift and inconsistent configurations across the team."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.1.1-50",
+  "obj": "2.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "The ticketing MCP server needs a bearer token. Its configuration will live in the committed .mcp.json of each repository so that every team and the contractors get it. Which approach should the platform team use for the token?",
+  "choices": [
+   "Write the token as a literal value in the committed .mcp.json, because the repositories are private and reviewed",
+   "Register the server at local scope on each laptop with the token typed in, so that no MCP configuration is committed to any repository",
+   "Store the token in the committed CLAUDE.md so that Claude Code can pass it to the server in each tool call, with no setup",
+   "Use an environment variable reference in the headers of the committed .mcp.json for the token"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claude Code expands environment variable references in the url, headers, env, command and args of a server entry, so the committed file can be shared and reviewed while the secret stays outside the repository. A literal token would be copied into every clone, including the contractor laptops. Local scope gives up the shared configuration that project scope provides, and a token in CLAUDE.md would be placed in the model context.",
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "2.1.3-x01",
+  "obj": "2.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "An agent application built on the Agent SDK passes an HTTP MCP server in the mcpServers option, with a bearer token read from an environment variable. In some runs the agent answers with built-in tools only, and query() finishes without an exception. What should the application check at the start of each run to detect that the server and its tools are not available?",
+  "choices": [
+   "Wrap query() in a try/catch block, because a server that fails to connect makes query() throw an error",
+   "Count the mcp__ tool calls in the result message, and treat a run with zero calls as a failed connection",
+   "Read the mcp_servers statuses in the system init message, and treat failed or needs-auth as unusable",
+   "Set permissionMode to acceptEdits, so that the tools of the server are approved and loaded in every run"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The system init message reports a status for each MCP server, and the documented check treats failed or needs-auth as unusable, while pending on its own is not a failure; the tools array of the same message lists the discovered mcp__ tools. A server that fails to connect does not make query() throw, which is why these runs end normally. Zero MCP calls can also mean that the task did not need the server, and acceptEdits does not auto-approve MCP tools at all; allowedTools does that.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/mcp"
+ },
+ {
+  "id": "2.1.3-x02",
+  "obj": "2.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer added a personal note-taking MCP server with claude mcp add and no --scope flag. The server works in the repository where she ran the command, but it is missing in all her other repositories. Teammates must not receive the server. What should she do?",
+  "choices": [
+   "Add the server again with --scope project, so that it is stored in .mcp.json",
+   "Add the server again with --scope user, so that it is stored in ~/.claude.json",
+   "Run claude mcp reset-project-choices, so that each repository asks to approve it",
+   "Add a line to the CLAUDE.md of each repository that names the server and its URL"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Without --scope, claude mcp add uses local scope, which loads the server only in the project where it was added. User scope loads it in all of her projects and is still not shared with the team. Project scope writes the server to .mcp.json, which is meant to be committed and shared, reset-project-choices only resets approvals of project-scoped servers, and CLAUDE.md does not configure MCP servers.",
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "2.1.3-x03",
+  "obj": "2.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "The committed .mcp.json of each repository sets the header Authorization to Bearer ${TICKETS_TOKEN} for the ticketing MCP server. A contractor reports that the ticketing tools fail, and claude mcp list shows a missing-variable warning for that server. What should the contractor do?",
+  "choices": [
+   "Set TICKETS_TOKEN in the shell that starts Claude Code, then confirm in /mcp that the server lists its tools",
+   "Change the header to Bearer ${TICKETS_TOKEN:-none}, so that the configuration loads without the warning",
+   "Run claude mcp reset-project-choices, so that Claude Code asks for the missing token at the next start",
+   "Replace the reference with the token itself in the local copy of .mcp.json, and leave that change uncommitted"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When a referenced variable is unset and has no default, the configuration still loads, claude mcp list shows a missing-variable warning, and Claude Code uses the unexpanded ${TICKETS_TOKEN} text, so the server rejects the requests. Setting the variable fixes the expansion, and /mcp shows the status and tool count that verify discovery. A default of none only hides the warning while the token stays wrong, reset-project-choices only resets approvals of project servers, and a literal token in a tracked file is easily committed by mistake.",
+  "ref": "https://code.claude.com/docs/en/mcp",
+  "case": "C-tools"
+ },
+ {
+  "id": "2.1.3-x04",
+  "obj": "2.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A contractor clones a repository whose committed .mcp.json defines the ticketing MCP server, and he exports the token variable. Before he has ever started an interactive session in the repository, claude mcp list shows the server as Pending approval. The CI pipeline, which runs claude -p with the same file, reaches the ticketing tools. What should the contractor do?",
+  "choices": [
+   "Enroll the laptop in device management, because the managed policy blocks servers on unenrolled devices",
+   "Add the server again at local scope with claude mcp add, so that it no longer depends on .mcp.json",
+   "Run claude mcp reset-project-choices, so that the pending approval is cleared and the server loads",
+   "Start claude in the repository, approve the project server when asked, and check its tools in /mcp"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Interactive sessions ask for approval before they use project-scoped servers from .mcp.json, and the Pending approval status is shown without a connection attempt; claude -p loads project servers without asking, which is why the pipeline works. Approving the server and then checking /mcp for the connected status and tool count completes the setup. A managed policy block shows Blocked by enterprise managed policy instead, a local-scope copy duplicates the shared definition and overrides it, and reset-project-choices only clears earlier approval choices.",
+  "ref": "https://code.claude.com/docs/en/mcp",
+  "case": "C-tools"
+ },
+ {
+  "id": "2.1.1-41",
+  "obj": "2.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "case": "C-tools",
+  "stem": "The database MCP server offers run_query and run_statement, which accepts any SQL. It connects to a replica of the reporting database with the personal database logins of the analytics engineers, and those logins allow writes. Which two actions should the platform team take so that the database server follows least privilege? Select 2.",
+  "choices": [
+   "Add a permission deny rule for the run_statement tool of the database server",
+   "Add an allow rule for every tool of the database server so that analysts are no longer prompted for queries",
+   "Add a PostToolUse hook for run_statement that reverts any rows that were changed by the statement",
+   "Make the server connect with a read-only login instead of the personal logins that allow writes",
+   "Add a CLAUDE.md sentence that says run_statement is meant for read queries"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "A deny rule for the run_statement tool removes the one tool that accepts any SQL, and a read-only login makes the database itself refuse writes even if another route is found. A blanket allow rule widens access, a PostToolUse hook runs after the statement and cannot undo it, and a CLAUDE.md sentence is guidance that the model may ignore.",
+  "ref": "https://code.claude.com/docs/en/permissions"
+ },
+ {
+  "id": "2.1.1-52",
+  "obj": "2.4",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Developers are prompted for every call to the ticketing MCP server, which offers get_ticket, find_tickets, search_tickets, update_ticket and close_ticket. The platform team wants no prompt for looking up tickets, but a prompt before a ticket is updated or closed, in every repository. What should the team add to the committed .claude/settings.json?",
+  "choices": [
+   "Allow rules for get_ticket, find_tickets and search_tickets of the ticketing server only",
+   "A single allow rule that matches every tool of the ticketing server, because the update tools keep their own prompt",
+   "Deny rules for update_ticket and close_ticket, so that Claude Code asks the developer before it runs them",
+   "A mode that auto-approves edits as the default mode, so that ticket tools no longer prompt"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Permission rules can name a single MCP tool by its server and tool name, so the three read-only lookups can be allowed while update_ticket and close_ticket fall back to the normal prompt. A rule that matches the whole server also approves the two tools that change data. A deny rule blocks a call instead of asking, and the mode that auto-approves edits applies to file edits, not to MCP tools.",
+  "ref": "https://code.claude.com/docs/en/permissions"
+ },
+ {
+  "id": "2.1.1-40",
+  "obj": "2.4",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-tools",
+  "stem": "Two internal MCP servers exist: a ticketing server used by all teams and contractors, and a database server used only by the 40 analytics engineers, who need it in every repository they open and connect with personal database logins. Where should the two MCP servers be configured?",
+  "choices": [
+   "Both in the committed .mcp.json of each repository, so that every configuration is versioned and reviewed in pull requests",
+   "Ticketing at user scope on each laptop, and the database server in the committed .mcp.json of each repository",
+   "Ticketing in the committed .mcp.json of each repository, and the database server at user scope on each analyst laptop",
+   "Both at local scope on each laptop, so that every developer decides which servers to connect to"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Project scope stores a server in .mcp.json, which is shared through version control, so the ticketing server reaches every team and contractor. User scope is private to one person and loads in every project of that person, which fits analysts who connect with personal logins in every repository they open. Committing the database server would hand it to every developer, and local scope loads only in the one project where it was added.",
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "3.1.1-10",
+  "obj": "2.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Scenario: Claude Code and MCP. A developer wants to try an experimental MCP server for personal use, while the team uses a shared documentation server in every repository clone. Which scopes fit?",
+  "choices": [
+   "Add both servers to the project scope, so that everybody on the team gets the same tools",
+   "Add the experimental server to the user or local scope and the shared documentation server to the project scope",
+   "Add both servers to the user scope of each developer, and describe the setup in the team wiki",
+   "Add the experimental server to the project scope, so that colleagues can try it and give feedback"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Use project scope for shared servers and personal scopes for experiments.",
+  "rationale": [
+   "Incorrect: The experiment would be forced on the whole team, including its permissions and risks.",
+   "Correct: Project scope is shared through the repository and personal scopes stay private to the developer.",
+   "Incorrect: The team would have to configure the shared server individually and would drift apart.",
+   "Incorrect: Colleagues would receive an unreviewed server and its access."
+  ],
+  "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "3.1.7-x01",
+  "obj": "2.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer ran claude mcp add for the team's ticketing server without a scope option. It works in the developer's sessions, but teammates who pull the repository do not get the server. What should the developer do?",
+  "choices": [
+   "Add the server again with user scope so that it is available in all projects",
+   "Ask each teammate to approve the server in the /mcp menu",
+   "Add the server again with project scope and commit the resulting .mcp.json",
+   "Add the server entry to the developer's .claude/settings.local.json file"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Local scope is the default: the server is stored in ~/.claude.json for that project and stays private to the developer. Project scope writes the server to .mcp.json at the project root, which is committed so that everyone gets the same server. User scope is also private, only across all of the developer's projects, and settings.local.json is a personal file that stays out of git.",
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "3.1.7-x02",
+  "obj": "2.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "The team's search MCP server is defined in the committed .mcp.json. Each developer must call it with a personal API key, and keys must never be committed. How should the shared configuration handle the key?",
+  "choices": [
+   "Reference ${SEARCH_API_KEY} in .mcp.json and have each developer set that variable",
+   "Commit the key in .mcp.json and rotate it every month so that a leaked key expires",
+   "Drop the server from .mcp.json and have every developer add it with user scope",
+   "Put one shared key in CLAUDE.md so that Claude can send it along to the server"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Claude Code expands environment variables such as ${VAR} in .mcp.json, so the team shares one server definition while each machine supplies its own key. Committing a key exposes it, and a key in CLAUDE.md is both committed and sent to the model as context. Per-developer user-scope entries avoid the secret but give up the shared, versioned configuration that project scope exists for.",
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "3.1.7-x04",
+  "obj": "2.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "The committed .mcp.json defines a server named ticketing that points at the production ticket system. One developer earlier added a local-scope server with the same name that points at a personal test instance. In this repository, that developer's sessions show only test tickets. Why?",
+  "choices": [
+   "Local scope has the highest precedence, so the whole local entry replaces the project entry",
+   "Project scope wins, but its fields are merged with the local entry, so the URL comes from it",
+   "User scope has the highest precedence, so the test server is used across all projects",
+   "Claude Code connects to both servers and lets the model choose, and it chose the test one"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When the same server name is defined in several scopes, Claude Code connects once using the highest-precedence source, in the order local, project, user, and it uses that entire entry without merging fields. The local test entry therefore shadows the shared team server in this project. Removing or renaming the local entry restores the team server; the entry is not user scope, and duplicates are not both connected.",
+  "ref": "https://code.claude.com/docs/en/mcp",
+  "case": "C-tools"
+ },
+ {
+  "id": "3.1.7-x05",
+  "obj": "2.4",
+  "difficulty": "easy",
+  "type": "multi",
+  "stem": "You sort configuration items by scope. Which TWO belong in files committed to the repository? (Select 2)",
+  "choices": [
+   "The internal ticketing MCP server that all developers and the CI pipeline use",
+   "An experimental MCP server that one developer is trying for personal notes",
+   "The PostToolUse hook that formats every file Claude Code edits",
+   "One developer's preferred model for this repository",
+   "A standing approval that a developer gave for a Bash command at a permission prompt"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Shared team tooling belongs at project level: the ticketing server in the committed .mcp.json and the formatting hook in the committed .claude/settings.json, so everyone, including CI, gets the same configuration. The experimental server fits local or user scope, which stays private. A personal model choice and standing approvals belong in .claude/settings.local.json, where Claude Code saves such approvals and which stays out of git.",
+  "ref": "https://code.claude.com/docs/en/settings",
+  "case": "C-tools"
+ },
+ {
+  "id": "5.1.2-x01",
+  "obj": "2.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "In a Claude Code session with the Glob and Grep tools enabled, a developer asks how the function applyLateFee is used in a repository of 9,000 files. Claude has not opened any file yet. Which first step builds understanding while using the least context?",
+  "choices": [
+   "Grep for applyLateFee in files_with_matches mode, then Read only the files it lists",
+   "Read each file in the src directory in order until all the calls have been found",
+   "Glob for **/* to list every file, then Read the files that changed most recently",
+   "Read the repository root directory so that Claude sees all file contents at once"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Grep searches file contents, and its default files_with_matches mode returns only paths, so Claude learns which files matter before it spends context on reading them. Reading files one by one, or reading the most recently changed files, loads many irrelevant files into context. The Read tool reads files, not directories, so reading the root directory does not return the repository contents.",
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "5.1.2-x02",
+  "obj": "2.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "With the Glob and Grep tools enabled, Claude runs Glob with the pattern **/*.java in a repository of 6,000 Java files to find the classes that handle invoices. The result shows a truncation flag. What should Claude do next?",
+  "choices": [
+   "Treat the returned files as the most relevant matches, because Glob ranks results by relevance",
+   "Read all the returned files first and then run the same Glob pattern again",
+   "Conclude that the other files are left out because they are listed in .gitignore",
+   "Narrow the search, for example Glob **/*Invoice*.java or Grep for the class name"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Glob results are sorted by modification time and capped at 100 files, and the truncation flag tells Claude that the cap was hit, so it should narrow the pattern. The returned files are the most recently modified ones, not the most relevant ones, and repeating the same pattern returns the same capped list. Glob does not respect .gitignore by default, so ignored files are not the reason for the truncation.",
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "5.1.2-x03",
+  "obj": "2.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Claude Code must find why one batch job failed. The job wrote a 40 MB text log, and each error line contains the string BATCH_ABORT. The developer wants to keep the context window free for the rest of the investigation. Which approach should Claude use?",
+  "choices": [
+   "Read the whole log in one call with allow_large set to true so that no line is missed",
+   "Glob for *.log to list the job logs, then Read each log from its first line onward",
+   "Grep for BATCH_ABORT in content mode, then Read small line ranges around each hit",
+   "Read the log without parameters and work from the first page that the tool returns"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Grep in content mode returns the matching lines with line numbers, and Read with offset and limit then loads only the surrounding lines, which keeps the context small. Reading the whole file with allow_large is possible, but it sizes the read against the remaining context window and suits only a request for the entire file. A plain Read of a file this large returns only a first page or an error, so the failure lines may never be seen.",
+  "ref": "https://code.claude.com/docs/en/tools-reference"
+ },
+ {
+  "id": "5.1.2-x04",
+  "obj": "2.5",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Claude Code must learn an undocumented module of about 400 files without filling its context window. Which TWO practices build understanding incrementally? (Select 2)",
+  "choices": [
+   "Read every file in the module first so that later questions need no tool calls",
+   "Use Glob to list candidate files and treat names, paths and sizes as signals",
+   "Re-read the same files at each step so that their contents stay in recent context",
+   "Use Grep to narrow the candidates to the files that contain the relevant symbols",
+   "Request Grep content output with wide context lines for every match in the module"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Anthropic describes just-in-time exploration in which an agent keeps lightweight references such as file paths and uses glob and grep to load only what it needs, with names, sizes and timestamps as signals of relevance. Glob and Grep narrow the candidate set before any Read call spends context. Reading all 400 files up front, re-reading files, or dumping wide content output for every match fills the context with material that is not yet known to be relevant.",
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "id": "5.1.2-x05",
+  "obj": "2.5",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer asks Claude Code how warehouse/ reserves stock for an order. Nobody on the team knows this code, and warehouse/ has about 1,200 files. The developer wants room left in the context for the redesign that follows. Which exploration approach should Claude use?",
+  "choices": [
+   "Read all 1,200 files in warehouse/ first, then answer from the complete picture",
+   "Glob for reservation file names, Grep for entry points, then Read only the matches",
+   "Read every utility file in shared/ first, because the other sub-projects depend on it",
+   "Ask the developer to describe the module in CLAUDE.md before Claude opens any file"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Narrowing with Glob and Grep before reading builds understanding step by step and loads only the files that matter, which leaves context for the redesign. Reading all 1,200 files, or all of shared/, fills the context with unrelated code before Claude knows what is relevant. A CLAUDE.md description is not available here, because nobody on the team understands the module.",
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+  "case": "C-context"
+ },
+ {
+  "id": "5.1.2-x06",
+  "obj": "2.5",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Claude Code runs with the Glob and Grep tools enabled. To find where the flag checkout_v2 is set, Claude runs Grep for checkout_v2 over storefront/ and gets no matches. The build reads the flag from storefront/generated/flags.json, a file listed in .gitignore. What explains the result, and what should Claude do?",
+  "choices": [
+   "Grep skips gitignored files; Claude should pass the path of flags.json directly to Grep",
+   "The underscore is a regex metacharacter; Claude should escape it and search again",
+   "The flag is unused; Claude should report it as dead code and continue elsewhere",
+   "Grep searches only files tracked in git; Claude should commit the generated file first"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Grep respects .gitignore, so gitignored files such as generated/flags.json are skipped, and Claude searches such a file by passing its path directly. Glob, by contrast, does not respect .gitignore by default and would list the file. The underscore is not a regex metacharacter, the build reading the flag shows that it is in use, and committing a generated file only to search it changes the repository for no reason.",
+  "ref": "https://code.claude.com/docs/en/tools-reference",
+  "case": "C-context"
+ },
+ {
+  "id": "5.1.2-x07",
+  "obj": "2.5",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Before planning the replacement of TaxHelper, a developer asks Claude Code how widely TaxHelper is used across billing/, warehouse/, storefront/ and shared/. A first estimate suggests several thousand matching lines. The session has the Grep tool enabled. Which first step shows the scope while protecting the context window?",
+  "choices": [
+   "Grep for TaxHelper in content mode with ten lines of context around every match",
+   "Glob for *TaxHelper* in all four sub-projects and Read each file that it returns",
+   "Read the TaxHelper class itself and infer the callers from its public methods",
+   "Grep for TaxHelper in count mode for matches per file and a total, then drill down"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Grep count mode returns the number of matches per file plus a total, so Claude learns where usage concentrates without loading thousands of lines, and then searches or reads the busiest areas in detail. Content mode with ten lines of context for every match would flood the context. Glob matches file names, not file contents, so it finds files named after TaxHelper rather than its callers, and the class itself does not reveal who calls it.",
+  "ref": "https://code.claude.com/docs/en/tools-reference",
+  "case": "C-context"
+ }
+]
