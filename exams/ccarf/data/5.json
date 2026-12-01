@@ -1,48 +1,5 @@
 [
  {
-  "id": "5.1.1-48",
-  "obj": "5.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-support",
-  "stem": "Yesterday at 16:10 the service's case record for order 88213 (EUR 64) showed the state in transit, verified by get_order_status, with last scan 5 November. get_order_status is billed per call. The chat is still open. Today the customer writes that the parcel never arrived and asks for a refund. What should the agent do next?",
-  "choices": [
-   "Refuse the refund and say that the parcel is in transit, because the case record shows that state for the order",
-   "Call issue_refund for EUR 64, because the customer now reports a loss and the amount is below the EUR 100 limit of the policy",
-   "Call escalate_to_human, because the stored status is too old for the agent to use and a human must check the carrier",
-   "Call get_order_status for order 88213 again and decide from the new state, because the state may have changed since"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "A delivery state is a snapshot, and a refund requires a delivery state verified in the current step 3, so after a day the agent retrieves it again; the case record should carry the verification time and the last scan date. Repeating the call within the same hour would waste a billed call, but here the state can have changed to lost or delivered. The stale record cannot support a refusal or a refund, and nothing yet calls for a human.",
-  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
- },
- {
-  "id": "5.1.1-01",
-  "obj": "5.1",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: long-running support agent. A conversation lasts two hours and has grown to 150,000 tokens, mostly old tool output. Response quality is declining and cost is rising. Which strategy is best?",
-  "choices": [
-   "Delete the oldest 50% of the messages, without analysing which of them contain facts that are still needed",
-   "Summarise completed phases, keep decisions, identifiers and open items, drop stale output, and store key facts externally",
-   "Switch to a smaller model for the rest of the conversation, which lowers the cost of every further call",
-   "Ask the user to start a new conversation and to repeat their situation from the beginning"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Compact deliberately: keep decisions and open items, drop stale output, and externalise key facts.",
-  "rationale": [
-   "Incorrect: Blind deletion can remove the facts that the next steps depend on.",
-   "Correct: This preserves what matters for the next decision and frees the context from material that no longer helps.",
-   "Incorrect: A smaller model does not shorten the context and may reduce quality.",
-   "Incorrect: Pushes the cost of the problem onto the customer."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "5.1.1-22",
   "obj": "5.1",
   "difficulty": "easy",
@@ -63,30 +20,6 @@
    "Correct: The useful content is retained in compact form and the source remains traceable.",
    "Incorrect: The material still occupies the context and still influences attention.",
    "Incorrect: A larger window does not remove the dilution."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-21",
-  "obj": "5.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: multi-turn assistant. To save tokens, a developer removes old tool_result messages from the history but leaves the corresponding assistant tool_use messages in place. The next request fails with a validation error. Why?",
-  "choices": [
-   "Tool_use messages must always be at the start of the history, before any other kind of message",
-   "Each tool_use must be followed by its matching tool_result, so trimming has to keep or remove both together",
-   "The history must be shorter than ten messages, otherwise the request is rejected by the service",
-   "Tool results cannot be removed from the history under any circumstances, even if replaced by a summary"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "When trimming history, keep tool_use and tool_result pairs consistent.",
-  "rationale": [
-   "Incorrect: Tool_use messages appear wherever the model requested them.",
-   "Correct: The protocol requires every tool_use to be answered, so trimming must treat the pair as a unit.",
-   "Incorrect: There is no such message limit rule.",
-   "Incorrect: Pairs can be removed together or replaced by a summary."
   ],
   "ref": "https://docs.anthropic.com/"
  },
@@ -125,24 +58,6 @@
    2
   ],
   "explanation": "The Messages API is stateless: it keeps no memory between calls, so the client must send the full conversation history in the messages array of every request. Prompt caching only makes a repeated prefix cheaper and faster; the prefix must still be sent in each request. max_tokens limits the length of the response, and no system prompt instruction can recall content that the request does not contain.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
- },
- {
-  "id": "5.1.4-x03",
-  "obj": "5.1",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "A team moves a support chat from a scripted bot to the Messages API. In the open chats, the earlier bot replies were written by the old system, not by Claude. Claude must continue each chat with the full context. How should the team pass that history?",
-  "choices": [
-   "Send the old bot replies as assistant messages, with the user turns, in the messages array",
-   "Send only the newest user message, because the API rejects assistant turns that Claude did not write",
-   "Replay each old user turn in a separate request first so that the API stores the chat state",
-   "Put the old bot replies in a tool definition so that Claude treats them as reference data"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "The Messages API is stateless, so the client always sends the full conversational history, and earlier assistant turns do not need to originate from Claude; synthetic assistant messages are allowed. Replaying turns one by one stores nothing between requests, so the last request would still lack the history. Tool definitions describe tools that Claude can call, not earlier conversation turns.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
  },
  {
@@ -233,33 +148,6 @@
   "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
  },
  {
-  "id": "1.1.1-09",
-  "obj": "5.2",
-  "difficulty": "hard",
-  "type": "multi",
-  "stem": "Scenario: customer-support resolution agent. You are defining when the agent must hand a conversation to a human. Which TWO triggers are most defensible as hard escalation rules? (Select 2)",
-  "choices": [
-   "The customer explicitly asks to speak to a person",
-   "The customer's message contains a word with negative sentiment, such as 'annoyed' or 'disappointed'",
-   "The request falls into a case that policy does not cover or is ambiguous about, such as an exception to the return window",
-   "The agent has already made more than three tool calls in the conversation",
-   "The customer writes part of the message in capital letters"
-  ],
-  "answer": [
-   0,
-   2
-  ],
-  "explanation": "Escalate on explicit request and on genuine policy gaps, not on weak proxies such as sentiment or call counts.",
-  "rationale": [
-   "Correct: A direct request for a human should be honoured promptly; ignoring it damages trust.",
-   "Incorrect: Negative sentiment alone is a weak signal; many upset customers still get a correct resolution from the agent.",
-   "Correct: When policy gives no clear answer the agent should not improvise; this needs human judgement.",
-   "Incorrect: Tool-call count is a poor proxy for difficulty, because some simple requests need several calls.",
-   "Incorrect: Formatting is an unreliable signal that would trigger many unnecessary escalations."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "1.1.1-18",
   "obj": "5.2",
   "difficulty": "hard",
@@ -282,25 +170,6 @@
    "Correct: A short question is cheap compared with altering the wrong permissions."
   ],
   "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "1.1.1-34",
-  "obj": "5.2",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-support",
-  "stem": "For order 88213 (EUR 64), get_customer, get_order and get_order_status have run, and the carrier status is delivered on 3 November. The customer now writes that the parcel never arrived and asks for a refund. Which action should the agent take next?",
-  "choices": [
-   "Call escalate_to_human with the verified order facts, because the claim conflicts with the carrier status",
-   "Call issue_refund for EUR 64, because the customer reports a loss and the amount is below the EUR 100 limit",
-   "Call get_order_status again to confirm that the carrier did not record the delivery by mistake",
-   "Tell the customer that delivery is confirmed and end the chat without offering any other option for help"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "The policy sends a not-received claim against a delivered status to a human, and a refund requires a verified delivery state that supports the claim. A second get_order_status call is billed and would return the same carrier state. Ending the chat with no option leaves the customer without a path and lowers escalation accuracy.",
-  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
  },
  {
   "id": "1.1.5-x01",
@@ -611,78 +480,6 @@
   "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
  },
  {
-  "id": "5.1.1-43",
-  "obj": "5.4",
-  "difficulty": "medium",
-  "type": "multi",
-  "case": "C-context",
-  "stem": "A refactoring session in billing/ runs for several days and is compacted automatically. The root CLAUDE.md and a CLAUDE.md in billing/ were both loaded earlier, and some rules were given only in chat. Which two statements about what happens to instructions are correct? Select 2.",
-  "choices": [
-   "Every correction typed in the conversation is kept word for word in the summary",
-   "The root CLAUDE.md is re-read from disk, but a rule given only in chat may be lost",
-   "A CLAUDE.md in billing/ that loaded earlier is removed for the rest of the session",
-   "A CLAUDE.md in billing/ loaded earlier is summarized away and reloads on demand",
-   "Resuming the session later starts with only the CLAUDE.md files and no earlier messages"
-  ],
-  "answer": [
-   1,
-   3
-  ],
-  "explanation": "Project-root CLAUDE.md is re-injected from disk after compaction, so rules that must persist belong in a file, not in chat. Nested CLAUDE.md files load into the message history, so compaction summarizes them away, and they load again on demand. Summaries do not keep corrections word for word, and a resumed session restores the conversation from the last compaction summary onward.",
-  "ref": "https://code.claude.com/docs/en/context-window"
- },
- {
-  "id": "1.1.1-08",
-  "obj": "5.4",
-  "difficulty": "medium",
-  "type": "multi",
-  "stem": "Scenario: code migration agent. An agent migrates 400 services to a new logging library over several hours. The process sometimes crashes, and on restart it re-migrates services that were already done, which creates duplicate changes. Which TWO design changes best make the job resumable and safe? (Select 2)",
-  "choices": [
-   "Persist a checkpoint of completed service ids outside the model, and skip those ids on restart",
-   "Make every migration step idempotent, for example by detecting that the new library is already in place",
-   "Ask the model at restart to recall which services it had already finished before the crash",
-   "Reduce each batch to ten services so that a crash loses less work, and discard progress after every batch",
-   "Use a model with a larger context window so that the whole history of the run fits in one request"
-  ],
-  "answer": [
-   0,
-   1
-  ],
-  "explanation": "Combine durable external checkpoints with idempotent operations so that restarts neither lose nor duplicate work.",
-  "rationale": [
-   "Correct: Durable state outside the model survives a crashed process and is a reliable source of truth for what is done.",
-   "Correct: If a checkpoint is stale, repeating an idempotent step does no harm, so the two measures complement each other.",
-   "Incorrect: A restarted process has no access to earlier context, so the model would be guessing.",
-   "Incorrect: Smaller batches without recorded progress only repeat less; they still repeat.",
-   "Incorrect: A larger window does not persist across a crashed process and does not stop repetition."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-05",
-  "obj": "5.4",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: multi-hour coding agent. An agent builds a large feature across many sessions. Each new session starts without memory of earlier work and redoes or contradicts earlier decisions. Which design is most effective?",
-  "choices": [
-   "Paste the entire previous transcript at the start of every session, so that the model has all of the history",
-   "Keep a progress file with decisions, completed tasks and next steps, commit regularly, and load it at session start",
-   "Rely on the model to infer the earlier decisions from the code that already exists in the repository",
-   "Use a larger model, so that it remembers more of the earlier sessions when it starts a new one"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Persist decisions and progress in a concise file that each new session loads.",
-  "rationale": [
-   "Incorrect: The transcript is long and mixes useful facts with noise, using up the context.",
-   "Correct: A compact structured record of state gives each session what it needs, and commits provide a checkpoint.",
-   "Incorrect: Code shows what exists but not why choices were made or what is planned next.",
-   "Incorrect: Models do not remember across sessions; size does not change that."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
   "id": "5.1.1-14",
   "obj": "5.4",
   "difficulty": "medium",
@@ -724,54 +521,6 @@
   ],
   "explanation": "A plan and progress file committed to the branch is plain text that any session on any laptop can read, so the contractor who joins on day 5 starts with the decisions and the list of converted modules. Sessions and auto memory are stored locally and do not move to another laptop. One session open for 8 days invites the drift that the team has already seen.",
   "ref": "https://code.claude.com/docs/en/sessions"
- },
- {
-  "id": "3.1.1-26",
-  "obj": "5.4",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: Claude Code workflows. A developer asks Claude to understand how authentication works in a 2-million-line repository, and then reference every file in the auth directory in the prompt. The session becomes slow, and answers get vague. What is a better approach?",
-  "choices": [
-   "Reference the whole repository in the prompt, so that nothing relevant to authentication is missed by Claude",
-   "Let Claude search for entry points, or delegate exploration to a subagent that returns a summary with references",
-   "Ask Claude to read all files alphabetically until it finds the code that deals with authentication in the system",
-   "Split the repository across several sessions and ask each of them the same question about authentication"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Explore large codebases through targeted search and delegated exploration, not by loading everything.",
-  "rationale": [
-   "Incorrect: More files in the prompt increase noise and fill the context without improving focus.",
-   "Correct: Targeted search finds what matters, and a subagent keeps the raw exploration out of the main session.",
-   "Incorrect: Alphabetical reading is inefficient and fills the context with irrelevant code.",
-   "Incorrect: Repeating the question in several sessions multiplies cost without synthesising the result."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "1.1.1-24",
-  "obj": "5.4",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Scenario: code review agent. A coordinator runs three subagents (security, performance, style) on a pull request with 80 files. Each subagent re-reads the same files and writes overlapping notes, and the coordinator's context fills with their raw output. Which design improves this?",
-  "choices": [
-   "Run the subagents one after another, so that later ones see the earlier outputs in full context",
-   "Merge the three subagents into one agent with a single long prompt that covers all three concerns at once",
-   "Ask each subagent to return the full contents of every file it reviewed, so that nothing is lost in the handoff",
-   "Have each subagent write structured findings to a shared store and return a short summary, read by reference"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Keep bulk data out of the coordinator's context: share by reference and return summaries.",
-  "rationale": [
-   "Incorrect: Sequential runs keep all raw output in context and make the problem worse.",
-   "Incorrect: One agent loses the parallelism and focus of specialised reviewers and still fills its context.",
-   "Incorrect: This increases the volume the coordinator has to process.",
-   "Correct: Bulk data stays outside the coordinator's context while the important results remain accessible and structured."
-  ],
-  "ref": "https://docs.anthropic.com/"
  },
  {
   "id": "1.1.1-45",
@@ -831,92 +580,6 @@
   "ref": "https://code.claude.com/docs/en/sub-agents"
  },
  {
-  "id": "3.1.1-11",
-  "obj": "5.4",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: Claude Code context. In one session a developer fixed a login bug, then started a data-export feature, then asked about CI. Answers are now slower and Claude sometimes applies conventions from the login work to the export feature. What is the best approach?",
-  "choices": [
-   "Keep going in the same session, since it contains all of the background that Claude could need",
-   "Clear the context between unrelated tasks, and compact the conversation when a single task runs long",
-   "Restart the editor whenever the topic changes, so that the next task begins with a clean slate",
-   "Repeat all earlier instructions at the start of every new prompt, so that nothing is forgotten"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Clear context between unrelated tasks and compact within long ones.",
-  "rationale": [
-   "Incorrect: Accumulated unrelated context dilutes attention and carries over assumptions that no longer apply.",
-   "Correct: A clean context for each task keeps it focused, and compaction preserves the thread of one long task.",
-   "Incorrect: Restarting the editor does not change what is in the conversation context.",
-   "Incorrect: Repetition adds more to the context and does not remove the stale material."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-20",
-  "obj": "5.4",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: long coding session. The developer corrected an assumption about the data model early in the session. After three hours the agent makes the original mistake again. What is the best remedy?",
-  "choices": [
-   "Raise the temperature to encourage new solutions that differ from the earlier mistaken approach in the session",
-   "Compact or restart the context and restate the verified facts near the start, for example in a notes file",
-   "Tell the agent to try harder and to double-check its assumptions about the data model before it continues",
-   "Add more tools, so that the agent can look up the data model whenever it needs to check a detail"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Restate corrected facts in a compact, prominent form instead of hoping they survive a crowded context.",
-  "rationale": [
-   "Incorrect: More randomness does not restore forgotten facts.",
-   "Correct: Verified facts placed prominently are less likely to be lost in a crowded context.",
-   "Incorrect: Motivation does not restore information.",
-   "Incorrect: Tools do not fix lost context."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "5.1.1-38",
-  "obj": "5.4",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-context",
-  "stem": "A developer just merged the billing part of a migration after a session with three days of history and now has an unrelated storefront bug. What should the developer do before starting the storefront bug?",
-  "choices": [
-   "Continue in the same session, because Claude Code already knows the repository",
-   "Run /compact in the same session and then describe the storefront bug",
-   "Run /clear, or start a new session, and describe the storefront bug there",
-   "Fork the session with /branch and describe the storefront bug in the fork"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "The storefront bug is unrelated to three days of billing history, so a fresh context keeps old conversation from crowding out the files needed next and from costing tokens on every message. /clear saves the previous session, so the billing work can still be resumed. A summary or a fork still carries the billing history into an unrelated task.",
-  "ref": "https://code.claude.com/docs/en/sessions"
- },
- {
-  "id": "5.1.1-39",
-  "obj": "5.4",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-context",
-  "stem": "A developer must learn how billing/pricing, an undocumented module of about 150 files, calculates discounts, while a refactoring session on another module continues. Which approach avoids filling the context of the refactoring session?",
-  "choices": [
-   "Read the 150 files in the refactoring session and run /compact afterwards",
-   "Ask Claude Code to explore the module in a subagent and return a short summary",
-   "Paste the most important pricing files into the prompt of the refactoring session",
-   "Add the pricing directory to the project CLAUDE.md so that it loads at launch"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A subagent works in its own context window, so the file reads stay there and only a summary comes back to the refactoring session. Reading 150 files in the main session fills the context first, and /compact then reduces it only after the damage is done. Pasting files still adds them to the main context, and CLAUDE.md is for stable conventions, not for exploration of one module.",
-  "ref": "https://code.claude.com/docs/en/context-window"
- },
- {
   "id": "5.1.1-42",
   "obj": "5.4",
   "difficulty": "hard",
@@ -974,25 +637,6 @@
   "ref": "https://code.claude.com/docs/en/context-window"
  },
  {
-  "id": "5.1.1-57",
-  "obj": "5.4",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-context",
-  "stem": "Early in a two-day billing session, a developer and Claude Code agreed 12 naming decisions word for word. Since then the full test suite has run three times and printed thousands of lines, and the context is filling up. The developer wants to keep the decisions intact and condense only the later part of the conversation. Which action should the developer take?",
-  "choices": [
-   "Run /rewind, select the first prompt after the decisions, and choose Summarize from here",
-   "Run /rewind, select the first prompt after the decisions, and choose Summarize up to here",
-   "Run /rewind, select the same prompt, and choose Restore conversation",
-   "Run /clear and ask Claude Code to recall the decisions from the previous session"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Summarize from here compresses the conversation from the selected prompt forward and leaves the earlier messages, including the decisions, as they are. Summarize up to here does the opposite and condenses the decisions while keeping the test output. Restoring the conversation discards the later work, and a cleared session has no memory of the earlier one.",
-  "ref": "https://code.claude.com/docs/en/checkpointing"
- },
- {
   "id": "5.1.1-59",
   "obj": "5.4",
   "difficulty": "easy",
@@ -1010,54 +654,6 @@
   ],
   "explanation": "A subagent searches in its own context window and returns only its final report, so hundreds of matches and file excerpts stay out of the main session while the grouped list comes back. Searching in the main session fills the context with raw output, and /compact only summarizes it after the damage is done and loses detail. Plan mode controls edits and has no effect on how much search output enters the context.",
   "ref": "https://code.claude.com/docs/en/sub-agents"
- },
- {
-  "id": "4.1.1-17",
-  "obj": "5.5",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: prompt maintenance. A classification prompt performs at 82% on the evaluation set. A developer rewrites the instructions, adds six examples, changes the output format and switches the model in a single change. Accuracy rises to 88%, but one category drops from 90% to 70%. What is the problem with this approach?",
-  "choices": [
-   "Nothing is wrong: the overall accuracy improved, so the change counts as a success for the team",
-   "Several changes were made at once, so the cause is unclear; change one thing at a time and re-measure",
-   "The evaluation set is too small and should be replaced by a few live examples from production",
-   "The model switch should have been the only change, because model changes are always safe to make"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Make controlled, single changes and examine per-category results as well as the overall number.",
-  "rationale": [
-   "Incorrect: An aggregate gain can hide a serious regression in one category.",
-   "Correct: Isolating changes lets the team keep what helps and undo what hurts.",
-   "Incorrect: A small set is a possible concern, but replacing it by a few live examples would make it worse.",
-   "Incorrect: Model changes can alter behaviour as much as any other, so they need measuring as well."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "4.1.1-16",
-  "obj": "5.5",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Scenario: prompt maintenance. A team changed a classification prompt and believes it is better because three example tickets now look right. What should the team do before deploying?",
-  "choices": [
-   "Deploy the new prompt and watch the customer complaints for a week before deciding to keep it",
-   "Run old and new prompts on a labelled evaluation set and compare accuracy overall and per category",
-   "Ask the model which of the two prompts it prefers, and use the answer as the decision",
-   "Check five more tickets by hand, and decide whether the change is an improvement from those"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Evaluate prompt changes against a fixed labelled set before deployment.",
-  "rationale": [
-   "Incorrect: Customers become the test, and many errors are never reported.",
-   "Correct: A labelled set gives comparable numbers and reveals regressions in individual categories.",
-   "Incorrect: The model's preference is not a measure of accuracy.",
-   "Incorrect: A handful of tickets is too small to detect changes of a few percentage points."
-  ],
-  "ref": "https://docs.anthropic.com/"
  },
  {
   "id": "4.1.6-x04",
@@ -1095,30 +691,6 @@
   ],
   "explanation": "A structured, required list gives code something to act on: it names the field, the reason and the page, and an empty list means no doubt. It is neither an optional nor a union parameter, so it stays well inside the strict-schema limits. Confidence numbers are self-reported and their 0 to 1 range cannot be declared with minimum and maximum, free text cannot drive routing, and strings for every field would break the types that the downstream system checks.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
- },
- {
-  "id": "4.1.1-23",
-  "obj": "5.5",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: triage pipeline. A prompt asks the model to give a confidence score from 0 to 100 for each decision. The team routes decisions below 70 to humans, but errors are found at all score levels. Which approach is most reliable?",
-  "choices": [
-   "Trust the numbers, since the model knows better than anyone how sure it is about its decisions",
-   "Require evidence for each decision and calibrate thresholds against labelled data to see what the scores mean",
-   "Increase the threshold to 95, so that fewer decisions are automated, without checking anything else",
-   "Remove the scores and send every decision to humans, whatever the volume of tickets is"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Calibrate confidence signals against labelled outcomes instead of trusting raw self-reports.",
-  "rationale": [
-   "Incorrect: Self-reported numbers are not automatically calibrated to real accuracy.",
-   "Correct: Evidence makes decisions checkable, and labelled data shows what the scores actually mean.",
-   "Incorrect: A higher threshold is a guess and may still miss errors, while sending much more work to humans.",
-   "Incorrect: This gives up automation entirely without learning where it is safe."
-  ],
-  "ref": "https://docs.anthropic.com/"
  },
  {
   "id": "4.1.7-x01",
@@ -1201,57 +773,6 @@
    "Correct: Stratification guarantees coverage of the cases that matter most.",
    "Incorrect: Confident cases are not where hidden problems are most likely to be found.",
    "Incorrect: Length is not related to risk."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "1.1.1-07",
-  "obj": "5.6",
-  "difficulty": "easy",
-  "type": "multi",
-  "stem": "Scenario: multi-agent research system. Subagents return findings to a synthesis agent. Reviewers complain that the final report contains claims that cannot be traced to a source, and that conflicting numbers are silently blended. Which TWO changes to the subagent output contract best address this? (Select 2)",
-  "choices": [
-   "Require every finding to carry its source reference (URL or document id) and the publication date",
-   "Let subagents return a polished narrative so that the synthesis agent can copy it directly into the report",
-   "Require a structured list of claims, each with a confidence note, plus any contradictions the subagent noticed",
-   "Return the full raw search results so that the synthesis agent can locate the sources itself",
-   "Limit each subagent's output to a single sentence so that unverifiable detail is kept out of the report"
-  ],
-  "answer": [
-   0,
-   2
-  ],
-  "explanation": "Handoffs should be structured and carry provenance, so that synthesis can cite, compare and flag conflicts.",
-  "rationale": [
-   "Correct: Provenance travels with each claim, so the synthesis step can cite and check it.",
-   "Incorrect: A polished narrative removes the claim-level structure and the sources, which is the opposite of what is needed.",
-   "Correct: Structured claims make conflicts visible and let the synthesis agent reconcile them explicitly instead of blending them.",
-   "Incorrect: Raw results fill the synthesis agent's context and make it redo the subagents' work.",
-   "Incorrect: One sentence cannot carry sources or contradictions; it removes the information needed for traceability."
-  ],
-  "ref": "https://docs.anthropic.com/"
- },
- {
-  "id": "1.1.1-14",
-  "obj": "5.6",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Scenario: multi-agent research system. Two subagents report different market sizes for the same segment: 3.2 bn and 4.7 bn. The final report has to be defensible. What should the coordinator do?",
-  "choices": [
-   "Report the average of the two figures, since independent errors in the estimates tend to cancel out over time",
-   "Prefer the figure from the subagent that returned the longer answer, since it presumably did more thorough research",
-   "Compare the sources and definitions behind each figure; if the gap is unexplained, report both with sources and flag it",
-   "Re-run both subagents until their figures agree, and then report the agreed value as the market size"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Reconcile conflicts using evidence about sources and definitions; if unresolved, show both and flag the conflict.",
-  "rationale": [
-   "Incorrect: An average of figures built on different definitions describes no real market.",
-   "Incorrect: Output length says nothing about correctness.",
-   "Correct: Differences usually come from definitions or dates; examining them, and being transparent when unresolved, gives a defensible report.",
-   "Incorrect: Repeating until agreement selects for agreement rather than accuracy and hides a real discrepancy."
   ],
   "ref": "https://docs.anthropic.com/"
  },
