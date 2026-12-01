@@ -483,6 +483,31 @@
   "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
  },
  {
+  "id": "2.2-r01",
+  "obj": "2.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "When the internal library times out, or when the caller lacks access to a restricted collection, the document-library MCP server's search tool returns the word 'Error' as ordinary text content. The document analysis subagent then treats 'Error' as a document snippet. How should the tool report these failures?",
+  "choices": [
+   "Return a JSON-RPC protocol error with an error code, so that the client rejects the call before the model sees it.",
+   "Return a successful result with an empty list of documents, so that the subagent simply moves on to other sources.",
+   "Return ordinary text content that starts with ERROR in capitals and names the cause, so the model can recognize it.",
+   "Return a tool result with isError set to true and content giving a category, a retryable flag and a description."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The MCP specification reports tool execution errors in the tool result with isError: true, separate from JSON-RPC protocol errors. Adding structured metadata, an error category, a retryable flag and a human-readable description, lets the subagent retry a transient timeout but not a permission failure, instead of mistaking the failure for content.",
+  "rationale": [
+   "Incorrect: Protocol errors are meant for problems such as unknown tools or malformed requests; execution failures like timeouts and access problems belong in the tool result so the model can react. A protocol error fits a call to a tool that does not exist.",
+   "Incorrect: An empty successful result turns a failure into a false 'no documents' answer, which the coordinator may report as fact. An empty result fits a search that ran and found nothing.",
+   "Incorrect: A text prefix leaves the result marked as a success, so the agent must guess from wording, and the retry decision still has no structure. A readable description belongs inside an isError result, not in place of it.",
+   "Correct: MCP reports tool execution failures inside the result with isError set to true. Structured metadata, an error category such as transient or permission, whether it is retryable and a readable description, lets the agent retry the timeout but not the access failure."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
+ },
+ {
   "id": "2.1.1-06",
   "obj": "2.3",
   "difficulty": "hard",
@@ -592,6 +617,81 @@
    "Incorrect: A prompt-only restriction still lets the subagent edit files if it decides to or is misled."
   ],
   "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "2.3-r01",
+  "obj": "2.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "To simplify configuration, the team gave every subagent the same 18 tools: web search and fetch, eight document-library tools, formatting tools and file tools. Since then, the web search subagent often picks the wrong tool, for example calling a library tool for a public URL. The tool descriptions are clear and distinct. What is the most likely cause?",
+  "choices": [
+   "The descriptions are too long, so the subagent cannot weigh all 18 of them before it chooses a tool.",
+   "The subagent runs on a model tier that is too small to choose reliably among tools from two sources.",
+   "Its tool_choice is set to auto, so the subagent is free to pick any tool instead of the right one.",
+   "The tool set is too large: choosing among 18 options is harder, so tool selection is less reliable."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The errors started when every subagent received all 18 tools. Too many tools, especially overlapping ones such as fetch and library tools, add decision complexity and degrade selection reliability; scoping each subagent to the few tools its role needs is the remedy.",
+  "rationale": [
+   "Incorrect: Detailed descriptions are the most important factor in tool performance, and the stem says they are clear and distinct; the errors began when the tool set grew. Long descriptions matter mainly as a context cost.",
+   "Incorrect: A larger model may choose somewhat better, but the errors began when every subagent received all 18 tools, so the model tier is not the cause. A model change fits a small, well-scoped tool set that still produces wrong choices.",
+   "Incorrect: auto is the default and lets the model decide whether and which tool to call; any or a forced tool would not help it pick the correct one of 18. tool_choice fits forcing a tool call or a specific first tool.",
+   "Correct: Giving an agent far more tools than its role needs increases decision complexity and degrades tool selection. The web search subagent needs only a handful of search and fetch tools."
+  ],
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+ },
+ {
+  "id": "2.3-r02",
+  "obj": "2.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The synthesis subagent's AgentDefinition was copied from the web search subagent's and lists the same tools, including web search. Logs show synthesis running web searches mid-task, pulling in sources without publication dates and using up its limited context budget. The web search subagent must keep its search tools. What should you do?",
+  "choices": [
+   "Remove the search tool from the query's allowedTools, so that synthesis is no longer permitted to call it.",
+   "Add a line to the synthesis system prompt that tells it to use only the findings it has been given.",
+   "Cut the tools list in the synthesis AgentDefinition down to the tools that its own role actually needs.",
+   "Set a low maxTurns on the synthesis subagent, so that it has too few turns left to start any searches."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Agents given tools outside their specialization tend to misuse them, as synthesis does here with web search. The AgentDefinition tools field is what restricts a subagent's tool set (omitting it inherits every available tool); allowedTools only pre-approves calls for the whole query and does not make a tool unavailable.",
+  "rationale": [
+   "Incorrect: allowedTools pre-approves calls for the whole query; it does not remove a tool, and calls to unlisted tools go through the normal permission flow. It cannot scope a tool to one subagent; allowedTools fits auto-approving trusted tools.",
+   "Incorrect: A prompt instruction lowers the chance of searches but cannot guarantee it, and this subagent already uses tools outside its specialization. Prompt rules fit preferences, not boundaries that must hold.",
+   "Correct: A subagent can use the tools its AgentDefinition tools list grants, so a copied list hands synthesis tools outside its specialization. Restricting that list to its role stops the misuse, while the web search subagent keeps its own tools.",
+   "Incorrect: A low turn limit cuts synthesis short whether it searches or not, and the output is then marked as partial. maxTurns fits bounding runaway loops, not removing a specific tool."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "2.3-r03",
+  "obj": "2.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The document-library MCP server gives the document analysis subagent a generic fetch_url tool for opening PDFs, and the tool accepts any URL. Logs show the subagent sometimes fetching public web pages with it and citing them as internal documents, with no document name or page. What is the most effective fix?",
+  "choices": [
+   "Expand the fetch_url description to say that it is meant only for library PDFs and never for public pages.",
+   "Replace fetch_url with a load_document tool that accepts only library document IDs and validates them.",
+   "Add a hook that, after each fetch_url call, flags any result from outside the library for later review.",
+   "Also give the subagent the web search tools, so it has a proper tool for public pages and uses fetch_url less."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A generic fetch tool invites use outside the subagent's specialization. Swapping it for a purpose-built load_document tool that validates library document IDs enforces the boundary in the tool itself and returns the metadata citations need, instead of a thin wrapper that accepts anything.",
+  "rationale": [
+   "Incorrect: A clearer description helps selection, but a generic tool that accepts any URL still allows the misuse. Better descriptions are the first fix when the problem is choosing between similar tools.",
+   "Correct: Replacing a generic tool with a constrained alternative that only accepts and validates library document IDs makes off-role fetching impossible, and the tool can return the document name and page metadata that citations need.",
+   "Incorrect: Flagging after the call lets the off-role fetch happen and the wrong citation reach downstream agents before anyone reviews it. Post-call checks fit auditing when the action itself is harmless.",
+   "Incorrect: Web tools widen the subagent's role into public-web research, duplicating the web search subagent and adding more tools to choose from. Cross-role tools fit narrow, high-frequency needs, not a second search capability."
+  ],
+  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
  },
  {
   "id": "2.1.1-08",

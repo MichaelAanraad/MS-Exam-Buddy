@@ -351,6 +351,181 @@
   "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
  },
  {
+  "id": "1.2-r01",
+  "obj": "1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "To cut the cost per run, a teammate proposes that the coordinator always split each research question into exactly three narrowly scoped subtasks, one per web search subagent call. The analysts often ask broad policy questions, such as how several countries regulate short-term rentals. What is the main risk of this proposal?",
+  "choices": [
+   "Parts of a broad question are never researched, because each subagent covers only the slice it is given.",
+   "The subagents return overlapping findings, because three narrow subtasks tend to repeat the same sources.",
+   "The coordinator's context fills up, because it receives the full transcript of every subagent run.",
+   "The synthesis subagent exceeds its context budget, because three subtasks produce too many findings."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Narrow decomposition is risky because subagents research only the subtasks they receive: nothing downstream searches for what the coordinator left out, so broad policy questions end up with silent coverage holes. Overlap is the risk of vague or repeated assignments, and the coordinator receives only each subagent's final report, not its transcript.",
+  "rationale": [
+   "Correct: Subagents research exactly what they are assigned, so a fixed narrow split leaves whole countries or aspects of a broad policy question uncovered even when every subagent succeeds. This is the core risk of narrow decomposition by the coordinator.",
+   "Incorrect: Duplication comes from vague or repeated assignments, not from narrow ones; distinct narrow subtasks tend to reduce overlap. Overlap would be the main risk if the coordinator handed the same broad topic to several subagents.",
+   "Incorrect: A subagent returns only its final message to the parent, not its transcript, so the coordinator does not take on whole subagent runs. Context growth would be the concern if the coordinator ran every search itself.",
+   "Incorrect: Three narrow subtasks produce fewer findings, not more, so the synthesis budget is not the main risk here. Budget pressure becomes the issue when upstream agents return verbose content for many subtopics."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.2-r02",
+  "obj": "1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "To save a step, a developer proposes that the web search and document analysis subagents send their findings straight to the synthesis subagent instead of returning them to the coordinator. The analysts require that every failed search is noticed and listed as a gap in the report. Which approach should you take?",
+  "choices": [
+   "Let the subagents send findings straight to synthesis, and have synthesis list any missing results as gaps.",
+   "Give all subagents a shared notes file that they write findings and errors to, and that synthesis reads.",
+   "Route every subagent result and error back through the coordinator, which decides what synthesis receives.",
+   "Let the synthesis subagent call the search subagents itself when it notices that a result is missing."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "With the coordinator as the hub, every result and every error arrives in one place, so failed searches can be recorded and turned into stated gaps. Direct handoff or a shared notes file saves a step but gives up that single point of observability, consistent error handling and controlled information flow.",
+  "rationale": [
+   "Incorrect: Direct handoff removes the one agent that knows which searches were planned, so synthesis cannot tell a failed search from one that was never requested. Peer handoff can fit a fixed pipeline with no error handling needs, but here every failure must be noticed.",
+   "Incorrect: A shared notes file lets agents exchange data without a hub, but nobody owns error handling or decides what synthesis receives, and a subagent that fails before writing leaves no trace. External storage fits large outputs when the coordinator still receives a reference to each result.",
+   "Correct: In a hub-and-spoke design the coordinator manages all communication between subagents, so it sees every result and every failure, applies one error policy, and controls what reaches synthesis. That single point of observability is what the gap-listing requirement needs.",
+   "Incorrect: Letting synthesis invoke search agents spreads delegation and error handling across agents, so the coordinator no longer sees all calls or failures. A narrow lookup tool for synthesis can fit simple checks, but it does not replace central routing."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.2-r03",
+  "obj": "1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "In the conversation with the coordinator, an analyst clarifies that a briefing on rental regulation must cover only EU member states and must exclude the UK. The coordinator confirms this, but the web search subagent still returns several UK sources. The coordinator's delegation prompt to that subagent reads: 'Research recent short-term rental regulation.' What is the most likely root cause?",
+  "choices": [
+   "The web search subagent ignores scope limits unless they appear in its AgentDefinition system prompt.",
+   "The subagent does not see the coordinator's conversation, so the scope limit never reached it.",
+   "The search service ranks UK sources highly, so the subagent needs a filter that blocks UK domains.",
+   "The coordinator dropped the EU scope when it compacted its conversation earlier in the session."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Subagents do not inherit the coordinator's conversation history: the only content passed from parent to subagent is the prompt string of the delegation call. Because that prompt omitted the EU-only scope, the subagent never knew about it, so such constraints must be restated in each delegation prompt.",
+  "rationale": [
+   "Incorrect: A constraint in the delegation prompt reaches the subagent just as a system prompt rule does, and a per-question scope in the static AgentDefinition would apply to every run. The system prompt fits rules that hold for every task the subagent receives.",
+   "Correct: A subagent starts with a fresh context: it receives its own system prompt and the prompt string the coordinator passes, but not the coordinator's conversation. The analyst's clarification lives in the coordinator's conversation, so the delegation prompt has to restate it.",
+   "Incorrect: A blocked-domain filter hides some UK sites but treats a symptom; the subagent was never told the scope, and UK material on other domains would still come back. A domain filter fits a known set of sites that must always be excluded.",
+   "Incorrect: The coordinator confirmed the scope in this run and the delegation prompt shows no scope at all; even an intact coordinator context would not reach the subagent. Compaction is the likely cause when a long session forgets early instructions."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.2-r04",
+  "obj": "1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "About half of the analysts' questions are quick factual checks, such as the date a tariff took effect, but every question still runs through all four subagents, which takes several minutes. Complex comparative questions do need the full pipeline. Every answer, including a quick check, must cite a dated source. What is the most effective way to change the coordinator?",
+  "choices": [
+   "Let the coordinator answer quick checks from its own knowledge and send only complex questions through the pipeline.",
+   "Add a keyword-based router in front of the coordinator that sends every question containing a date to a separate fast path.",
+   "Keep the full pipeline for every question, but run all four subagents on Haiku whenever the question looks simple.",
+   "Have the coordinator judge what each question needs and call only those subagents, skipping the rest for quick checks."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The coordinator should analyze each question and scale effort to its complexity, invoking only the subagents it needs instead of always routing through the full pipeline. This keeps quick checks fast while still producing a cited, dated source; answering from model knowledge would break the citation rule, and a smaller model does not remove the unneeded steps.",
+  "rationale": [
+   "Incorrect: Answering from the model's own knowledge is fast but yields no dated source to cite, which breaks the rule that every answer cites a source and its date. Answering directly fits stable knowledge where no citation is required.",
+   "Incorrect: A keyword router is brittle and bypasses the coordinator's understanding of the question: a complex question can contain a date and a quick check may not. A deterministic router fits request types that are fixed and easy to detect.",
+   "Incorrect: A smaller model lowers the cost per call but still runs all four subagents, so quick checks keep the latency of the full pipeline. A smaller model per subagent fits work that is simple but still needs every step.",
+   "Correct: Deciding which subagents to invoke based on the complexity of the query is part of the coordinator's role. A quick check can use the web search subagent for one dated source, while comparative questions still get the whole pipeline."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.2-r05",
+  "obj": "1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "For a question on electric vehicle adoption in Europe, the coordinator spawns three web search subagents, each told to 'research EV adoption in Europe', and the document analysis subagent also searches the web for public reports. Logs show that the four agents mostly return the same articles and PDFs, and the run is slow and costly. What is the most effective way to change how the coordinator delegates?",
+  "choices": [
+   "Keep the same assignments and have the synthesis subagent remove duplicate sources before it combines all the findings.",
+   "Let the four agents write the URLs they open to a shared list and skip any source that another agent has already used.",
+   "Give each search subagent its own subtopic, such as policy or charging, and keep document analysis on the library.",
+   "Replace the three web search subagents with one subagent that runs all of the searches in sequence, so nothing overlaps."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The duplication comes from identical, broad assignments. The coordinator should partition the research scope, giving each subagent a distinct subtopic or source type; Anthropic's research system found that vague delegation makes subagents duplicate work. Deduplicating afterwards or serializing the work treats the symptom and gives up speed.",
+  "rationale": [
+   "Incorrect: Removing duplicates at synthesis cleans the output, but the agents still spend the same time and calls finding the same sources, which is the cost the logs show. Deduplication fits the small overlap that remains after a good partition.",
+   "Incorrect: A shared list makes agents coordinate outside the coordinator, adds timing races between parallel agents, and leaves every agent starting from the same broad task. Shared state fits agents that must build on each other's work.",
+   "Correct: Partitioning the scope by subtopic and by source type gives each agent a distinct slice, so parallel calls add coverage instead of repeats. The internal library is the source that only the document analysis subagent can reach.",
+   "Incorrect: One sequential subagent removes the overlap but also the parallelism, so broad questions take much longer. A single subagent fits narrow fact-finding questions that need only a few searches."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.2-r06",
+  "obj": "1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "Traces show that the synthesis subagent, whose AgentDefinition has no tools list, sometimes spawns its own web search subagents to check claims. Those nested runs do not appear in the coordinator's records, and when one of them times out, the gap is missing from the report. You want every delegation and every error to pass through the coordinator. What should you change?",
+  "choices": [
+   "Add a line to the synthesis system prompt that tells it never to start other agents and to ask for help instead.",
+   "Give the synthesis subagent an explicit tools list without the subagent tool, so only the coordinator delegates.",
+   "Add a hook that logs each nested subagent start to the coordinator's records, and keep the synthesis setup as it is.",
+   "Have synthesis list its nested runs and their errors in its final report, so the coordinator learns about them."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Hub-and-spoke routing means the coordinator manages all delegation and error handling. Because an AgentDefinition without tools inherits the available tools, and a subagent can spawn subagents of its own by default, synthesis could start runs the coordinator never saw; an explicit tools list without the subagent tool closes that path.",
+  "rationale": [
+   "Incorrect: A prompt instruction makes nested delegation less likely but does not prevent it, so some timeouts could still bypass the coordinator. A prompt rule fits soft preferences, not a routing guarantee.",
+   "Correct: An AgentDefinition without a tools list inherits every tool available to subagents, including the one that spawns further subagents. An explicit list without it leaves delegation to the coordinator, which then sees every call and every failure.",
+   "Incorrect: Logging nested runs improves visibility but leaves synthesis in charge of those runs and their errors, so the coordinator still does not decide on retries or record gaps. Logging hooks fit audit needs when the flow itself is already right.",
+   "Incorrect: Self-reporting depends on synthesis remembering and choosing to report each run, and the coordinator learns of failures only after synthesis has finished, too late to decide on retries. Self-reports fit as extra context, not as the routing mechanism."
+  ],
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.2-r07",
+  "obj": "1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-research",
+  "stem": "Logs from a run on how EU member states fund heat pump subsidies show this sequence: the coordinator delegates four search tasks, the synthesis subagent returns a draft whose own notes say 'no data found for Poland or Spain; Italy rests on one 2019 source', and the coordinator passes the draft straight to the report subagent. The analysts accept stated gaps, but want gaps that a targeted search could close to be closed first. Which change should you make?",
+  "choices": [
+   "Have the synthesis subagent fill the noted gaps from its own background knowledge and label those passages as context.",
+   "Have the report subagent run its own web searches for every gap listed in the draft before it writes the final briefing.",
+   "Re-run the whole pipeline from the start with a broader coordinator prompt whenever the synthesis draft lists any gaps.",
+   "Have the coordinator check drafts for gaps, delegate targeted searches, and re-run synthesis until coverage suffices."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The logs show the coordinator treating synthesis as the last research step even though the draft names its own gaps. A refinement loop in which the coordinator evaluates the draft, sends targeted queries for the missing countries and the thin source, and re-runs synthesis closes what can be closed, and the rest is reported as a gap. Anthropic's research system works this way: the lead agent decides whether more research is needed and creates more subagents if so.",
+  "rationale": [
+   "Incorrect: Background knowledge has no source URL, document page or publication date, so it breaks the rule that every claim is cited and dated. Filling from model knowledge fits informal drafts where citations are not required.",
+   "Incorrect: Report-side searching moves research outside the coordinator and gives a writing agent tools outside its role, and the new findings skip synthesis and conflict checks. Report-side lookups fit formatting needs, not research.",
+   "Incorrect: A full re-run repeats the work that already succeeded, and a broader prompt does not target Poland, Spain or Italy, so it costs more and may leave the same gaps. Restarting fits a first decomposition that was wrong for the whole question.",
+   "Correct: An iterative refinement loop lets the coordinator evaluate the synthesis output for gaps, re-delegate targeted queries to the search and analysis subagents, and re-invoke synthesis until coverage is sufficient. Gaps that remain after a bounded number of rounds are then stated in the report."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
   "id": "1.1.1-04",
   "obj": "1.3",
   "difficulty": "easy",
@@ -487,6 +662,131 @@
   ],
   "explanation": "A subagent does not see the conversation history of the main session. It starts with its own system prompt, the task message that Claude writes for it and the project CLAUDE.md, so anything the developer decided earlier has to be passed on in that message or recorded in CLAUDE.md. Removing the tools field would not add history and would remove the read-only restriction, and the tools field holds tool names, not instructions.",
   "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.3-r01",
+  "obj": "1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "A developer new to the research system asks how a task actually reaches the document analysis subagent at run time, since the coordinator and all four subagents are defined in one query() call. Which description is correct?",
+  "choices": [
+   "The SDK forwards the coordinator's conversation so far to whichever subagent has the best matching description.",
+   "The coordinator rewrites the subagent's AgentDefinition prompt for each task, and the SDK restarts that subagent.",
+   "The coordinator calls the subagent tool with the subagent's name and a task prompt, which is all it passes on.",
+   "The coordinator starts a second query() call that resumes its own session, so the subagent can read the task there."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Subagents are spawned through the subagent tool: the coordinator issues a tool call with the subagent type and a prompt, and the SDK runs that subagent in a fresh context. Because the prompt string is the only content passed from parent to child, everything the subagent needs must be in it.",
+  "rationale": [
+   "Incorrect: A regular subagent starts with a fresh context and does not receive the parent's conversation; only a fork copies the conversation so far. Forking fits a branch that must build on everything the parent has already seen.",
+   "Incorrect: The AgentDefinition prompt is the subagent's system prompt, fixed when the options are built; per-task instructions travel in the delegation call. Building definitions dynamically fits settings chosen per query, not per delegated task.",
+   "Correct: The coordinator delegates by calling the subagent tool (named Agent in current docs) with the subagent type and a prompt string. That string is the only content passed from parent to subagent, so it must hold the task and the context needed.",
+   "Incorrect: Resuming a session restores that session's history for a follow-up query; it is not how a coordinator hands a task to a subagent. Resume fits continuing an earlier run or a stopped subagent."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.3-r02",
+  "obj": "1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The coordinator often sends questions about the analysts' internal reports to the web search subagent instead of the document analysis subagent. A developer added the line 'Handle every question about internal reports or library PDFs' to the prompt field of the document analysis AgentDefinition, but routing did not improve. The two AgentDefinitions still have the descriptions 'Research agent' and 'Analysis agent'. What should you change?",
+  "choices": [
+   "Put when-to-use guidance in both descriptions, naming the internal library and the public web as sources.",
+   "Add a rule to the web search subagent's prompt that tells it to return internal-report questions to the coordinator.",
+   "Give the web search subagent the library tools as well, so that misrouted questions can still be answered.",
+   "Switch the coordinator to Opus so that it reasons more carefully when it chooses which subagent gets a task."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The coordinator decides where to delegate from each AgentDefinition's description, while the prompt field is the subagent's own system prompt, which only takes effect after the subagent has been invoked. The developer's rule therefore never reached the routing decision; descriptions that say when to use each agent, and which sources it covers, fix the cause.",
+  "rationale": [
+   "Correct: Claude matches tasks to subagents by their descriptions, so 'Research agent' and 'Analysis agent' give the coordinator nothing to tell library questions from web questions. Descriptions that say when to use each agent put the guidance where the routing decision is made.",
+   "Incorrect: The web search prompt acts only after the coordinator has already picked the wrong agent, so each misrouted question costs an extra round trip and the routing itself stays wrong. A subagent's prompt fits instructions on how it does its job once invoked.",
+   "Incorrect: Library tools in the web search subagent blur the two roles and add tools to choose from, while the coordinator still cannot tell the agents apart. Cross-role tools fit narrow, high-frequency needs, not a fix for misrouting.",
+   "Incorrect: A more capable coordinator still sees only 'Research agent' and 'Analysis agent', so better reasoning cannot recover information that is missing. A model change fits when descriptions are clear and choices are still wrong."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.3-r03",
+  "obj": "1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "Run times doubled after a change to the coordinator's prompt, which now says 'start one subagent, wait for its report, then decide on the next'. Logs show the web search and document analysis subagents running one after the other, although their tasks are independent and only synthesis needs both results. What is the most effective fix?",
+  "choices": [
+   "Merge the web search and document analysis subagents into one subagent that searches the web and reads the library.",
+   "Have the coordinator issue both delegation calls in a single response and wait for results only before synthesis.",
+   "Give the synthesis subagent the search and library tools, so it can collect both kinds of findings while it writes.",
+   "Keep the order but give each subagent a lower effort setting, so that each of the two runs finishes more quickly."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The slowdown comes from serializing independent work. Spawning both subagents through multiple delegation calls in a single coordinator response lets them run at the same time, as in Anthropic's research system, where the lead agent spins up several subagents in parallel rather than serially.",
+  "rationale": [
+   "Incorrect: A merged agent loses the specialized prompts and scoped tools and still does both jobs one after the other in one context. Merging fits roles that always run together and share most of their tools.",
+   "Correct: Independent subtasks should be delegated in parallel by emitting several subagent calls in one coordinator response rather than across separate turns. Both runs then overlap, and the coordinator waits only where synthesis depends on them.",
+   "Incorrect: Research tools in synthesis blur the roles, remove the parallelism, and fill the limited synthesis budget with raw search output. Synthesis can fit a narrow lookup tool for quick checks, not full research tools.",
+   "Incorrect: Lower effort can shorten each run somewhat, but the runs stay sequential, which is what doubled the time, and research quality may drop. Lower effort fits simple, well-scoped tasks such as listing files."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.3-r04",
+  "obj": "1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The coordinator passes the synthesis subagent short notes such as 'web search found 12 relevant sources on rental caps; library documents support the trend'. Reports often lack page numbers and publication dates, and synthesis sometimes attributes a library finding to a web source. The synthesis subagent works within a limited context budget. How should the coordinator pass findings to synthesis?",
+  "choices": [
+   "Pass the full text of every web page and PDF the subagents read, so synthesis can find the details by itself.",
+   "Keep the short notes and let the report subagent look up page numbers and dates in the sources after synthesis.",
+   "Let the synthesis subagent resume the earlier subagent sessions, so it can read their findings in their history.",
+   "Pass every finding as a structured record: the claim or excerpt, plus separate source, page and date fields."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A subagent receives only what its delegation prompt contains, so the coordinator must pass the complete prior findings to synthesis. Structured records that separate each claim from its source, page and date preserve attribution through synthesis and stay compact; Claude's search result blocks follow the same idea, carrying content with a source and title so citations can name them.",
+  "rationale": [
+   "Incorrect: Raw pages and PDFs would quickly exceed the synthesis context budget and bury the relevant findings, and attribution would still have to be reconstructed. Full documents fit a small source set that must be read closely.",
+   "Incorrect: Looking up citations after synthesis means matching rewritten claims back to sources, which is slow and error-prone, and misattributed claims would already be in the text. Later citation passes fit when claims and sources were kept together.",
+   "Incorrect: Resuming a subagent continues that same subagent's work; it is not how another agent reads its results, and whole transcripts would flood synthesis. The coordinator has to put the findings into the synthesis prompt.",
+   "Correct: Including the complete findings in the synthesis prompt, in a format that keeps content apart from metadata such as URL or document name, page and publication date, lets synthesis cite each claim and keeps attribution intact. Records are compact enough for a limited budget."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/search-results"
+ },
+ {
+  "id": "1.3-r05",
+  "obj": "1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The coordinator's delegation prompts to the web search subagent are step lists, for example: 'Search for TOPIC market size 2025, open the top three results, copy the first figure you find.' When the top results are paywalled, outdated or from content farms, the subagent still follows the steps and returns weak findings. The analysts' questions vary widely in topic and type. What is the most effective way to rewrite the delegation prompts?",
+  "choices": [
+   "Add explicit steps for each failure case, such as skipping paywalled pages and opening results four to six instead.",
+   "State the goal, the quality bar for sources, the output format and the limits, and let the subagent pick its queries.",
+   "Keep the step list, and let the coordinator retry the same steps with a different search phrase when results are weak.",
+   "Move the step list from the delegation prompt into the subagent's system prompt so that it applies on every run."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Procedural step lists leave the subagent no room to adapt when results are poor. Prompts that state goals and quality criteria, meaning what a good, dated, primary source looks like, what to return and what is out of scope, let the subagent choose its own searches, in line with Anthropic's advice to instill good heuristics rather than rigid rules.",
+  "rationale": [
+   "Incorrect: More steps cover the failures seen so far but stay brittle for the next unforeseen case, and the questions vary too much for one procedure. Step lists fit narrow, repeatable tasks with known inputs.",
+   "Correct: Delegation prompts that give the research goal and quality criteria, such as recent, primary, dated sources, plus the expected output and task boundaries, let the subagent adapt when results are weak. Anthropic found that each subagent needs an objective, an output format, guidance on tools and sources, and clear boundaries.",
+   "Incorrect: Retrying the procedure with a new phrase still copies the first figure from whatever ranks highest, so source quality does not improve. Retries fit transient failures, not a flawed instruction.",
+   "Incorrect: Moving the steps changes where the procedure lives, not its rigidity, and it then applies to every topic. The system prompt fits stable heuristics about source quality, not a fixed click path."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
  },
  {
   "id": "1.1.1-x03",
@@ -1304,6 +1604,31 @@
   "explanation": "Anthropic names coding changes across multiple files as a case where the needed subtasks cannot be predicted in advance and are determined from the specific input, so a finding that widens the scope should produce new subtasks. Here the shared/ callers become explicit subtasks before the remaining billing/ work continues. Finishing the fixed list first lets the breakage spread, an upfront plan for a 2 million line monorepo cannot predict findings either, and one identical instruction per sub-project ignores what was discovered.",
   "ref": "https://www.anthropic.com/research/building-effective-agents",
   "case": "C-context"
+ },
+ {
+  "id": "1.6-r01",
+  "obj": "1.6",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The coordinator follows a fixed pipeline: for every question it creates the same four subtasks (market size, key players, regulation, outlook). This works well for the standard quarterly market briefings, and the analysts want those briefings to keep their fixed structure. For an open-ended question such as why heat pump sales stalled in one country, the first searches point to a subsidy change and an installer shortage, which fit none of the four subtasks, and the report is thin. Which approach should you take?",
+  "choices": [
+   "Keep the fixed pipeline for quarterly briefings, and let the coordinator plan open questions from what each round finds.",
+   "Replace the fixed pipeline with adaptive planning for every question, including quarterly briefings, for one design.",
+   "Add more fixed subtasks, such as subsidies and labor supply, so the pipeline covers more likely causes in future runs.",
+   "Let each subagent research whatever related leads it finds, with no plan from the coordinator, until its budget runs out."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Fixed pipelines (prompt chaining) fit tasks that decompose cleanly into predictable subtasks, which describes the quarterly briefings. Open-ended questions need dynamic decomposition, as in the orchestrator-workers pattern, where subtasks are not pre-defined but determined by the orchestrator based on the specific input, and the coordinator can add subtasks as findings come in. Using each where it fits keeps the briefings stable and lets investigations follow the evidence.",
+  "rationale": [
+   "Correct: Prompt chaining suits predictable work that splits into fixed subtasks, such as the recurring briefings, while open-ended investigations need adaptive decomposition, where the coordinator generates new subtasks from what each step discovers, such as the subsidy change and the installer shortage.",
+   "Incorrect: Adaptive planning for everything puts at risk the stable structure the analysts want for quarterly briefings and adds cost where fixed subtasks already work. Full adaptivity fits when nearly all questions are open-ended.",
+   "Incorrect: Extra fixed subtasks must still be predicted in advance and add cost to every run, and the next open question will raise causes nobody listed. Extending a fixed list fits small, known variation.",
+   "Incorrect: Without a coordinator plan no agent owns the overall scope, which leads to duplicated work and gaps, and budgets end runs at arbitrary points. Free exploration fits small, single-agent research."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
  },
  {
   "id": "5.1.1-41",

@@ -183,6 +183,56 @@
   "case": "C-support"
  },
  {
+  "id": "5.1-r01",
+  "obj": "5.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The coordinator concatenates nine subagent result blocks, about 60,000 tokens in total, and puts its synthesis instructions at the top. Across runs, findings from the middle blocks are often missing from the synthesis output, while the first and last blocks are well represented. The block order changes per run, so no single subagent is at fault. What is the most effective change to the synthesis input?",
+  "choices": [
+   "Randomize the order of the result blocks on every run, so that no subagent's findings always end up in the middle.",
+   "Open with a key-findings summary, put each block under a section header, and place the instructions at the end.",
+   "Move synthesis to a model with a larger context window, so that all nine blocks fit with plenty of room to spare.",
+   "Add a sentence to the instructions that tells the synthesis subagent to read every block carefully before writing."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "This is the lost-in-the-middle effect: findings in the middle of a long aggregated input are omitted while the start and end are used. Anthropic's long-context guidance puts long data at the top, the query at the end and clear structure around each document; a key-findings summary first and explicit section headers make the middle findings hard to miss.",
+  "rationale": [
+   "Incorrect: Shuffling only spreads the omissions across subagents from run to run; middle findings are still lost, and the stem shows the order already varies. Shuffling fits testing for position effects, not fixing them.",
+   "Correct: Findings in the middle of a long input are the ones most often missed; a key-findings summary at the start and explicit section headers make them easy to locate, and putting the query after long inputs improves response quality.",
+   "Incorrect: The blocks already fit, so a larger window does not change how well the middle of a long input is used, and synthesis works within a fixed budget anyway. A larger window fits inputs that are being truncated.",
+   "Incorrect: A general reminder does not change the position effect, which concerns how the input is used rather than willingness. Instructions fit explicit criteria, while structure handles position."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "5.1-r02",
+  "obj": "5.1",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "For each PDF, the document analysis subagent returns a long narrative, often several thousand words, that includes its reasoning. With fifteen PDFs per run, the synthesis subagent hits its context budget, and findings from the last documents are cut or summarized away. Every claim in the report still needs a document name, page and date. What is the most effective change?",
+  "choices": [
+   "Have the document analysis subagent return key facts with document name, page, date and a relevance score.",
+   "Have the coordinator summarize each narrative into one paragraph before it passes the results to synthesis.",
+   "Move synthesis to a model with a larger context window, so that all fifteen narratives fit in one input.",
+   "Let the synthesis subagent read the narratives over several turns and rely on compaction to free up space."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The synthesis budget is consumed by narrative and reasoning it does not need. Changing the document analysis subagent to return structured key facts with document name, page, date and relevance keeps the input compact, so every document is represented and every claim stays citable; a subagent should hand back a condensed, distilled result, not its full working.",
+  "rationale": [
+   "Correct: When a downstream agent has a limited context budget, upstream agents should return structured data, key facts with citations, metadata and relevance, instead of narrative and reasoning. Synthesis then fits all fifteen documents and can cite each claim.",
+   "Incorrect: An extra summarization step compresses the findings again and tends to drop page numbers and dates, which every claim needs. Coordinator summaries fit status overviews, not material that synthesis must cite.",
+   "Incorrect: The synthesis budget is a design constraint here, and a larger window would still be filled with reasoning text synthesis does not need. A larger window fits inputs that are already concise but still too large.",
+   "Incorrect: Compaction summarizes older content to free space, so early documents lose details such as page numbers and specific figures. Compaction fits long sessions where recent exchanges and key decisions are what must stay intact."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
   "id": "1.1.1-09",
   "obj": "5.2",
   "difficulty": "hard",
@@ -434,6 +484,131 @@
    "Incorrect: A silent wait leaves the user without information."
   ],
   "ref": "https://docs.anthropic.com/"
+ },
+ {
+  "id": "5.3-r01",
+  "obj": "5.3",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "When the document analysis subagent queries the internal library through the MCP server, it reports '0 documents found' both when the library times out and when a search succeeds with no matches. For one briefing, the coordinator then stated that no internal reports cover the topic, although the library had timed out. How should the subagent report these two outcomes?",
+  "choices": [
+   "Report both as 0 documents found, and let the coordinator retry every empty result once to rule out a timeout.",
+   "Report both as errors, so the coordinator retries until the library returns at least one matching document.",
+   "Report a timeout as a failed access that needs a retry decision, and no matches as a successful empty result.",
+   "Report a timeout as no matches with a warning, and leave it to the synthesis subagent to judge how reliable it is."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The coordinator can only choose between retrying, marking a gap and concluding that no documents exist if the subagent separates access failures from valid empty results. Claude's own web search tool draws the same line: a failed search returns an error object, while a search that succeeds with no matches returns an empty result list.",
+  "rationale": [
+   "Incorrect: A blanket retry wastes calls on real no-match searches and still leaves the coordinator guessing after a second empty answer. Retry-on-empty fits only a tool that truly cannot tell the two cases apart.",
+   "Incorrect: Treating no matches as an error makes the coordinator retry searches that already succeeded, and a topic the library lacks would loop until a limit. Error status fits failed access, not successful queries with no hits.",
+   "Correct: An access failure and a valid empty result mean different things: the first needs a retry or a stated gap, the second is evidence that the library holds nothing on the topic. Reporting them distinctly lets the coordinator decide correctly.",
+   "Incorrect: Folding a timeout into no matches hides the failure from the coordinator, which owns retries and gap reporting, and pushes that decision onto synthesis. A warning field helps only next to a distinct failure status."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"
+ },
+ {
+  "id": "5.3-r02",
+  "obj": "5.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The web search subagent reports any failed search to the coordinator as 'search unavailable'. Logs show the coordinator retrying one query three times although the search tool had returned a query_too_long error each time, and giving up on another topic at once although that search had failed with too_many_requests. What is the most effective change?",
+  "choices": [
+   "Have the subagent report the error code and the query it sent, not one generic status for every failure.",
+   "Give the coordinator one fixed rule: retry each failed search exactly once, then record that topic as a gap.",
+   "Tell the coordinator never to retry a failed search and to list every failed topic as a gap in the report.",
+   "Raise the timeout on the search tool so that fewer searches fail and need to be reported to the coordinator."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A generic 'search unavailable' status hides the context the coordinator needs; here the error code separates a request that must be rewritten from one that only needs to wait. Propagating the error code, the attempted query and any partial results lets the coordinator choose between rewriting, retrying later and recording a gap; Claude's web search tool itself reports distinct codes such as query_too_long and too_many_requests.",
+  "rationale": [
+   "Correct: The generic status hides the detail that decides the recovery: query_too_long calls for a shorter or split query, while too_many_requests calls for waiting and retrying. With the error code and the attempted query, the coordinator can pick the right action for each failure.",
+   "Incorrect: A blind retry is wasted on a query that is too long, which fails the same way until it is rewritten, and an immediate retry may hit the rate limit again. A fixed retry rule fits failures that are all transient and short-lived.",
+   "Incorrect: Never retrying gives up on recoverable failures such as rate limits and creates avoidable gaps. Recording a gap without a retry fits non-retryable failures once alternatives are exhausted.",
+   "Incorrect: A longer timeout affects neither error in the logs, and the coordinator would still receive the same generic status for every failure that remains. Raising timeouts fits searches cut off while still running."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"
+ },
+ {
+  "id": "5.3-r03",
+  "obj": "5.3",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The document library sometimes times out for a few seconds under load. Today the document analysis subagent reports the first timeout to the coordinator, which then spawns a new document analysis subagent that reads all 40 PDFs again. Runs are slow, and most timeouts would succeed on a second try. How should these errors be handled?",
+  "choices": [
+   "Have the coordinator re-spawn the subagent with a longer library timeout, so that the repeated run is less likely to fail.",
+   "Have the subagent retry each timed-out call until the library responds, so that the coordinator never sees a timeout.",
+   "Have the subagent skip any document that times out and return the rest of its findings to the coordinator as complete.",
+   "Have the subagent retry timed-out calls a few times and report only failures it cannot fix, with partial results."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Subagents should recover from transient failures locally with a bounded number of retries and propagate only what they cannot resolve, including what they attempted and their partial results. That avoids re-reading every PDF after a brief timeout while still letting the coordinator act on a persistent outage, in line with Anthropic's mix of retry logic, resuming from where an error occurred, and telling the agent when a tool is failing.",
+  "rationale": [
+   "Incorrect: A re-spawned subagent still repeats all 40 PDFs, which is the main cost in the logs, whatever its timeout. Re-delegating fits failures the subagent truly cannot resolve.",
+   "Incorrect: Unbounded retries can hang the run during a longer outage, against the rule that one failure must not stop a run, and they hide a real outage from the coordinator. Retrying until success fits operations with a guaranteed, short recovery.",
+   "Incorrect: Skipping documents and calling the result complete suppresses the failure, so the coordinator cannot retry or state the gap. Skipping fits only when the subagent also reports which documents were skipped and why.",
+   "Correct: Brief, transient timeouts are best recovered locally with a bounded retry. Only errors the subagent cannot resolve go to the coordinator, together with what it attempted and the findings from the PDFs it already read, so nothing is redone."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "5.3-r04",
+  "obj": "5.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-research",
+  "stem": "Last month a single library timeout raised an exception that the team's run script treated as fatal, ending the whole run, and the analysts received no briefing. To fix this, a developer wrapped the library tool so that any exception returns an empty list marked as success. This week a briefing stated that 'no internal reports address rent caps', but the library holds three such reports and the logs show two timeouts during that run. Which design should replace the wrapper?",
+  "choices": [
+   "Return the failure as an error with what was attempted, and have the coordinator continue the run and record the gap.",
+   "Restore the exception, and have a supervisor script restart the whole run automatically whenever a library call fails.",
+   "Keep the wrapper, and add a standard note to every briefing that internal coverage may be incomplete for some topics.",
+   "Keep the wrapper, and have the synthesis subagent query the library again for every topic that returned no documents."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Terminating a workflow on a single failure and silently returning empty results as success are both anti-patterns: the wrapper turned a lost briefing into a wrong one. A tool should signal a failure as an error result so the agent can retry, try another route or explain it, rather than treat it as a normal result; the coordinator can then carry on and state the gap.",
+  "rationale": [
+   "Correct: Both incidents are anti-patterns: ending the run on one failure, then hiding failures as successful empty results. Returning the failure as an error, with the attempted query, lets the coordinator retry or continue with the gap stated, which is what the analysts want.",
+   "Incorrect: Restarting on any failure repeats all completed work and can loop during an outage, so the analysts may still get no briefing. A restart fits short, cheap jobs where partial results have no value.",
+   "Incorrect: A blanket note does not say which topics were affected, so the false 'no internal reports' statement stays in the text. A general caveat fits a known, permanent limit of a source, not run-specific failures.",
+   "Incorrect: Re-querying from synthesis gives it tools outside its role and spends its limited budget on retrieval, while the false success still reaches the coordinator. Re-checking empty results fits a coordinator that knows a result came from a failure."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/custom-tools"
+ },
+ {
+  "id": "5.3-r05",
+  "obj": "5.3",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-research",
+  "stem": "In a run on grid storage policy, the coordinator's logs show that searches for two of six subtopics timed out even after retries, and that a third subtopic rests on a single blog post. The coordinator passed synthesis only the successful findings. The briefing reads equally confident throughout, and the analysts cannot tell which sections are solid and which are thin or missing. What should you change?",
+  "choices": [
+   "Hold the briefing until every subtopic has succeeded, retrying the failed searches on a schedule for up to a day.",
+   "Have the synthesis subagent add one overall confidence score from 1 to 10 at the top of each briefing it writes.",
+   "Pass failure records to synthesis and have it mark findings as well supported, thin or missing, with reasons.",
+   "Drop the subtopics that failed or rest on one source, so that the briefing holds only well-supported content."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The briefing looks uniformly confident because synthesis never learned about the failures and was not asked to annotate coverage. Passing the failure records along and structuring synthesis output with coverage annotations (well supported, single source, or missing because sources were unavailable) gives the analysts the report with stated gaps that they asked for; Anthropic found that telling an agent when a tool is failing lets it adapt.",
+  "rationale": [
+   "Incorrect: Holding the briefing contradicts the analysts' preference for a report that states its gaps over no report, and a day of retries may still fail. Waiting fits outputs that are invalid unless complete.",
+   "Incorrect: A single score does not say which sections are affected or why, so readers still cannot tell solid sections from thin ones. Section-level annotations tied to sources give the analysts what they need.",
+   "Correct: Synthesis can only mark gaps it knows about, so the coordinator must pass the failures along. Coverage annotations then show which findings rest on several sources, which on one, and which subtopics are missing because sources were unavailable.",
+   "Incorrect: Dropping subtopics hides the gaps instead of stating them, and a labeled single-source finding may still be useful. Removing content fits material that is wrong, not material that is thin."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
  },
  {
   "id": "5.1.1-43",
@@ -1125,5 +1300,155 @@
   ],
   "explanation": "A quote with a page gives the reviewer the evidence, and because the service stores the contract text with page markers, code can verify that the quote really occurs there and send the record to review when it does not. A self-reported score and agreement between two runs do not show that a value appears in the contract, and the docs state that citations cannot be combined with the structured output format: the API returns a 400 error.",
   "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "5.6-r01",
+  "obj": "5.6",
+  "difficulty": "easy",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The web search subagent returns its findings as a prose summary, for example: 'Several industry analysts estimate the market grew 12 to 15 percent in 2024.' The report subagent cannot cite this sentence, because it no longer knows which source said what, or when. What should the web search subagent return instead?",
+  "choices": [
+   "A list of claims, each with its source URL, a supporting excerpt and the publication date of the source.",
+   "A longer summary that names the publishers in the text, so the report subagent can search for them later.",
+   "The full text of every page it read, so that the report subagent can locate the citations by itself.",
+   "A summary plus a list of every URL it visited, attached at the end as a bibliography for the report."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Attribution is lost when findings are compressed without keeping the link between each claim and its source. Requiring subagents to output claim-source mappings with the URL, an excerpt and the publication date keeps every claim auditable, which matches the guidance to have Claude cite quotes and sources for each of its claims.",
+  "rationale": [
+   "Correct: Structured claim-source mappings keep each claim tied to its URL, a supporting excerpt and the publication date, so downstream agents can preserve them through synthesis and the report can cite every claim as required.",
+   "Incorrect: Naming publishers in prose still loses which figure came from which source and when, and a later search can attach the wrong page. Prose summaries fit readers who do not need claim-level citations.",
+   "Incorrect: Raw page text keeps the sources but floods downstream context, and every claim still has to be matched to a passage later. Full text fits a dedicated citation step over a small set of documents.",
+   "Incorrect: A bibliography shows which sources were used but not which claim each one supports, so claim-level citations stay impossible. A source list fits as an addition to claim mappings, not a replacement."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "5.6-r02",
+  "obj": "5.6",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "The web search and document analysis subagents now return claim-source mappings. In the synthesis output, however, two claims from different sources that report the same trend are merged into one sentence that carries only the first source, and some excerpts lose their page numbers. Every claim in a report must cite its sources. What should you change in the synthesis step?",
+  "choices": [
+   "Have the report subagent re-attach sources afterwards by matching each sentence to the closest original excerpt.",
+   "Tell synthesis to stop merging claims, so that each source's findings appear separately in the order received.",
+   "Have synthesis cite one representative source per merged claim and list the others in a sources section at the end.",
+   "Require synthesis to output mappings too, keeping every supporting source and page attached when it merges claims."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Claim-source mappings only help if synthesis keeps them: when findings are combined, the merged claim must carry all of its sources, pages and dates. Requiring synthesis to output the same mapping structure prevents the information loss across stages that Anthropic's research system guards against, and it is more reliable than reconstructing citations later.",
+  "rationale": [
+   "Incorrect: Matching rewritten sentences back to excerpts is approximate and can attach the wrong source, especially after merges. Text matching fits as a quality check, not as the way attribution survives.",
+   "Incorrect: Never merging keeps attribution but defeats the purpose of synthesis, leaving duplicated, unreconciled findings that waste the limited context budget. Separate listing fits an appendix of raw findings.",
+   "Incorrect: One representative source drops the others from the claim itself, so a merged claim loses part of its support. A sources section fits as an index, not as a replacement for claim-level citations.",
+   "Correct: The synthesis step must preserve and merge claim-source mappings, so a combined claim carries all of its supporting sources with their pages and dates. This keeps attribution intact into the report."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "5.6-r03",
+  "obj": "5.6",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "While analyzing library PDFs for a housing briefing, the document analysis subagent finds that a 2025 government report puts the national vacancy rate at 3.1 percent, while a 2025 industry association report puts it at 4.6 percent for the same period. Its current prompt says to keep the more authoritative value and move on. What should the subagent do instead?",
+  "choices": [
+   "Keep the government figure as the more authoritative one, and add the other report to a list of excluded sources.",
+   "Report the average of the two values as the best estimate, and cite both reports as the sources of that figure.",
+   "Finish the analysis with both values included and annotated with their sources and methods, for the coordinator.",
+   "Stop the analysis and return only the conflict to the coordinator, so the analysts can settle it before work goes on."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "When credible sources disagree, the subagent should neither pick nor blend values: it completes its analysis with both figures, each annotated with its source and methodological context, and leaves reconciliation to the coordinator. This keeps the evidence verifiable across sources, which is what research prompts should encourage.",
+  "rationale": [
+   "Incorrect: Picking one credible source hides a real disagreement that the analysts may need to explain, and the reason is lost. Choosing one value fits when the other source is clearly flawed or outdated.",
+   "Incorrect: An average is a figure that neither source reported, so citing both reports for it misrepresents them. Averaging fits comparable measurements combined by an explicit, stated method.",
+   "Correct: Conflicting statistics from credible sources should be annotated with their attribution rather than resolved arbitrarily. The subagent completes its work with both values and their methods, and the coordinator decides how to reconcile them before synthesis.",
+   "Incorrect: Stopping halts the rest of the document analysis for one conflict, although the analysts prefer a complete report with stated issues. Escalating mid-task fits conflicts that block all further work."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "5.6-r04",
+  "obj": "5.6",
+  "difficulty": "medium",
+  "type": "single",
+  "case": "C-research",
+  "stem": "A briefing flags a contradiction: one source says electric cars were 9 percent of new sales in a country, another says 21 percent. Both are correct; one was published in 2021 and the other in 2025, but the subagents' findings hold only the claim and the URL, so synthesis treated the figures as conflicting. Which change best prevents this?",
+  "choices": [
+   "Drop all sources older than two years during search, so that only recent figures ever reach synthesis.",
+   "Require subagents to include the publication date and data period in every finding they pass on.",
+   "Tell synthesis to keep the most recent figure whenever two sources disagree and to drop the older one.",
+   "Have the report subagent add a note to each briefing that some of the cited figures may be out of date."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Without dates, a change over time looks like a conflict between sources. Requiring subagents to output publication or data collection dates with each finding lets synthesis interpret temporal differences correctly and supplies the date every citation needs; the web search tool returns a page_age field per result, but that is when the page was last updated, so the subagent must carry the publication date stated in the source and the data period into its findings.",
+  "rationale": [
+   "Incorrect: Dropping older sources removes the history needed to show a trend, and policy briefings often need older baselines. A recency filter fits questions about the current state only.",
+   "Correct: With publication and data collection dates in each structured finding, synthesis can see that 9 and 21 percent describe different years and report a trend instead of a contradiction; the date is also required for every citation.",
+   "Incorrect: Keeping the newest figure still treats the two as a conflict and discards the earlier data point, and it fails when two sources from the same year truly disagree. Preferring recent data fits when only the current value matters.",
+   "Incorrect: A generic note does not show which figures differ by period, and the false contradiction stays in the briefing. A caveat fits when dates are known but cannot be shown in detail."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool"
+ },
+ {
+  "id": "5.6-r05",
+  "obj": "5.6",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-research",
+  "stem": "Analysts reviewing a climate policy briefing raise two complaints. The report states 'the levy cut emissions by 8 percent', while the cited study called this a preliminary modeled estimate with a range of 5 to 11 percent. And a finding that two of five studies dispute is presented in the same way as findings that all sources agree on. Which change addresses both complaints?",
+  "choices": [
+   "Separate established from contested findings, and keep each source's own wording on certainty and method.",
+   "Instruct the report subagent to use cautious words such as 'may' and 'suggests' for every finding in the briefing.",
+   "Keep only findings that at least three sources support, so that disputed or preliminary results no longer appear.",
+   "Have the synthesis subagent assign each finding a confidence score and show that score next to every claim."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The first complaint is a lost source characterization, the second is that contested findings look established. A report structure with explicit sections for well-established and contested findings, carrying each source's own wording about certainty and method, solves both without hiding information; grounding claims in the source's actual words is also the standard advice for keeping outputs faithful to documents.",
+  "rationale": [
+   "Correct: Separating well-established from contested findings, and preserving the source's own characterization (preliminary, modeled, a range) with its methodological context, fixes both the overstated certainty and the flattened disagreement.",
+   "Incorrect: Uniform hedging makes solid and disputed findings look alike, which is the second complaint in a new form, and it still drops the range and method of the levy study. Cautious phrasing fits a single tentative claim.",
+   "Incorrect: A support threshold hides contested and preliminary findings that analysts may need instead of labeling them, and a single strong study would be dropped too. Thresholds fit screening low-quality sources, not reporting disagreement.",
+   "Incorrect: A model-assigned score replaces the source's own characterization with a new number and does not show which studies dispute a finding or why. Scores fit internal triage, not a briefing that must reflect its sources."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "5.6-r06",
+  "obj": "5.6",
+  "difficulty": "hard",
+  "type": "single",
+  "case": "C-research",
+  "stem": "Analysts ask that quarterly revenue figures for six companies be easy to compare. Today the report subagent writes every finding as prose with inline citations, so the figures are spread across paragraphs. A teammate proposes rendering the whole briefing as tables for consistency, although it also covers news developments and technical findings, and every claim must still show its source and publication date. Which approach should you take?",
+  "choices": [
+   "Render the whole briefing as tables, with columns for claim, source and date, so every section has one format.",
+   "Keep the prose throughout, and add a table of all six companies' figures at the end without repeating citations.",
+   "Tabulate financial figures with source and date per row, write news as dated prose, and list technical findings.",
+   "Keep the prose throughout, and attach the synthesis subagent's structured findings as a raw appendix for figures."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Synthesis and report output should render content by type rather than force one format: comparable financial figures belong in a table, news in prose that keeps its chronology, technical findings in structured lists. Each format can still carry the source and date of every claim, and the report subagent follows such format rules best when they are stated explicitly.",
+  "rationale": [
+   "Incorrect: Forcing news developments into table cells strips the narrative and causal context that prose carries, and technical findings lose their structure. A uniform table fits briefings made only of comparable numbers.",
+   "Incorrect: A table without citations breaks the rule that every claim shows its source and publication date, even if the prose cites the same figures. A summary table fits only when each row carries its own citation.",
+   "Correct: Rendering each content type in its natural form, financial data as a table, news as prose, technical findings as structured lists, makes the figures comparable while keeping per-claim sources and dates in every format.",
+   "Incorrect: A raw appendix keeps the data but leaves the analysts to compare the figures themselves in an unformatted dump. Appendices fit supporting detail, not the main comparison the analysts asked for."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
  }
 ]

@@ -22,8 +22,8 @@ SIM_PER_CASE = 15  # the simulation draws 15 questions from each scenario's pool
 TRACKS = (
     ("bank", "Generated question bank",
      "Standalone practice questions written from public Anthropic documentation, mapped to the 30 task statements of the official exam guide. Practice mode with instant feedback, filters per domain and difficulty."),
-    ("sim", "Exam simulation: Michael's exam of 30 November 2026",
-     "Four scenarios with 15 questions each (60 questions, 120 minutes), reconstructed from one candidate's report of the exam taken on 30 November 2026 and from the Anthropic documentation. These are not the real exam questions."),
+    ("sim", "Exam simulation: four scenarios",
+     "Four scenarios drawn at random, 15 questions each (60 questions, 120 minutes). The multi-agent research scenario is written from the public scenario description in the official exam guide. The customer support, contract extraction and two Claude Code scenarios were reconstructed from one candidate's report of the exam taken on 30 November 2026 and from the Anthropic documentation. These are not the real exam questions."),
 )
 
 DOMAINS = {
@@ -153,18 +153,18 @@ SCORE_REPORT = {
         ("4.1.7", "Design human review routing strategies that direct extractions to reviewers based on confidence scores, document characteristics, and field-level ambiguity rather than random sampling."),
     ],
 }
-TOTAL = 292  # question bank size; validate.py and build.py check against it
+TOTAL = 322  # question bank size; validate.py and build.py check against it
 OVERRIDE = {
     "1.1": 15,
-    "1.2": 2,
-    "1.3": 7,
+    "1.2": 9,
+    "1.3": 12,
     "1.4": 14,
     "1.5": 20,
-    "1.6": 5,
+    "1.6": 6,
     "1.7": 7,
     "2.1": 11,
-    "2.2": 11,
-    "2.3": 5,
+    "2.2": 12,
+    "2.3": 8,
     "2.4": 16,
     "2.5": 7,
     "3.1": 27,
@@ -179,12 +179,12 @@ OVERRIDE = {
     "4.4": 13,
     "4.5": 8,
     "4.6": 2,
-    "5.1": 9,
+    "5.1": 11,
     "5.2": 9,
-    "5.3": 3,
+    "5.3": 8,
     "5.4": 19,
     "5.5": 9,
-    "5.6": 4,
+    "5.6": 10,
 }
 
 
