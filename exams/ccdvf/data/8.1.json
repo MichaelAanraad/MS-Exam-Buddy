@@ -2,20 +2,21 @@
  {
   "id": "8.1.1-01",
   "obj": "8.1.1",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "type": "single",
-  "stem": "Relecloud defines two tools for a support agent: get_customer with the description \"Gets customer data\" and get_order with the description \"Gets order data\". The tool names are already distinct and clear, but Claude frequently calls the wrong tool or skips tools it should use.\n\nWhat should you change?",
+  "stem": "An agent calls an internal tool that returns customer records to answer order-status questions. Each record contains an internal access token, the customer's phone number and the order status. Only the order status is needed, and the token and phone number must not reach the model or the conversation transcripts.\n\nWhat should you do?",
   "choices": [
-   "Add an input example to each tool definition and keep the one-line descriptions as they are",
-   "Rename the tools with a shared service prefix and keep the one-line descriptions",
-   "Expand each description to cover what the tool does, when to use it and what each parameter means",
-   "Set tool_choice to a specific tool name on every request so that selection is deterministic"
+   "Tell the model in the system prompt never to repeat tokens or phone numbers",
+   "Filter the final model responses for tokens and phone numbers before display",
+   "Ask the model to replace tokens and phone numbers with XXX in its own output",
+   "Strip the token and phone number in your tool code before returning the result"
   ],
   "answer": [
-   2
+   3
   ],
-  "explanation": "Detailed descriptions are the most important factor in tool performance: what the tool does, when to use it and when not to, and what each parameter means. Examples are secondary to a clear description, the names are already distinct, and forcing one tool name on every request would block the other tool entirely.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
+  "explanation": "Removing secrets and data that the task does not need in your own tool code, before the tool result is returned, keeps them out of the model context and the transcripts. A system prompt instruction and model-side redaction both send the data to the model first. Filtering final responses is a useful extra guard against leaks in output, but the data has already entered the context by then.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/bash-tool",
+  "src": "7.1.3-04"
  },
  {
   "id": "8.1.1-02",
@@ -33,7 +34,8 @@
    1
   ],
   "explanation": "Server tools such as web search run on Anthropic infrastructure, so no integration is needed, while tools that reach your own systems are client tools that your code executes and answers with a tool_result. Making both client tools would require building search, and Anthropic cannot run a lookup against an internal system.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools"
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools",
+  "src": "8.1.1-02"
  },
  {
   "id": "8.1.1-03",
@@ -51,29 +53,71 @@
    3
   ],
   "explanation": "The any setting requires Claude to call one of the provided tools without forcing a specific one. Auto lets Claude answer in plain text, none prevents tool use completely, and naming a tool forces that single tool on every turn.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works",
+  "src": "8.1.1-03"
  },
  {
   "id": "8.1.1-04",
   "obj": "8.1.1",
-  "difficulty": "hard",
+  "difficulty": "medium",
   "type": "single",
-  "stem": "Litware, Inc. connects tools from billing, CRM and ticketing services to one agent. Each service exposes tools with generic names such as search, get and update, and Claude often picks the tool of the wrong service. The descriptions are already detailed and strict mode is already enabled on every tool.\n\nWhich change should you make?",
+  "stem": "For one request type, you set tool_choice to {\"type\": \"tool\", \"name\": \"create_ticket\"}. Employees also want a short explanation from Claude before the ticket is created, but responses contain no text before the tool_use block, even when the prompt asks for it. What should you change?",
   "choices": [
-   "Namespace the tool names by service and resource, such as billing_invoices_search and crm_contacts_search",
-   "Set tool_choice to any so that Claude must pick one of the available tools",
-   "Shorten each description so that Claude spends fewer tokens when comparing the tools",
-   "Add input examples to every tool so that the input fields are validated against the schema"
+   "Use tool_choice auto and tell Claude in the user message to use create_ticket",
+   "Keep the forced tool and ask for the explanation in the system prompt instead",
+   "Set tool_choice to any so that Claude can add text before it calls a tool",
+   "Set tool_choice to none and describe create_ticket in the system prompt"
   ],
   "answer": [
    0
   ],
-  "explanation": "Prefixing tool names by service and resource makes selection unambiguous as the tool library grows, which fits generic overlapping names. The descriptions are already good, so shortening them removes useful signal; tool_choice any does not help Claude choose better, and input validation does not affect which tool is selected.",
-  "ref": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+  "explanation": "When tool_choice is any or tool, the API makes the response start with a tool call, so Claude emits no natural-language text before the tool_use blocks, even if asked. The documented approach is tool_choice auto, the default, with an explicit instruction in the user message to use the tool. none prevents tool use, so the ticket would not be created.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "src": "8.1.1-07"
  },
  {
-  "id": "8.1.2-01",
-  "obj": "8.1.2",
+  "id": "8.1.1-05",
+  "obj": "8.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "The set_ticket_priority tool takes a ticket_id and a priority. The ticket system accepts only low, medium or high, but Claude sometimes sends values such as urgent, and sometimes omits ticket_id. What should you change in the tool definition?",
+  "choices": [
+   "Describe the allowed values in the tool name and leave input_schema empty",
+   "Add input_examples with other priority values and drop ticket_id from required",
+   "Add an enum with the three priority values and list ticket_id under required",
+   "Set tool_choice to any so that each call contains every parameter"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The input_schema is a JSON Schema: an enum restricts priority to the accepted values and the required list states that ticket_id must be present. input_examples help with complex inputs but must be valid against the schema, and dropping ticket_id from required makes the problem worse. tool_choice any only forces a tool call and says nothing about which parameters the call contains. To guarantee that inputs follow the schema exactly, you can also set strict to true on the tool.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "src": "8.1.1-08"
+ },
+ {
+  "id": "8.1.1-06",
+  "obj": "8.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "You define 30 tools yourself for three internal systems, and several of them have generic, similar names such as search, find, get_status and status. Claude sometimes calls the tool of the wrong system, although the descriptions are detailed. Rescheduling a delivery now takes three calls in sequence: list_slots, check_slot and book_slot. Which two changes should you make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Set tool_choice to any so that Claude must pick a tool on each turn",
+   "Prefix each tool name with its system, such as billing_get_status",
+   "Shorten each tool description to one sentence to reduce ambiguity",
+   "Replace the three slot tools with one tool that reschedules a delivery",
+   "Add a separate slot tool for each delivery region to narrow each tool"
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Prefixing tool names with the service they belong to makes selection unambiguous when tools span several systems. Consolidating related operations or a multi-step workflow into fewer, more capable tools reduces both selection ambiguity and the number of calls. Forcing a tool call does not help Claude choose the right one, shorter descriptions remove the context Claude needs, and more region-specific tools add to the ambiguity.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+  "src": "8.1.1-09"
+ },
+ {
+  "id": "8.1.1-07",
+  "obj": "8.1.1",
   "difficulty": "easy",
   "type": "single",
   "stem": "A client tool named query_inventory at Fabrikam, Inc. times out when it calls its backend. Claude must be told explicitly that the call failed so that it can try something else.\n\nWhat should the application send back for this tool call?",
@@ -87,29 +131,12 @@
    0
   ],
   "explanation": "A tool_result with is_error set to true tells Claude the call did not succeed, and a specific message lets it recover or choose another approach. An empty result looks like a successful lookup with no records, and a result without the error flag hides the failure that the stem says Claude must know about.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+  "src": "8.1.2-01"
  },
  {
-  "id": "8.1.2-02",
-  "obj": "8.1.2",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "An MCP server built by Contoso, Ltd. exposes a create_refund tool. The upstream payments API rejects a call because of a rate limit and asks the caller to retry after 30 seconds. The model should be able to see the failure and decide what to do.\n\nWhat should the server return?",
-  "choices": [
-   "A JSON-RPC protocol error response with a standard error code",
-   "A successful result whose text says the call failed and that has no isError flag",
-   "A tool result with isError set to true and a message that includes the retry delay",
-   "A closed transport connection so that the client reconnects and repeats the call"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "API failures are tool execution errors: they are returned in the tool result with isError true so the model gets feedback it can act on. A JSON-RPC protocol error fits problems such as an unknown tool or a malformed request and is less likely to help the model recover, and the other two hide the failure or drop the session.",
-  "ref": "https://modelcontextprotocol.io/specification/2025-11-25/server/tools"
- },
- {
-  "id": "8.1.2-03",
-  "obj": "8.1.2",
+  "id": "8.1.1-08",
+  "obj": "8.1.1",
   "difficulty": "hard",
   "type": "multi",
   "stem": "An agent loop at Litware, Inc. calls a flaky tool. The tool returns the text Error with the error flag set, and Claude retries the same call dozens of times, wasting tokens. Some failures are transient, such as rate limits, and the agent should still recover from those.\n\nWhich two changes should you make? Each correct answer presents part of the solution.",
@@ -125,11 +152,50 @@
    2
   ],
   "explanation": "Specific error messages let Claude recover without guessing, and a retry limit in the loop bounds the cost when the same call keeps failing. Removing the flag hides real failures, ending the loop on the first error prevents recovery from transient problems, and tool_choice none blocks tool use for the rest of the session.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+  "src": "8.1.2-03"
  },
  {
-  "id": "8.1.3-01",
-  "obj": "8.1.3",
+  "id": "8.1.2-01",
+  "obj": "8.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "An MCP server built by Contoso, Ltd. exposes a create_refund tool. The upstream payments API rejects a call because of a rate limit and asks the caller to retry after 30 seconds. The model should be able to see the failure and decide what to do.\n\nWhat should the server return?",
+  "choices": [
+   "A JSON-RPC protocol error response with a standard error code",
+   "A successful result whose text says the call failed and that has no isError flag",
+   "A tool result with isError set to true and a message that includes the retry delay",
+   "A closed transport connection so that the client reconnects and repeats the call"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "API failures are tool execution errors: they are returned in the tool result with isError true so the model gets feedback it can act on. A JSON-RPC protocol error fits problems such as an unknown tool or a malformed request and is less likely to help the model recover, and the other two hide the failure or drop the session.",
+  "ref": "https://modelcontextprotocol.io/specification/2025-11-25/server/tools",
+  "src": "8.1.2-02"
+ },
+ {
+  "id": "8.1.2-02",
+  "obj": "8.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Another team builds an MCP server with a create_refund tool. They ask how to report two failures: a tools/call request for a tool name that does not exist, and a refund request for an order that was already refunded. Claude should be able to self-correct where possible. Which mechanism should the server use for each failure?",
+  "choices": [
+   "Unknown tool: tool result with isError set to true. Already refunded: JSON-RPC protocol error.",
+   "Unknown tool: JSON-RPC protocol error. Already refunded: JSON-RPC protocol error.",
+   "Unknown tool: tool result with isError set to true. Already refunded: tool result with isError set to true.",
+   "Unknown tool: JSON-RPC protocol error. Already refunded: tool result with isError set to true."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "In MCP, an unknown tool is a protocol error about the request itself and is returned as a standard JSON-RPC error. Business logic errors such as an order that was already refunded are tool execution errors, returned in the tool result with isError set to true. Clients should pass tool execution errors to the model so it can self-correct, while protocol errors are less likely to lead to recovery.",
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+  "src": "8.1.2-06"
+ },
+ {
+  "id": "8.1.2-03",
+  "obj": "8.1.2",
   "difficulty": "easy",
   "type": "single",
   "stem": "An MCP server at Relecloud exposes company policy documents. The data is read-only, every document is identified by a URI, and the host application decides which documents to attach as context.\n\nWhich MCP feature should you use to expose the documents?",
@@ -143,29 +209,12 @@
    1
   ],
   "explanation": "Resources are read-only context data identified by URIs and loaded by the host application, which matches the stem. Tools are model-invoked actions, prompts are reusable templates that users trigger, and a Skill packages procedural instructions rather than serving live data from a server.",
-  "ref": "https://modelcontextprotocol.io/docs/learn/architecture"
+  "ref": "https://modelcontextprotocol.io/docs/learn/architecture",
+  "src": "8.1.3-01"
  },
  {
-  "id": "8.1.3-02",
-  "obj": "8.1.3",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Woodgrove Bank hosts one MCP server centrally for employees whose clients run on many different machines. Requests must carry a bearer token, the server must not be started once per client, and the team must use a currently supported transport.\n\nWhich transport should you use?",
-  "choices": [
-   "The stdio transport, with a server process launched on each employee machine",
-   "The legacy HTTP with SSE transport from the earlier protocol revision",
-   "The Streamable HTTP transport bound only to localhost on the server",
-   "The Streamable HTTP transport exposed over HTTPS with token authentication"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Streamable HTTP is the transport for remote servers that serve many clients and it supports standard HTTP authentication such as bearer tokens. Stdio launches one local process per client, the HTTP with SSE transport was superseded by Streamable HTTP, and a localhost binding is meant for local servers and would be unreachable for remote clients.",
-  "ref": "https://modelcontextprotocol.io/specification/draft/basic/transports/streamable-http"
- },
- {
-  "id": "8.1.3-03",
-  "obj": "8.1.3",
+  "id": "8.1.2-04",
+  "obj": "8.1.2",
   "difficulty": "medium",
   "type": "single",
   "stem": "A developer at Fabrikam, Inc. builds a local MCP server in Python that must stay on the stdio transport. When the host connects, it reports JSON parse errors. The server code uses print() to write debug messages.\n\nWhat should the developer do?",
@@ -179,10 +228,69 @@
    2
   ],
   "explanation": "A stdio server uses stdout for JSON-RPC messages, so stray printed text corrupts the stream; diagnostics belong on stderr or in a file. Switching transports would drop the stdio requirement, JSON objects on stdout are still not valid protocol messages, and flushing does not stop the text from sharing the protocol channel.",
-  "ref": "https://modelcontextprotocol.io/docs/2026-07-28/develop/build-server"
+  "ref": "https://modelcontextprotocol.io/docs/2026-07-28/develop/build-server",
+  "src": "8.1.3-03"
  },
  {
-  "id": "8.1.3-04",
+  "id": "8.1.2-05",
+  "obj": "8.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A team builds an MCP server for internal policies. It must offer the read-only policy documents as context that the application decides to include, and a 'Draft an incident summary' template that employees choose explicitly from a menu. Which MCP primitives should the server use?",
+  "choices": [
+   "Resources for the policy documents and a prompt for the summary template",
+   "Tools for the policy documents and a resource for the summary template",
+   "A prompt for the policy documents and a tool for the summary template",
+   "Tools for the policy documents and a tool for the summary template"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Resources are application-controlled, read-only data sources that provide context, such as documents. Prompts are user-controlled, reusable templates that a user invokes explicitly, for example from a slash command or a menu. Tools are model-controlled functions that the model decides to call, which fits actions rather than passive documents or user-selected templates.",
+  "ref": "https://modelcontextprotocol.io/docs/learn/server-concepts",
+  "src": "8.1.3-05"
+ },
+ {
+  "id": "8.1.2-06",
+  "obj": "8.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Your team builds an MCP server that wraps a command-line utility on each developer machine; the client must launch it, and it must not listen on a network port. Another team runs a ticket MCP server as one central service that many clients connect to. Which transport should each server use?",
+  "choices": [
+   "Utility server: stdio. Ticket server: Streamable HTTP.",
+   "Utility server: Streamable HTTP. Ticket server: stdio.",
+   "Utility server: stdio. Ticket server: stdio.",
+   "Utility server: Streamable HTTP. Ticket server: Streamable HTTP."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "With stdio, the client launches the MCP server as a subprocess and exchanges messages over standard input and output, so no network port is opened. With Streamable HTTP, the server runs as an independent process that can handle multiple client connections, which fits a central service. A central service cannot be launched as a subprocess by each client, and Streamable HTTP for the local utility would need a listening port.",
+  "ref": "https://modelcontextprotocol.io/specification/2025-06-18/basic/transports",
+  "src": "8.1.3-06"
+ },
+ {
+  "id": "8.1.2-07",
+  "obj": "8.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "The assistant calls the Messages API directly, and you do not want to implement an MCP client. Another team's ticket MCP server is reachable over HTTPS, and you need only its tools. Its delete_ticket tool must not be available to Claude. Which approach should you use?",
+  "choices": [
+   "Launch the server as a stdio subprocess and pass its output in the request",
+   "Use the MCP connector with an mcp_toolset that disables delete_ticket",
+   "Use the MCP connector and ask Claude in the prompt to avoid delete_ticket",
+   "Copy the tool schemas into tools and forward each call to the server yourself"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The MCP connector lets the Messages API connect to a remote MCP server through mcp_servers and an mcp_toolset, without a separate MCP client, and the toolset can denylist individual tools by disabling them. The connector supports tool calls on servers exposed over HTTP, which matches the stated needs, while a local stdio process cannot be connected directly. A prompt instruction leaves the tool available, and forwarding calls yourself means building the client you wanted to avoid.",
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector",
+  "src": "8.1.3-07",
+  "case_src": "C-agents"
+ },
+ {
+  "id": "8.1.3-01",
   "obj": "8.1.3",
   "difficulty": "hard",
   "type": "multi",
@@ -199,225 +307,14 @@
    3
   ],
   "explanation": "MCP provides reusable connectivity to external systems, and a Skill carries procedural knowledge that loads only when it is relevant. A custom tool in one application is not reusable across applications, a system prompt procedure consumes context on every request, and web search cannot reach an internal database.",
-  "ref": "https://claude.com/resources/articles/skills-explained"
+  "ref": "https://claude.com/resources/articles/skills-explained",
+  "src": "8.1.3-04"
  },
  {
-  "id": "8.1.1-05",
-  "obj": "8.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "Claude often picks the wrong one of two similar tools, get_order and get_order_history. Each tool has a one-line description. What should you change first?",
-  "choices": [
-   "Shorten each description to a few words and let the tool names carry the meaning",
-   "Expand each description with what the tool does, when to use it, and what it returns",
-   "Set tool_choice to auto so that Claude decides which of the two tools to call",
-   "Split each tool into several narrower tools, each with its own short description"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Detailed descriptions are by far the most important factor in tool performance: explain what the tool does, when to use it and when not to, what each parameter means and what it returns. Shorter descriptions or more, narrower tools increase selection ambiguity. auto is already the default tool_choice when tools are provided, so setting it does not change which tool Claude picks.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
- },
- {
-  "id": "8.1.1-06",
-  "obj": "8.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "The assistant uses Anthropic's web search server tool and a get_order tool that you define for the internal order database. How should your application handle the two tools?",
-  "choices": [
-   "Run both tools in your code and return a tool_result block for each call",
-   "Let Anthropic run both tools, the order tool through its input_schema",
-   "Run the web search in your code and let Anthropic run the order tool",
-   "Run the order tool and return its result; let Anthropic run the web search"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "Client tools, such as tools you define, run in your application: Claude returns a tool_use block, your code runs the operation and sends back a tool_result. Server tools such as web search run on Anthropic's infrastructure, and you never construct a tool_result for them. Claude only receives the schema and the result of your own tool, never its implementation, so Anthropic cannot run it.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
- },
- {
-  "id": "8.1.1-07",
-  "obj": "8.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "For one request type, you set tool_choice to {\"type\": \"tool\", \"name\": \"create_ticket\"}. Employees also want a short explanation from Claude before the ticket is created, but responses contain no text before the tool_use block, even when the prompt asks for it. What should you change?",
-  "choices": [
-   "Use tool_choice auto and tell Claude in the user message to use create_ticket",
-   "Keep the forced tool and ask for the explanation in the system prompt instead",
-   "Set tool_choice to any so that Claude can add text before it calls a tool",
-   "Set tool_choice to none and describe create_ticket in the system prompt"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "When tool_choice is any or tool, the API makes the response start with a tool call, so Claude emits no natural-language text before the tool_use blocks, even if asked. The documented approach is tool_choice auto, the default, with an explicit instruction in the user message to use the tool. none prevents tool use, so the ticket would not be created.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
- },
- {
-  "id": "8.1.1-08",
-  "obj": "8.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "The set_ticket_priority tool takes a ticket_id and a priority. The ticket system accepts only low, medium or high, but Claude sometimes sends values such as urgent, and sometimes omits ticket_id. What should you change in the tool definition?",
-  "choices": [
-   "Describe the allowed values in the tool name and leave input_schema empty",
-   "Add input_examples with other priority values and drop ticket_id from required",
-   "Add an enum with the three priority values and list ticket_id under required",
-   "Set tool_choice to any so that each call contains every parameter"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "The input_schema is a JSON Schema: an enum restricts priority to the accepted values and the required list states that ticket_id must be present. input_examples help with complex inputs but must be valid against the schema, and dropping ticket_id from required makes the problem worse. tool_choice any only forces a tool call and says nothing about which parameters the call contains. To guarantee that inputs follow the schema exactly, you can also set strict to true on the tool.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
- },
- {
-  "id": "8.1.1-09",
-  "obj": "8.1.1",
-  "difficulty": "hard",
-  "type": "multi",
-  "case": "C-agents",
-  "stem": "You define 30 tools yourself for three internal systems, and several of them have generic, similar names such as search, find, get_status and status. Claude sometimes calls the tool of the wrong system, although the descriptions are detailed. Rescheduling a delivery now takes three calls in sequence: list_slots, check_slot and book_slot. Which two changes should you make? Each correct answer presents part of the solution.",
-  "choices": [
-   "Set tool_choice to any so that Claude must pick a tool on each turn",
-   "Prefix each tool name with its system, such as billing_get_status",
-   "Shorten each tool description to one sentence to reduce ambiguity",
-   "Replace the three slot tools with one tool that reschedules a delivery",
-   "Add a separate slot tool for each delivery region to narrow each tool"
-  ],
-  "answer": [
-   1,
-   3
-  ],
-  "explanation": "Prefixing tool names with the service they belong to makes selection unambiguous when tools span several systems. Consolidating related operations or a multi-step workflow into fewer, more capable tools reduces both selection ambiguity and the number of calls. Forcing a tool call does not help Claude choose the right one, shorter descriptions remove the context Claude needs, and more region-specific tools add to the ambiguity.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools"
- },
- {
-  "id": "8.1.2-04",
-  "obj": "8.1.2",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "Your client tool lookup_invoice fails because the billing API returns HTTP 503. Claude is waiting for the result of that tool_use block. How should you report the failure to Claude?",
-  "choices": [
-   "Skip the tool_result for that call and send a text message about the outage",
-   "Return a tool_result with is_error set to true and a message about what failed",
-   "Return a tool_result with empty content and no error flag",
-   "End the conversation and show an HTTP error to the employee"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "When a client tool fails, send a tool_result block for that tool_use block with is_error set to true and the error message in its content, so Claude can retry or tell the employee what happened. Every tool_use block needs a matching tool_result, even when the tool failed. An empty result without the flag hides the failure from Claude, and ending the conversation removes any chance to recover.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
- },
- {
-  "id": "8.1.2-05",
-  "obj": "8.1.2",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "When the shipping API hits its rate limit, your tool returns a tool_result with is_error set to true and the single word failed as content. Claude then calls the tool again at once, several times in a row, and finally gives up without a useful answer. What should you change?",
-  "choices": [
-   "State the rate limit and when to retry in the message, and cap retries in your loop",
-   "Return the full stack trace so that Claude sees each detail of the failure",
-   "Return the error as a normal result without is_error so that Claude stops retrying",
-   "Remove the shipping tool from the request after its first failure"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Instructive error messages say what went wrong and what to try next, for example that the rate limit was exceeded and when to retry, so Claude can recover without guessing. Because Claude might call the tool again after an error result, your loop should limit how many retries it allows. A stack trace is opaque technical detail rather than actionable guidance, hiding the error flag makes a failure look like data, and removing the tool prevents recovery.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
- },
- {
-  "id": "8.1.2-06",
-  "obj": "8.1.2",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "Another team builds an MCP server with a create_refund tool. They ask how to report two failures: a tools/call request for a tool name that does not exist, and a refund request for an order that was already refunded. Claude should be able to self-correct where possible. Which mechanism should the server use for each failure?",
-  "choices": [
-   "Unknown tool: tool result with isError set to true. Already refunded: JSON-RPC protocol error.",
-   "Unknown tool: JSON-RPC protocol error. Already refunded: JSON-RPC protocol error.",
-   "Unknown tool: tool result with isError set to true. Already refunded: tool result with isError set to true.",
-   "Unknown tool: JSON-RPC protocol error. Already refunded: tool result with isError set to true."
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "In MCP, an unknown tool is a protocol error about the request itself and is returned as a standard JSON-RPC error. Business logic errors such as an order that was already refunded are tool execution errors, returned in the tool result with isError set to true. Clients should pass tool execution errors to the model so it can self-correct, while protocol errors are less likely to lead to recovery.",
-  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
- },
- {
-  "id": "8.1.3-05",
-  "obj": "8.1.3",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "A team builds an MCP server for internal policies. It must offer the read-only policy documents as context that the application decides to include, and a 'Draft an incident summary' template that employees choose explicitly from a menu. Which MCP primitives should the server use?",
-  "choices": [
-   "Resources for the policy documents and a prompt for the summary template",
-   "Tools for the policy documents and a resource for the summary template",
-   "A prompt for the policy documents and a tool for the summary template",
-   "Tools for the policy documents and a tool for the summary template"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "Resources are application-controlled, read-only data sources that provide context, such as documents. Prompts are user-controlled, reusable templates that a user invokes explicitly, for example from a slash command or a menu. Tools are model-controlled functions that the model decides to call, which fits actions rather than passive documents or user-selected templates.",
-  "ref": "https://modelcontextprotocol.io/docs/learn/server-concepts"
- },
- {
-  "id": "8.1.3-06",
-  "obj": "8.1.3",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "Your team builds an MCP server that wraps a command-line utility on each developer machine; the client must launch it, and it must not listen on a network port. Another team runs a ticket MCP server as one central service that many clients connect to. Which transport should each server use?",
-  "choices": [
-   "Utility server: stdio. Ticket server: Streamable HTTP.",
-   "Utility server: Streamable HTTP. Ticket server: stdio.",
-   "Utility server: stdio. Ticket server: stdio.",
-   "Utility server: Streamable HTTP. Ticket server: Streamable HTTP."
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "With stdio, the client launches the MCP server as a subprocess and exchanges messages over standard input and output, so no network port is opened. With Streamable HTTP, the server runs as an independent process that can handle multiple client connections, which fits a central service. A central service cannot be launched as a subprocess by each client, and Streamable HTTP for the local utility would need a listening port.",
-  "ref": "https://modelcontextprotocol.io/specification/2025-06-18/basic/transports"
- },
- {
-  "id": "8.1.3-07",
-  "obj": "8.1.3",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "The assistant calls the Messages API directly, and you do not want to implement an MCP client. Another team's ticket MCP server is reachable over HTTPS, and you need only its tools. Its delete_ticket tool must not be available to Claude. Which approach should you use?",
-  "choices": [
-   "Launch the server as a stdio subprocess and pass its output in the request",
-   "Use the MCP connector with an mcp_toolset that disables delete_ticket",
-   "Use the MCP connector and ask Claude in the prompt to avoid delete_ticket",
-   "Copy the tool schemas into tools and forward each call to the server yourself"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "The MCP connector lets the Messages API connect to a remote MCP server through mcp_servers and an mcp_toolset, without a separate MCP client, and the toolset can denylist individual tools by disabling them. The connector supports tool calls on servers exposed over HTTP, which matches the stated needs, while a local stdio process cannot be connected directly. A prompt instruction leaves the tool available, and forwarding calls yourself means building the client you wanted to avoid.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
- },
- {
-  "id": "8.1.3-08",
+  "id": "8.1.3-02",
   "obj": "8.1.3",
   "difficulty": "hard",
   "type": "multi",
-  "case": "C-agents",
   "stem": "An Agent SDK agent already searches its working directory with the built-in Grep tool. The team that owns the ticket system maintains an MCP server for it. A long procedure for writing incident reports is needed for only some requests and should load only when relevant. Which two actions should you perform? Each correct answer presents part of the solution.",
   "choices": [
    "Package the incident report procedure as a Skill",
@@ -431,6 +328,7 @@
    2
   ],
   "explanation": "A Skill holds procedural knowledge that loads progressively: Claude sees short metadata first and loads the full instructions only when they are needed. MCP connects Claude to external systems and data, so the existing ticket server gives access without new code. Reimplementing the ticket API or the built-in search duplicates what already exists, and putting the procedure in the system prompt loads it on every request.",
-  "ref": "https://claude.com/resources/articles/skills-explained"
+  "ref": "https://claude.com/resources/articles/skills-explained",
+  "src": "8.1.3-08"
  }
 ]
