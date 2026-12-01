@@ -1,0 +1,1259 @@
+[
+ {
+  "id": "1.1.1-01",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs a multi-agent evidence-review system. A lead agent splits each clinical question into sub-questions and spawns one subagent per sub-question. Each subagent has a web search tool and a tool that queries the internal guideline index. Reviewers rejected 9 of 20 reports last week for weak sources. The task descriptions that the lead writes state an objective, an output format and a scope that does not overlap with the other subagents. Tool use in the rejected reports:\n\n```\ntool               calls   share of cited sources\nweb_search          412    88% (mostly marketing and aggregator pages)\nguideline_index       7    12%\n```\n\nSome sub-questions concern recent product recalls that the guideline index does not contain yet. Which change should the team make?",
+  "choices": [
+   "Remove the web search tool from the subagents, because an agent that can reach the guideline index alone is unable to cite marketing or aggregator pages.",
+   "Have the lead add guidance on the tools and sources to prefer to each task description, because the subagents get no direction on where to look first.",
+   "Add a subagent that grades the cited sources after each report is written, because a separate reviewer catches weak sources before a human reads them.",
+   "Move the subagents to a larger model tier, because a more capable model judges the authority of a source better without further instructions from the lead."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A delegation from a lead agent needs four things: an objective, an output format, guidance on the tools and sources to use, and clear task boundaries. When one of them is missing, the subagent fills the gap with a default, and for research that default is generic web search, which tends to surface search-optimized pages instead of authoritative ones. The lead writes every delegation, so the lead prompt is where the missing element is added.",
+  "rationale": [
+   "Incorrect: Restricting a subagent's tools is right when a tool must not be used at all. Here some sub-questions concern recent recalls that the guideline index does not contain, so those subagents need web search. The tool is not the fault; the missing direction on when to use which source is.",
+   "Correct: The task descriptions state an objective, an output format and a scope, but nothing on tools and sources. The counters show the result: 412 web searches against 7 index queries. Source guidance in each delegation steers subagents to the index first and keeps web search for the recall questions.",
+   "Incorrect: A grading subagent is useful as a quality gate on finished work. It runs after the tokens are spent, adds a full pass to each report and leaves the cause in place: subagents that were not told which sources to prefer will keep producing reports that fail the grade.",
+   "Incorrect: A larger tier helps when a task exceeds the reasoning ability of the current model. The evidence points to instructions: the index was queried 7 times because nothing in the delegation says it is the preferred source. A stronger model with the same delegation still has to guess."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.1.1-02",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank runs a transaction-monitoring assistant on the Claude Agent SDK. The main agent delegates each account scan to a subagent named scanner, which reads about 45,000 tokens of ledger rows per scan. Auditors require that each finding in the final report cites the ledger row IDs. The main agent is unable to cite them and sometimes repeats a scan itself, which fills its context. The trace of one delegation:\n\n```\ntool_use     Agent {\"subagent_type\": \"scanner\",\n                    \"prompt\": \"Scan account 4471 for structuring patterns in March.\"}\nsubagent     12 tool calls, 45,210 tokens of tool results\ntool_result  \"Found 3 suspicious patterns in account 4471.\"\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Run the scanner as a fork of the main conversation, because a fork hands its tool results to the parent agent when it has finished its work.",
+   "Let the main agent run the ledger queries itself, because rows that it reads directly are at hand when it writes the citations that the auditors require.",
+   "Raise the turn limit of the scanner, because a subagent that stops early returns a partial report that leaves out the row IDs behind a finding.",
+   "Require in the delegation prompt that the report lists the row IDs per finding, because the final message of a subagent is what its parent gets."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A subagent runs in its own conversation. Its intermediate tool calls and results stay there, and its final message is what returns to the parent as the result of the Agent tool. Whatever the parent needs later, such as identifiers, figures or paths, must therefore be requested as part of the output format in the delegation prompt.",
+  "rationale": [
+   "Incorrect: A fork copies the conversation so far into the subagent instead of starting it fresh, which suits a subtask that needs the parent's history. In both cases the intermediate tool calls and results stay inside the subagent, so the row IDs would still be missing from what returns.",
+   "Incorrect: Doing the work in the main agent is right for small lookups. Each scan reads about 45,000 tokens of ledger rows, and the stem says that repeating scans already fills the main context. The isolation that the subagent provides is the reason to delegate; the report format is what is missing.",
+   "Incorrect: A higher turn limit helps when a subagent is cut off and its output is marked as partial. The trace shows a subagent that finished after 12 tool calls and chose to return one sentence. Nothing in the delegation asked for row IDs, so more turns would not add them.",
+   "Correct: The 45,210 tokens of tool results stay in the subagent's context, and the parent receives the single sentence in the tool result. A delegation that names the required output, here the row IDs per finding, gets the evidence across the boundary without moving the ledger rows into the main context."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.1.1-03",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Trey Research runs a multi-agent research assistant for its analysts. The lead agent spawns subagents for each question, and the token cost is far above the forecast. The team reviews one week of traffic and compares it with a single-agent baseline:\n\n```\nquery class           share   subagents (median)   tokens vs baseline   graded accuracy vs baseline\nsimple fact lookup     64%          6                   11x                 equal\ntwo-way comparison     27%          6                    9x                 +4 points\nbroad market survey     9%          6                    7x                 +21 points\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Add effort rules to the lead prompt that scale the number of subagents with query complexity, because lookups gain no accuracy from six subagents.",
+   "Set the limit on concurrent subagents to two, because fewer subagents that run at the same time reduce the tokens that a single question consumes.",
+   "Route each subagent to the smallest model tier, because a cheaper model per subagent lowers the cost of a question while the fan-out stays as it is.",
+   "Remove the subagents and answer each question with a single agent, because the single agent matches the accuracy on lookups at a fraction of the tokens."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Agents are poor judges of how much effort a query deserves, so the lead prompt should carry explicit scaling rules: one agent with a few tool calls for simple fact-finding, a handful of subagents for direct comparisons, and many subagents with clearly divided responsibilities for complex research. Multi-agent runs burn many times the tokens of a single agent, so the fan-out has to be earned by the difficulty and value of the task.",
+  "rationale": [
+   "Correct: Six subagents are spawned for each class. Lookups, 64% of traffic, cost 11 times the baseline with equal accuracy, while surveys gain 21 points. Scaling rules in the lead prompt keep one agent on lookups, a few subagents on comparisons and the large fan-out for surveys.",
+   "Incorrect: A concurrency limit caps how many subagents run at the same time, which protects rate limits. The lead still spawns six per question, now in turns, so the tokens per question stay the same, the surveys that gain 21 points get slower, and a lookup still gets six subagents where one agent would do.",
+   "Incorrect: A smaller tier for subagents is a routing choice that lowers the price per token when quality holds. It leaves six subagents on each lookup, which is the waste the table shows, and it puts the 21-point gain on surveys at risk without evidence that the smallest tier keeps it.",
+   "Incorrect: A single agent is the right default when multi-agent work shows no benefit. The table shows a benefit that depends on the class: surveys gain 21 points and comparisons 4. Removing the subagents gives up that quality for 36% of traffic to fix a problem that sits in the lookups."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.1.1-04",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A government benefits agency runs a case-correction agent on the Claude Agent SDK. A caseworker approves a written plan at the start of each run, and the agent then works without further prompts. A typical run makes about 40 read-only lookups and one call to a custom tool that adjusts a payment. The adjustment triggers a bank transfer at once and is not reversible. An audit found this run:\n\n```\n09:02  plan shown to the caseworker: \"Reduce the overpayment on case 7731 by 120.00\"\n09:03  caseworker approves the plan\n09:11  tool_use adjust_payment {\"case\": \"7731\", \"delta\": -1200.00}\n09:11  tool_result \"adjustment posted\"\n```\n\nWhich approval design should the team use?",
+  "choices": [
+   "Keep the approval on the plan and instruct the agent to repeat the approved amounts exactly, because the caseworker has then reviewed each figure once.",
+   "Ask the caseworker to approve each tool call of a run, because a prompt before each of the roughly 41 calls leaves no action without a human review.",
+   "Send each adjust_payment call to the caseworker with the tool name and its input before it runs, because the approver then sees the action itself.",
+   "Add a subagent that compares each posted adjustment with the approved plan, because an independent check finds a mismatch shortly after the call."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "An approval gate belongs at the point where the consequential action is about to execute, and the approver must see what will run: the tool and its actual input. Approval of an earlier description, such as a plan, does not bind the later tool call. The permission flow of the Agent SDK supports this: calls that need approval reach a callback with the tool name and the input, and the application shows them to the user and returns allow or deny.",
+  "rationale": [
+   "Incorrect: Plan approval is useful to agree on an approach before work starts. The audit shows why it does not protect an irreversible call: the plan said 120.00 and the call carried -1200.00. An instruction to repeat the amounts is a request to the model, and nothing checks the call against the plan.",
+   "Incorrect: A prompt on each call is right for a short run of risky actions. About 40 of the 41 calls are read-only lookups, so the caseworker would click through dozens of harmless prompts per run, and the one prompt that matters would get less attention. The gate should cover the payment tool.",
+   "Correct: The run has one irreversible action, and the approved text and the executed input differed by a factor of ten. A gate on adjust_payment that shows the tool name and the input lets the caseworker see -1200.00 before the transfer and deny it, while the lookups run without prompts.",
+   "Incorrect: A comparison after the fact is a detection control and suits actions that can be undone. The adjustment triggers a bank transfer at once and is not reversible, so a mismatch found shortly after the call is found too late. The control has to act before the tool runs."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/user-input"
+ },
+ {
+  "id": "1.1.1-05",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Contoso, Ltd. runs a due-diligence system in which a lead agent sends five extraction subagents over a data room and then briefs a writer subagent. Each extraction subagent returns its complete tables in its final message, and the lead repeats them in the brief for the writer. The agents share one working directory. Reviewers compared a report with the data room:\n\n```\nfinal message of each extraction subagent   about 42,000 tokens\nlead context after the five results         about 218,000 tokens\nfigures in the report                       40\nfigures that differ from the data room      7 (each changed between subagent result and writer brief)\n```\n\nThe writer needs the exact figures. Which change should the team make?",
+  "choices": [
+   "Tell the extraction subagents to return a summary of at most 2,000 tokens, because short results keep the lead context small enough to brief the writer well.",
+   "Give the lead a model with a larger context window, because the lead is then able to hold the five results and copy the tables into the brief in full.",
+   "Have the subagents write their tables to files and return a short summary with the file paths, because the writer is then able to read the tables directly.",
+   "Add a checker subagent that compares the figures in the report with the brief of the lead, because a second pass catches figures that changed during writing."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Passing large outputs through the lead agent has two costs: the lead context fills with material it only relays, and each retelling can change details, like a game of telephone. Subagents can instead store their work in an external system or a shared file system and return a lightweight reference. The lead keeps a short summary for planning, and the agent that needs the detail reads it from the artifact.",
+  "rationale": [
+   "Incorrect: A condensed summary is the right return value when the parent needs conclusions. Here the writer needs the exact figures, and a 2,000-token summary of a 42,000-token table set drops most of them. The lead context would shrink, and the writer would have less to work from than today.",
+   "Incorrect: A larger window would hold five results of 42,000 tokens. The seven wrong figures did not come from truncation: each changed when the lead retold the tables in the brief. The lead would still copy 210,000 tokens of tables by hand through its own output, at a higher cost per run.",
+   "Correct: Five results of 42,000 tokens put about 210,000 tokens into the lead, and seven of 40 figures changed in the retelling. Files in the shared directory carry the tables unchanged to the writer, and the lead holds summaries and paths, which is what it needs to coordinate.",
+   "Incorrect: A checker is useful when the reference it checks against is sound. The seven figures changed between the subagent result and the writer brief, so the brief already contains the errors, and a comparison of report and brief would pass them. The check would have to read the source tables."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.1.1-06",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Fabrikam, Inc. runs a contract-audit agent on the Claude Agent SDK. The main agent is meant to delegate one audit area to each of four subagents. The system prompt already says that subagents must do their work themselves and must not delegate. Last night one request produced this tree before an engineer stopped it:\n\n```\nlevel 1    4 subagents   (spawned by the main agent)\nlevel 2   19 subagents   (spawned by level 1)\nlevel 3   57 subagents   (spawned by level 2)\ncost when the run was stopped: 31 times the median run\n```\n\nThe four first-level delegations must remain possible. Which change should the team make?",
+  "choices": [
+   "Set the subagent depth limit to one level and a spend cap on the query, because the runtime enforces both, whatever the model decides to delegate.",
+   "Rewrite the system prompt to forbid nested delegation in stronger terms, because a clearer instruction stops subagents from spawning further agents.",
+   "Lower the limit on concurrent subagents to eight, because a tree grows slowly when at most eight subagents are allowed to run at the same time.",
+   "Remove the Agent tool from the tools of the main agent, because an agent without the delegation tool is unable to start a tree in the first place."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "In the Agent SDK a subagent can spawn subagents of its own, so one prompt can grow into a tree, and each agent in it makes billable requests. Prompt instructions about delegation only steer the model. The runtime offers hard limits on nesting depth, on concurrent subagents and on the spend of a query, and it enforces them regardless of how the model chooses to delegate.",
+  "rationale": [
+   "Correct: The tree has 4, 19 and 57 agents on three levels although the prompt forbids nested delegation. A depth limit of one keeps the four first-level subagents and leaves them unable to spawn, so they do the work themselves, and a spend cap ends a query that still runs away.",
+   "Incorrect: Stronger wording can reduce how often a model delegates and is worth having. The system prompt already forbids nested delegation, and 76 nested subagents were spawned anyway. An instruction steers the model; it is not enforced, so the cost of a run stays unbounded.",
+   "Incorrect: A concurrency limit caps how many subagents run at once and refuses further spawns until one finishes. With four first-level subagents running, four slots remain for nested ones, and each finished agent frees another. The tree grows more slowly, and its total cost stays unbounded.",
+   "Incorrect: Removing the delegation tool is right for an agent that must work alone. The stem requires that the four first-level delegations remain possible, and without the Agent tool the main agent has to do the four audit areas in its own context. The nesting below level 1 is the problem."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.1.1-07",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Humongous Insurance runs a claims-settlement agent with the Claude Agent SDK on autoscaled containers. Payouts above a threshold need approval from a claims supervisor, and a notification already reaches the supervisor within seconds. The approval callback waits inside the worker process for the answer. The platform recycles a container after 15 minutes without traffic, which the team is unable to change, and a recycled container loses its local disk. Last week:\n\n```\napproval requests                          212\nmedian time until the supervisor answers   3 h 40 min\nrequests answered within 15 minutes         19\nruns lost while waiting                    193 (container recycled, run started again from the beginning)\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Return a defer decision from a PreToolUse hook for the payout tool, because the process is then free to exit and the run resumes later from the persisted session.",
+   "Mirror the session transcripts to shared storage with a session store adapter, because another container must be able to resume the run when the answer arrives.",
+   "Approve a payout automatically when no answer arrives within 15 minutes, because the run then completes before the platform recycles the container it runs in.",
+   "Run the agent in the permission mode that denies each call that would prompt, because a denied payout ends the run cleanly before the container is recycled.",
+   "Notify a second supervisor when a request is 10 minutes old, because a faster answer keeps most of the requests inside the 15-minute window of a container."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "An approval callback can stay pending indefinitely, and execution is paused until it returns, which ties the run to one live process. When a human may take longer than the process can stay up, the documented pattern is to defer the tool call from a PreToolUse hook, let the process exit and resume later from the persisted session. On ephemeral hosts the session must also be persisted where another host can load it, which is what a session store adapter provides.",
+  "rationale": [
+   "Correct: The median answer takes 3 h 40 min and a container lives 15 minutes without traffic, so 193 of 212 waits outlived their process. Deferring the payout call instead of waiting in the callback lets the process exit with the run paused at the approval, to be resumed when the supervisor answers.",
+   "Correct: A recycled container loses its local disk, and session files are local to the machine that wrote them. A session store adapter mirrors the transcript to shared storage, so the container that receives the supervisor's answer can load the session and continue the run at the deferred call.",
+   "Incorrect: A timeout with a default decision suits low-risk actions where the default is to deny or to skip. Here the default would approve payouts above the threshold without the supervisor, which removes the control the process exists for, in 193 of 212 cases at the current answer times.",
+   "Incorrect: The mode that turns prompts into denials fits headless agents that must not perform any action outside an allow list. Payouts above the threshold would be denied each time, so the run would end without the settlement and the supervisor would have nothing to approve.",
+   "Incorrect: Escalation to a second approver shortens long waits and is a reasonable addition to an approval process. With a median of 3 h 40 min and 19 of 212 answers inside 15 minutes, it does not bring the wait under the lifetime of a container, and a run that waits longer is still lost."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/user-input"
+ },
+ {
+  "id": "1.1.1-08",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Proseware, Inc. plans to add parallel subagents to an analyst agent that works in a single context today. In trials on this system a multi-agent run used four to eight times the tokens of a single-agent run. An architect reviews five recurring workloads:\n\n```\nworkload                             pieces   pieces depend on each other    material per piece\nW1 vendor risk sweep                   12     no                             about 40,000 tokens of filings\nW2 rewrite of one pricing policy        6     yes, shared definitions        about 3,000 tokens\nW3 questions on the staff handbook      3     no                             one shared handbook of 5,000 tokens\nW4 regional market scan                 8     no                             about 60,000 tokens of reports\nW5 stepwise ledger reconciliation       9     yes, each step uses the last   about 4,000 tokens\n```\n\nWhich two workloads should the architect move to parallel subagents? Each correct answer presents part of the solution.",
+  "choices": [
+   "W1, because the twelve vendors are independent of each other and their filings together exceed what one context can hold while the agent still reasons well.",
+   "W2, because six subagents can rewrite the six sections at the same time and the lead agent can reconcile the shared definitions when it merges the results.",
+   "W3, because the three questions are independent of each other and three subagents return their answers sooner than one agent that works through them in turn.",
+   "W4, because the eight regions can be explored separately and each subagent returns a distilled summary in place of its 60,000 tokens of source reports.",
+   "W5, because nine subagents shorten the reconciliation when each one receives the result of the previous step as part of the task description it is given."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "Parallel subagents pay off for breadth-first work: pieces that are independent of each other and that together carry more material than one context window handles well. Each subagent explores in its own context and returns a condensed result. They do not pay off when the pieces share context or depend on each other, or when the material is small, because the token multiple of a multi-agent run then buys coordination overhead and no extra coverage.",
+  "rationale": [
+   "Correct: Twelve independent vendors with about 40,000 tokens each make about 480,000 tokens of filings, far more than one context should carry. Each subagent can read one vendor in isolation and return its findings, so the token multiple buys coverage that the single context cannot give.",
+   "Incorrect: Splitting a document by section works when sections are independent. The six sections share definitions, so six isolated subagents would each make their own choices and the lead would have to repair the conflicts. The material is 18,000 tokens in total and fits one context.",
+   "Incorrect: The questions are independent, but the material is one shared handbook of 5,000 tokens that fits easily in a single context. Three subagents would each read the same handbook, so the run pays four to eight times the tokens for answers that one agent gives from one reading.",
+   "Correct: Eight independent regions with about 60,000 tokens each make about 480,000 tokens of reports. A subagent per region keeps that reading out of the lead context and returns a short summary, and the regions do not need each other's results, so they can run at the same time.",
+   "Incorrect: Steps that each use the result of the previous one are sequential by nature, so the nine subagents could not run in parallel. Passing each result through a task description adds a handoff per step for about 4,000 tokens of material, which one agent handles in one context."
+  ],
+  "ref": "https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them"
+ },
+ {
+  "id": "1.1.1-09",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Northwind Traders runs a supplier-screening system. A lead agent sends one subagent to each source (sanctions lists, court records, news) and merges the three reports. A supplier with a published court judgment was cleared, and the team suspects that the lead ignored a finding. The trace of the run:\n\n```\ns1 sanctions   6 tool calls, 0 errors            report: \"No sanctions entries found.\"\ns2 courts      9 tool calls, 9 timeouts (10 s)   report: \"No adverse court records found.\"\ns3 news        7 tool calls, 0 errors            report: \"No adverse media found.\"\nlead           final: \"Supplier cleared: no adverse findings in three sources.\"\ntool wrapper   on a timeout it returns an empty result list without an error flag\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Add a verifier subagent that repeats the three searches before the lead writes its conclusion, because an independent second run exposes a record that the first run missed.",
+   "Instruct the lead to treat a report without findings as unconfirmed, because a cautious lead does not clear a supplier on the strength of negative reports.",
+   "Raise the timeout of the court-records tool from 10 to 60 seconds, because a longer wait lets the nine calls finish and return the records to the subagent.",
+   "Return tool failures to the subagent as errors and require a coverage status per source in each report, because an empty search and a failed one look alike to the lead."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "In a multi-agent system an error in one place compounds: a failed tool call that looks like an empty result becomes a confident negative in the subagent's report and then a conclusion in the lead's synthesis. Agents adapt well when they are told that a tool is failing, so failures should reach them as errors. The output format that the lead requests should also make coverage explicit, so that 'checked and found nothing' and 'could not check' are different reports.",
+  "rationale": [
+   "Incorrect: A verifier adds value when it checks by different means. A repeat of the same searches goes through the same wrapper, so a timeout again arrives as an empty list and the second run confirms the first. The cost of each screening doubles while the silent failure stays in place.",
+   "Incorrect: Distrust of negative reports would have stopped this clearance, but two of the three reports are sound: s1 and s3 searched without errors and found nothing. The lead has no signal to tell them from s2, so it would have to block or repeat the screening of each clean supplier.",
+   "Incorrect: A longer timeout fits a tool that is slow and otherwise reliable, and it may lower the number of failures. It does not change what happens on the failures that remain: the wrapper still returns an empty list, and the subagent still reports that no records were found.",
+   "Correct: The lead did not ignore a finding; s2 had nine timeouts that the wrapper turned into empty results, and its report reads like a clean search. An error result lets the subagent retry or say that it could not check, and a coverage status per source lets the lead see the gap before it concludes."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.1.1-10",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Adatum Corporation runs a procurement system on Claude Managed Agents. A coordinator delegates to subagents, and the purchase-order tool of one subagent requires confirmation by a buyer. Buyers complain that approved orders start late, and the team plans to add buyers to the rota. The client forwards a request to a buyer when it receives the idle event of the session. Events on the primary stream for one order:\n\n```\n10:02:10  agent.mcp_tool_use create_po  evaluated_permission: ask  session_thread_id: sthr_po\n10:02:11  session.thread_status_idle  sthr_po  stop_reason: requires_action\n10:02:11  session status: running (two other subagent threads are still working)\n10:41:30  session.status_idle  stop_reason: requires_action  -> client notifies the buyer\n10:43:05  buyer approves -> client sends user.tool_confirmation\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Add buyers to the approval rota as planned, because the 41 minutes between the tool call and its confirmation are time that the request spent in the queue of the buyers.",
+   "Notify the buyer when the cross-posted tool call with an ask evaluation arrives on the primary stream, because the session goes idle when no thread is running any more.",
+   "Interrupt the session when a subagent thread reports requires_action, because the session then goes idle at once and the client forwards the pending request to a buyer.",
+   "Open a stream for each subagent thread and send the confirmation on that stream, because a thread that waits for a confirmation accepts the answer on its own stream."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "In a multi-agent session on Managed Agents, a subagent's tool call that needs confirmation is cross-posted to the primary stream with the ID of the originating thread. The session as a whole is idle only when no thread is running, so the session-level idle event can arrive long after the call. A client should answer each tool-use event that evaluates to ask when that event arrives; the server routes the confirmation to the right thread.",
+  "rationale": [
+   "Incorrect: More approvers help when requests wait in the approvers' queue. The buyer was notified at 10:41:30 and approved at 10:43:05, about a minute and a half later. The other 39 minutes passed before the client forwarded the request, so a larger rota would not move the start of the order.",
+   "Correct: The call that needs confirmation is on the primary stream at 10:02:10, but the client waits for the session-level idle event, which comes at 10:41:30 when the other two threads have stopped. Acting on the tool-use event itself removes about 39 minutes, with no change to the buyers.",
+   "Incorrect: An interrupt is the tool to stop and redirect work. Without a thread ID it stops each thread of the session, including the two that are working, and on a thread blocked on requires_action it closes the pending tool call with an error result, so the order would have to be requested again.",
+   "Incorrect: Thread streams are useful to inspect the reasoning and tool calls of one subagent. The blocking call is already cross-posted to the primary stream, and confirmations are posted to the session, which routes them. Extra streams add connections and leave the client's late trigger as it is."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/session-threads"
+ },
+ {
+  "id": "1.1.1-11",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Litware, Inc. runs a contract-review system for its legal team. A supervisor agent passes each contract through four subagents in sequence: one extracts clauses, one scores risk, one drafts redlines and one reviews the draft. Each subagent receives a summary from the previous one. Contracts are independent of each other, and one contract fits comfortably in a single context. Metrics for 300 contracts:\n\n```\ntokens spent on handoff summaries and coordination            58%\ntokens spent on extraction, scoring and drafting              42%\nredlines that cite a clause number absent from the contract   23%\nshare of defects traced to a detail dropped in a handoff      81%\n```\n\nWhich redesign should the team choose?",
+  "choices": [
+   "Give each contract to one subagent that performs the four phases and keep a separate check of its result, because the phases share context and the contracts do not.",
+   "Keep the four roles and pass the full transcript of each subagent to the next one, because no detail is dropped when a handoff contains the complete work so far.",
+   "Keep the four roles and add a fifth subagent that maintains the clause list for the others, because a shared record takes the place of the summaries that lose detail.",
+   "Keep the four roles and run them on a larger model tier, because a more capable model writes handoff summaries that preserve clause numbers and other small details."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Work should be divided along context boundaries, not along types of work. Sequential phases of the same task need the same context, so a split by role forces a handoff at every step, and each handoff costs tokens and loses fidelity. Good boundaries are independent units, such as separate documents or research paths, and black-box verification, which needs little of the context in which the work was done.",
+  "rationale": [
+   "Correct: The four phases work on the same contract and need the same clauses, so the split by role creates the handoffs that take 58% of the tokens and cause 81% of the defects. Contracts are independent and fit one context, so one subagent per contract keeps the context whole; a check of the result needs little of it.",
+   "Incorrect: Full transcripts would stop details from being dropped, at the price of growing input for each later role: the reviewer would read the work of three predecessors. The coordination share would rise above 58%, and the isolation that separate subagents are meant to provide would be gone.",
+   "Incorrect: A shared artifact is the right channel when independent agents must exchange large outputs. Here it would repair one symptom, the clause numbers, while four agents still work on the same contract in sequence and still need the handoffs that consume most of the tokens. A fifth agent adds coordination.",
+   "Incorrect: A larger tier may write better summaries and lower the 23% somewhat. The structure stays: four handoffs per contract and 58% of tokens spent on coordination, now at a higher price per token. The defects come from the boundaries between the agents, which a stronger model does not move."
+  ],
+  "ref": "https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them"
+ },
+ {
+  "id": "1.1.1-12",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Tailspin Toys migrates its product catalog with a multi-agent system. A generator subagent transforms the records of a batch, and a verifier subagent decides whether the batch may be published. The task description of the verifier reads: \"Check that the batch is correct.\" Two defective batches were published last month:\n\n```\nbatch 0412  verifier ran 2 of 180 validation checks, both passed, verdict: pass\n            defect: 1,140 records with a wrong currency (covered by check 57)\nbatch 0419  verifier ran 180 of 180 checks, verdict: pass\n            defect: the rule that must reject records without a safety label accepted 312 of them\n            (no check feeds that rule a record that it has to reject)\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "State in the task of the verifier that it must run the complete check suite and report each failure before it gives a verdict, because it stopped after two passes.",
+   "Add negative tests that feed the rules records which they have to reject, because checks that pass on valid input do not show that invalid input is refused.",
+   "Give the verifier the full conversation of the generator as context, because a verifier that knows how a batch was built is better placed to judge its result.",
+   "Run the verifier three times per batch and publish on a majority of pass verdicts, because repeated runs average out a verifier that sometimes stops too early.",
+   "Let the generator verify its own batch in the same context, because the agent that wrote the transformation knows best which of the checks matter for it."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "A verification subagent is a good boundary because verifying needs little of the context in which the work was produced. Its typical failure is an early victory: it runs one or two checks, sees them pass and declares success. The mitigations are concrete criteria in its task (run the complete suite, report every failure), comprehensive scenarios, and negative tests that confirm that inputs which should fail do fail.",
+  "rationale": [
+   "Correct: In batch 0412 the verifier ran 2 of 180 checks and passed the batch, and check 57 would have caught the currency defect. 'Check that the batch is correct' sets no bar. A task that demands the complete suite and a report of each failure removes the room for the shortcut.",
+   "Correct: In batch 0419 the complete suite ran and passed, yet a rule accepted 312 records that it has to reject, because no check exercises a rejection. Negative tests confirm that invalid records fail, which a suite of checks on valid input cannot show however completely it is run.",
+   "Incorrect: More context helps an agent that must continue someone's work. A verifier can judge a batch as a black box from the records and the checks, and the generator's conversation would fill its context and carry over the generator's own assumptions. Neither defect was caused by missing background.",
+   "Incorrect: Voting helps when errors are random and independent between runs. Batch 0419 would pass three times, because the suite has no check for the rejection rule, and a verifier whose task sets no bar can take the same shortcut in each run. Three runs also triple the verification cost.",
+   "Incorrect: Self-checks in the generator's context save a handoff and suit quick sanity checks. A verifier needs little of that context and can test the batch as a black box, while the generator's context holds the reasoning behind both defects. The missing bar and the missing negative tests would remain."
+  ],
+  "ref": "https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them"
+ },
+ {
+  "id": "1.1.1-13",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Relecloud runs a deal-desk system on Claude Managed Agents. In one session a coordinator serves analysts who work on 14 data rooms. It delegates each question to a new subagent, which reads the data room concerned from the start. After two days, in which the analysts asked about the first data room only, the coordinator is unable to start another subagent, and the team considers a second tier of coordinators. The session shows:\n\n```\nchild threads of the session   25 (24 idle with stop_reason end_turn, 1 running)\narchived threads               0\ntokens per question            about 82,000, of which about 78,000 to read the data room again\nquestions so far               25, of which 21 follow up on an earlier answer\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Add a second tier of coordinators below the first one, because each coordinator then manages its own set of subagent threads for the data rooms assigned to it.",
+   "Answer the questions in the primary thread, because the coordinator is then able to read each data room once and keep what it has read in its own context.",
+   "Send follow-ups to the thread of the subagent that gave the earlier answer and archive finished threads, because a thread keeps its history and idle ones count.",
+   "Switch off inline subagents and list one predefined data-room agent, because a predefined agent keeps its knowledge of a data room from one call to the next."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "On Managed Agents each subagent works in its own session thread, and that thread is persistent: the coordinator can send a follow-up to a subagent it called earlier, and the subagent retains its previous turns. A session can hold a limited number of child threads at a time, and idle threads count until they are archived. Delegation is one level deep, so a deeper hierarchy is not the way to gain capacity.",
+  "rationale": [
+   "Incorrect: A deeper hierarchy is how some frameworks scale delegation. On Managed Agents delegation is one level deep, and an agent that itself delegates cannot be listed as a subagent. A second tier would also leave the cause in place: a new thread and a fresh read of 78,000 tokens for each question.",
+   "Incorrect: One context is efficient for a single small corpus. The coordinator serves 14 data rooms, and this one alone takes about 78,000 tokens to read, so the primary thread would fill with source material. Keeping that reading out of the coordinator is the reason the questions are delegated.",
+   "Correct: 21 of 25 questions are follow-ups, yet each went to a new thread that spent about 78,000 of 82,000 tokens on reading the data room again. A follow-up to the existing thread reuses what that subagent has read, and archiving finished threads frees places under the limit of 25 child threads.",
+   "Incorrect: A predefined agent brings its own model, system prompt and tools, which is useful for specialists. What a subagent knows about a data room lives in the history of its thread, not in the agent definition, and each new call of a predefined agent can still start a new thread that reads from the start."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration"
+ },
+ {
+  "id": "1.1.2-01",
+  "obj": "1.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. hosts a support agent built with the Claude Agent SDK on three autoscaled workers behind a load balancer. The service stores the session ID of each conversation and passes it to the resume option on the next request. Customers report that the agent often forgets the conversation. Workers are replaced on each deployment and on scale-in, and their local disks are not kept. Resume results of the last day:\n\n```\nfollow-up request served by             requests   prior context present\nthe worker that created the session      1,204          1,204\nanother worker                           2,371              0\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Configure sticky routing on the load balancer by session ID, because each follow-up then reaches the worker that holds the transcript on its local disk.",
+   "Use the continue option on follow-up requests, because it picks up the most recent session in the working directory and needs no session ID to do so.",
+   "Attach a session store adapter that mirrors the transcripts to shared storage, because session files are local to the machine that created them.",
+   "Raise the retention period for local transcripts on the workers, because a longer period keeps session files available for follow-ups that come late."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The Agent SDK writes a session as a transcript file on the local disk of the host that ran it, so resume by ID works on that machine and nowhere else. For multi-host, serverless or ephemeral deployments a session store adapter mirrors the transcripts to a backend that every host can reach, and resume then loads the session from the store. Where that is not wanted, the alternative is to capture results as application state and pass them into a fresh session.",
+  "rationale": [
+   "Incorrect: Sticky routing sends a conversation back to the worker that created it and would help while that worker exists. Workers are replaced on each deployment and on scale-in, and their disks are not kept, so the transcript disappears with the worker and the next follow-up finds nothing.",
+   "Incorrect: Continue resumes the most recent session in the current directory and suits an application that runs one conversation at a time. It reads the same local files, so it finds nothing on another worker, and on a worker that serves many customers the most recent session belongs to someone else.",
+   "Correct: Resume worked in 1,204 of 1,204 requests on the worker that created the session and in none of 2,371 on another worker. The session file exists on one machine. A session store adapter mirrors transcripts to shared storage, so each worker, including a new one, can resume them.",
+   "Incorrect: Retention settings decide how long local transcripts are kept before cleanup and matter when old sessions vanish. The failures here follow the worker that serves the request, not the age of the session: the file exists, on a different machine, or was lost with a replaced worker."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/sessions"
+ },
+ {
+  "id": "1.1.2-02",
+  "obj": "1.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fourth Coffee runs a store-configuration agent on the Claude Agent SDK with file checkpointing enabled. The runbook says that a failed run is rolled back by rewinding the files to the first checkpoint of the session. After a failed run an engineer resumed the session and rewound it, and the stores still received a broken configuration. What the run had changed:\n\n```\nchange                               made with          state after the rewind\n6 pricing files                      Edit tool          restored\n3 tax files (sed -i in a script)     Bash tool          still modified\n1 row in the central price table     custom API tool    still modified\n```\n\nWhich change should the team make to the rollback design?",
+  "choices": [
+   "Add a git commit before each run and a compensating call for the price table, because the rewind covers files changed through the file-editing tools.",
+   "Capture a checkpoint at each turn instead of the first one, because more restore points let the rewind reach the state from before the script was run.",
+   "Fork the session before the risky step and discard the fork after a failure, because a fork keeps the changes of a branch apart from the original.",
+   "Rewind inside the original stream instead of a resumed session, because a resumed session has no access to the checkpoints of the run that made them."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "File checkpointing in the Agent SDK backs up files before the Write, Edit and NotebookEdit tools modify them, and a rewind restores those files. It does not undo what a Bash command did to a file, it does not track remote or network resources, and it does not rewind the conversation. A rollback design has to cover the remaining changes by other means, such as version control for the working tree and compensating actions for external systems.",
+  "rationale": [
+   "Correct: The table matches the documented scope: the six files changed with Edit were restored, the three changed by sed in a Bash script and the remote table row were not. A commit before the run lets git revert the working tree, and the external row needs its own compensating call.",
+   "Incorrect: Several checkpoints are useful to rewind to an intermediate state, for example to keep a refactoring and undo the tests. Each of them covers the same kind of change. The tax files were modified through Bash and the row through an API, so no restore point brings them back.",
+   "Incorrect: A fork starts a new session with a copy of the conversation history, which is the way to explore an alternative approach. It branches the conversation and not the file system: edits made in a fork are real and visible to each session in the directory, and the remote row is untouched.",
+   "Incorrect: Rewinding during the stream is possible and saves a resume. Rewinding after resuming the same session is the documented way to rewind later, and the engineer's rewind did restore the six pricing files. The other changes are outside what checkpoints track, whenever the rewind is called."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/file-checkpointing"
+ },
+ {
+  "id": "1.1.2-03",
+  "obj": "1.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Wide World Importers runs a nightly customs-audit agent with its own harness on the Messages API. One run works through about 600 declarations in four hours and builds up findings against which later declarations are checked. The harness keeps the conversation and the findings in the memory of the worker. Workers are preempted from time to time, and the harness then starts the run again:\n\n```\nnight   preemptions   declarations processed in total   declarations in scope\nMon          0                   600                          600\nTue          2                 1,310                          600\nWed          1                   985                          600\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Wrap each API call in more retries with exponential backoff, because a request that is repeated often enough gets through after the loss of a worker.",
+   "Split the run into 600 separate runs of one declaration each, because a preemption then costs the work on a single declaration and nothing more.",
+   "Move the run to a model with a larger context window, because a run that holds more of its history has less work to repeat after it is restarted.",
+   "Append each step to a durable log outside the worker and resume from the last recorded event, because the state of the run then survives the worker."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A long-running agent is stateful, and a restart from the beginning is expensive. The state of a run, meaning the events of the conversation and what the agent has established, should live in a durable log outside the process that runs the loop. The harness then becomes replaceable: a new instance reads the log and resumes from the last recorded event instead of repeating finished work.",
+  "rationale": [
+   "Incorrect: Retries with backoff handle transient API errors such as overload. The retry loop runs inside the worker, so it ends when the worker is preempted, together with the conversation and the findings held in memory. On Tuesday the run processed 1,310 declarations for a scope of 600.",
+   "Incorrect: Independent single-item runs are a good design when items do not depend on each other. Here the run builds up findings against which later declarations are checked, so 600 isolated runs would each start without those findings and the audit would lose its cross-declaration checks.",
+   "Incorrect: A larger context window lets a single run hold more history before it needs trimming. The context exists in the memory of the worker and in the requests it sends, so it is lost at a preemption just the same. The window is not where the Tuesday run lost its 710 repeated declarations.",
+   "Correct: The table shows full restarts: 1,310 and 985 declarations processed for a scope of 600. With each step appended to a log that outlives the worker, a new worker resumes from the last event and keeps the findings built so far, so a preemption costs the step in progress."
+  ],
+  "ref": "https://www.anthropic.com/engineering/managed-agents"
+ },
+ {
+  "id": "1.1.2-04",
+  "obj": "1.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Consolidated Messenger runs a case-handling agent on Claude Managed Agents. At 09:00 the team saved agent version 8, which moves the agent to a newer model and a revised system prompt. Standard tenants are meant to use version 8. Regulated tenants may run a configuration when their compliance team has validated it, and so far that is version 7. The session inventory at 11:00:\n\n```\ncohort                               created         agent version\nin-flight sessions                   before 09:00    7\nnew sessions, standard tenants       after 09:00     8\nnew sessions, regulated tenants      after 09:00     8\ncreate request, both tenant types:   {\"agent\": \"<agent id>\", \"environment_id\": \"<environment id>\"}\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Interrupt the in-flight sessions and move them to version 8, because sessions on mixed versions make the regulated cohort harder to audit later.",
+   "Create sessions for regulated tenants with an agent reference that pins version 7, because an agent ID by itself resolves to the latest version.",
+   "Create sessions for regulated tenants with an override that sets the previous model, because the model is the part of version 8 that needs validation.",
+   "Save the configuration of version 7 again as version 9, because new sessions of both tenant types then start on the configuration that was validated."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Managed Agents versions the agent resource. A session created with the agent ID as a string runs the latest version at that moment, while a session created with an object that names a version is pinned to it, which lets a team stage the rollout of a new version cohort by cohort. An existing session keeps the configuration it was created with: its model and system prompt cannot change afterward, so a new version reaches traffic through session creation.",
+  "rationale": [
+   "Incorrect: The in-flight sessions were created before 09:00 and run version 7, which is what a validated cohort needs, and an existing session cannot change its model or system prompt in any case. The sessions that violate the rule are the new regulated ones, and they would stay on version 8.",
+   "Correct: The create request passes the agent ID as a string, so each new session takes the latest version, which is 8 since 09:00. A reference that names version 7 pins regulated sessions to the validated configuration, and standard tenants keep the ID form and stay on version 8.",
+   "Incorrect: An override changes fields of the agent for one session and suits a trial of another model. Without a version it applies to the latest version, so regulated sessions would run the previous model with the revised system prompt of version 8, a combination that nobody has validated.",
+   "Incorrect: Saving the old configuration as the newest version is a rollback and would put new regulated sessions on a validated configuration. It also takes version 8 away from the standard tenants, who are meant to use it. Pinning by cohort meets both requirements without a rollback."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/sessions"
+ },
+ {
+  "id": "1.1.2-05",
+  "obj": "1.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Trey Research runs a literature-review agent with its own harness on the Messages API and a file-based memory directory. A review takes about six hours, and the harness starts a fresh context window several times per review. After each fresh window the agent repeats searches, and twice it contradicted a scoping decision that was made earlier with the analyst. The team lists where state lives today:\n\n```\nstate                                                 lives in\nreview plan and list of finished steps                context window\nscoping decisions agreed with the analyst             context window\nraw search results (about 60,000 tokens per search)   context window\nformatting preferences of the analyst                 memory directory\n```\n\nWhich memory design should the team adopt?",
+  "choices": [
+   "Write the full conversation to the memory directory before each fresh window and load it again afterward, because no part of the state is lost in that way.",
+   "Record the plan, the progress and the decisions in memory as the work proceeds and keep links to the raw results, because those can be fetched again later.",
+   "Save the raw search results to the memory directory and load them into each fresh window, because repeated searches are the largest cost of a fresh window.",
+   "Keep the current layout and start fresh windows less often, because fewer fresh windows mean fewer occasions on which the plan and the decisions are lost."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "For work that outlives a context window, the agent should write structured notes to storage outside the window as it goes: the plan, what is finished, decisions and key findings. Those notes are small and are read back after a reset. Bulky material such as raw tool results stays out of durable notes; the agent keeps lightweight identifiers, such as paths, queries or links, and loads the data again when a step needs it.",
+  "rationale": [
+   "Incorrect: A full transcript on disk loses nothing, but loading it again puts the old conversation, including each 60,000-token search result, back into the fresh window. The window is full again at once, which defeats the reason for starting it, and the agent must dig the plan out of the transcript.",
+   "Correct: The plan, the finished steps and the scoping decisions live in the context window, so each fresh window drops them; that explains the repeated searches and the contradicted decision. As notes in memory they survive a reset in a few hundred tokens, and links let the agent fetch a raw result when a step needs it.",
+   "Incorrect: Stored results would save the cost of searching again. Loading them into each fresh window brings back about 60,000 tokens per search, and the items whose loss caused the damage, the plan, the progress and the scoping decisions, would still exist in the context window alone.",
+   "Incorrect: Fewer fresh windows reduce how often state is dropped and may suit a short task. A six-hour review with 60,000-token results still outgrows a window, each remaining reset loses the plan and the decisions as before, and a model recalls less reliably as its context fills up."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "id": "1.1.2-06",
+  "obj": "1.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Blue Yonder Airlines runs a disruption-handling agent on Claude Managed Agents. The operations console follows each session over the event stream. After a network drop the console reconnects and then, to be safe, sends the last user message again. Operators see gaps in the timeline and passengers who were rebooked twice. One session:\n\n```\n14:10:02  console stream disconnects (212 events received so far)\n14:10:05 - 14:18:40  the session keeps working: 37 more events, two rebooking tool calls\n14:18:41  session idle, stop_reason end_turn\n14:19:10  console reconnects, shows the events that arrive from now on, sends the user message again\n14:19:11  session running: the agent starts on the rebooking request a second time\n```\n\nWhich change should the team make to the console?",
+  "choices": [
+   "Create a new session after each disconnect and replay the conversation into it, because a fresh session has an event history that is complete and in order.",
+   "Keep sending the last user message again and tell the agent to ignore repeats, because the message is needed to wake a session after the stream has dropped.",
+   "Poll the session status after a reconnect and wait until it is running again, because a session that is running sends the events once more that were missed.",
+   "Open a new stream, list the event history to fill the gap and skip the event IDs already seen, because the session persists and needs no repeated message."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A Managed Agents session runs on the server and persists its event history independently of any client connection. A client that lost its stream reconnects without missing events by opening a new stream, listing the event history to seed the set of event IDs it has seen, and then tailing the live stream while skipping those IDs. Sending a user message is how work is started, so repeating one after a reconnect starts the work again.",
+  "rationale": [
+   "Incorrect: A new session is right when a conversation should start over. The original session kept working during the drop and made two rebooking calls, so a replay into a fresh session would have the agent act on the same passengers again, and the 37 missed events would still be absent from the timeline.",
+   "Incorrect: The session did not need waking: it worked through the drop and went idle at 14:18:41 with end_turn because the turn was finished. A user message starts a new turn, which is why the rebooking began a second time. An instruction to ignore repeats leaves that to the model's judgment.",
+   "Incorrect: Polling the status tells the console whether the agent is working. The stream delivers events that occur after it was opened and does not replay the 37 that the console missed, and this session is idle with end_turn, so nothing will make it run until someone sends it a new message.",
+   "Correct: The session produced 37 events and finished its turn while the console was away, and the repeated message started the work again. Listing the history fills the gap, skipping known IDs avoids duplicates in the timeline, and sending nothing leaves the finished turn alone."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/events-and-streaming"
+ },
+ {
+  "id": "1.1.2-07",
+  "obj": "1.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "First Up Consultants runs an engagement agent on Claude Managed Agents. Each client engagement is one long-lived session to which consultants return over several weeks, and the agent keeps its working papers as files in the sandbox of the session. A consultant resumed an engagement and found the conversation intact and the working papers gone. The team assumes that the session was idle for too long and plans a weekly keep-alive message. The history of the session:\n\n```\nMar 03           session and sandbox created\nMar 03 - Mar 30  activity on 14 days, the last on Mar 30\nApr 16           consultant sends a message: history present, sandbox new and empty\nlongest period without activity: 17 days (Mar 30 to Apr 16)\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Have the agent write its working papers to the session outputs as it goes, because sandbox state is kept for 30 days from creation, whatever the activity.",
+   "Send the planned keep-alive message once a week, because regular activity in a session resets the retention window of its sandbox before that window ends.",
+   "Archive each session between two consulting visits, because an archived session preserves its history and its files until a consultant opens it again.",
+   "Pin each session to a fixed agent version, because the sandbox of a session is replaced by an empty one when the agent definition changes mid-engagement."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A Managed Agents session keeps its conversation history until the session is deleted, and it checkpoints the sandbox when it goes idle. The sandbox state has its own lifetime: it is preserved for 30 days after the sandbox is created, and activity does not extend that window. After that a resumed session starts from a fresh sandbox, so a workflow that depends on files must write the important artifacts to outputs, or to another durable store, before the window ends.",
+  "rationale": [
+   "Correct: The sandbox was created on March 3 and the session was resumed on April 16, 44 days later. The 17 idle days are not what counts: sandbox state is preserved for 30 days after creation, and activity does not extend it. Working papers written to outputs do not depend on that window.",
+   "Incorrect: A keep-alive would help if retention were measured from the last activity. The session was active on 14 days up to March 30, well inside any idle limit, and the files were still gone on April 16. The 30-day window runs from the creation of the sandbox and is not extended by activity.",
+   "Incorrect: Archiving stops new events from being sent to a session while its history is preserved, which suits finished engagements. It is not described as extending the lifetime of sandbox state, and a session that consultants return to must stay open, so the papers would be lost in the same way.",
+   "Incorrect: Pinning a version controls which agent configuration a new session runs and is useful for staged rollouts. Nothing in the history shows a change of the agent, and the documented cause fits the dates: sandbox state is preserved for 30 days after creation, and this sandbox was 44 days old on April 16."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/events-and-streaming"
+ },
+ {
+  "id": "1.1.2-08",
+  "obj": "1.1.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Alpine Ski House uses one long-running agent to build a booking-data pipeline of 140 transformation rules. The work spans many sessions, and each session starts with a fresh context. Two problems recur:\n\n```\nsession 5   ended in the middle of rule 44; nothing was recorded about its state\nsession 6   spent 35% of its tokens on finding out what session 5 had left behind\nsession 9   reported \"the pipeline appears complete\" and stopped\n            state at that time: 61 of 140 rules had passed an end-to-end run\n```\n\nWhich two practices should the team add to the harness? Each correct answer presents part of the solution.",
+  "choices": [
+   "Have a first session create a checklist of the 140 rules on which a rule is marked done after its end-to-end run has passed, because session 9 judged completion by impression.",
+   "Have each session read a progress log when it starts and update that log before it ends, because session 6 had to reconstruct the state in which session 5 left the work.",
+   "Load the transcripts of the earlier sessions into each new session, because a session that sees the complete history is able to tell which of the rules are finished.",
+   "Raise the turn limit so that the 140 rules are built within a single session, because a single session has no handoff between sessions in which state can get lost.",
+   "Move the agent to a larger model tier, because a more capable model keeps track of the state of the rules from session to session without a written record of it."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "An agent that works across many sessions starts each one without memory of the last, so the harness has to make the state explicit. The documented pattern has an initializer session that sets up a checklist of the full scope and a progress log, later sessions that begin by reading those files, and an update of the log before each session ends. An item is marked complete only after end-to-end verification, which keeps a later session from declaring the job done on appearances.",
+  "rationale": [
+   "Correct: Session 9 stopped with 61 of 140 rules verified because nothing defined the full scope or what counts as done. A checklist of the 140 rules, created up front and marked per rule after an end-to-end pass, gives each session an objective measure of what remains.",
+   "Correct: Session 5 ended in the middle of rule 44 and left no record, and session 6 spent 35% of its tokens on finding out where things stood. A progress log that is updated before a session ends and read when the next one starts restores the state for a small fraction of that cost.",
+   "Incorrect: Earlier transcripts contain the state, but in a form that grows with each session and soon fills the fresh context that the new session was given. The agent would still have to work out from raw history which rules passed, which is the effort that cost session 6 a third of its tokens.",
+   "Incorrect: A single session avoids handoffs and is right for small jobs. Building 140 rules with end-to-end runs exceeds one context window, so the agent would run out of context in the middle of the work, which is the half-finished and undocumented state that session 5 left behind.",
+   "Incorrect: A larger tier can plan better within one session. Each session starts with a fresh context, so no model, whatever its capability, carries the state of the rules from one session to the next unless it is written down. The problems come from missing records, not from weak reasoning."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "id": "1.1.2-09",
+  "obj": "1.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Humongous Insurance runs a claims-migration agent whose runs pause and resume over several days. On a resume the harness finds the next step by parsing free-text notes that the agent appends to a notes file. Two weeks ago the runs moved to a newer model of the same tier, and the previous model will be retired next month. Resume results, by the model that wrote the notes:\n\n```\nnotes written by                    resumed runs   resumed at the correct step   typical note\nprevious model                         1,820              99.6%                  \"DONE step 14 - policy tables\"\nnewer model                            1,790              81.2%                  \"Finished the policy tables (step 14 of 30); next: riders.\"\nnewer model, 3 example notes added       640              93.4%                  mixed\n```\n\nA wrong resume point repeats or skips migration steps. Which change should the team make?",
+  "choices": [
+   "Add more example notes to the prompt until the newer model reproduces the old format, because the parser was written for that format and reads it correctly.",
+   "Pin the runs to the previous model, because its notes are parsed correctly in 99.6% of resumes and a pinned model ID keeps the same model weights over time.",
+   "Have the agent record progress through a tool that writes fixed fields to a state file that the harness validates, because resume must not rest on phrasing.",
+   "Restart the affected runs from step 1 on the newer model, because a run that starts fresh needs no resume point from notes that were written in another style."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Durable state has to outlive the model that wrote it. The documented practice for work that spans context windows and sessions is to keep state data, such as task status, in a structured format with an explicit schema and to use freeform text for progress notes. A convention that one model happens to follow in prose is an assumption about that model and goes stale when the model changes; fixed fields that the harness validates read the same for each model version and for a fresh context.",
+  "rationale": [
+   "Incorrect: Examples steer the format and did help: 93.4% against 81.2%. That still leaves about one resume in fifteen at a wrong step, where steps are repeated or skipped, and the design would again depend on how one model words its notes, so the next model change reopens the problem.",
+   "Incorrect: A pinned model ID does keep the same weights, and the previous model's notes parse at 99.6%. The previous model is retired next month and the runs last several days, so pinning buys a few weeks at most, after which requests to the retired model fail and the same migration is due.",
+   "Correct: The resume point is derived from prose, and the two models phrase the same fact differently: 99.6% against 81.2% correct resumes. A tool that writes fixed fields, such as the step number and its status, gives the harness a record that it can validate and that reads the same for each model.",
+   "Incorrect: A restart removes the dependence on old notes for the runs concerned, at the cost of days of migration work. The newer model's own notes are parsed correctly in 81.2% of resumes, so the restarted runs would meet the same fault at their first pause. The parser input is the weak point."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "1.1.2-10",
+  "obj": "1.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Northwind Traders runs a long-running planning agent with its own harness. A year ago the model then in use tended to wrap up tasks early as its context filled, so the harness clears the context at fixed intervals and restarts the agent from a handoff file. The agent has since moved to a newer model, and the team ran both variants of the harness on 400 tasks with that model:\n\n```\nvariant                  tasks wrapped up early   tasks with a detail lost in a handoff   tokens per task\nfixed context resets            0.5%                         9.0%                           1.22x\nno context resets               0.4%                         0.0%                           1.00x\n```\n\nWhich decision should the team make?",
+  "choices": [
+   "Keep the resets and shorten the interval, because more frequent restarts give the newer model less time in which it can drift toward an early finish.",
+   "Keep the resets and enlarge the handoff file, because a fuller handoff removes the lost details while the protection against early finishes remains.",
+   "Keep the resets until the model changes again, because a component that has protected the runs for a year should not be removed after a single test.",
+   "Remove the resets for the newer model and test the other harness components again, because the resets encode a weakness of the previous model."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A harness encodes assumptions about what the model cannot do on its own, and those assumptions go stale as models improve. A workaround that was necessary for one model version, such as forced context resets against early wrap-up, can become dead weight on the next version and still cost tokens and fidelity. A model change is therefore a reason to test the harness components again and remove the ones that no longer carry load.",
+  "rationale": [
+   "Incorrect: Shorter intervals would suit a model that still finishes early. On the newer model early wrap-up is 0.5% with resets and 0.4% without, so there is nothing left to protect against, and each additional restart is another handoff of the kind that loses a detail in 9.0% of tasks.",
+   "Incorrect: A fuller handoff file may lower the 9.0% of tasks that lose a detail. It keeps a mechanism whose benefit has gone, since early wrap-up is the same with and without resets, and it raises the token cost above the 1.22x that the resets already add. The simpler variant has no handoffs to lose detail in.",
+   "Incorrect: Caution about removing a safeguard is reasonable when the evidence is thin. Here 400 tasks on the newer model show equal early wrap-up, 9.0% of tasks damaged by handoffs and 22% more tokens with the resets. The year of service was earned on a model that the agent no longer uses.",
+   "Correct: The resets were added for a model that wrapped up early. On the newer model the rate is 0.4% without them, while they cost 22% more tokens and a lost detail in 9.0% of tasks. The component has become dead weight, and other parts of the harness may rest on the same outdated assumption."
+  ],
+  "ref": "https://www.anthropic.com/engineering/managed-agents"
+ },
+ {
+  "id": "1.1.2-11",
+  "obj": "1.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Margie's Travel runs an itinerary agent with the Claude Agent SDK on ephemeral workers. A session store adapter mirrors the transcripts to an object store, and each request resumes its session from that store. After an outage of the object store, some sessions resumed without their latest tool results and booked the same hotel twice; the booking API of the hotel chain accepts no idempotency key. The team suspects that the adapter returns entries in the wrong order. Findings:\n\n```\n02:11 - 02:17  object store unavailable\n02:11 - 02:17  14 messages of type system with subtype mirror_error, spread over 9 running queries\n               the 9 queries finished and reported success\nstore content of the 9 sessions: entries in correct order; the batches from 02:11 - 02:17 are absent\nlocal transcripts of the 9 runs: deleted when each run ended\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Alert on mirror_error and keep booking results as application state for later requests, because mirror writes are best-effort and a dropped batch is gone.",
+   "Sort the entries by timestamp in the load method of the adapter, because resumed sessions lose tool results when the store returns batches out of order.",
+   "Enable file checkpointing on the workers next to the store, because checkpoints give each session a second durable copy from which it can be resumed.",
+   "Resume from the local transcript when the store lacks entries, because the subprocess writes each batch to the local disk before the mirror call is made."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A session store is a mirror: the transcript is written locally first and each batch is then forwarded to the adapter. Mirror writes are best-effort. After a few failed attempts the SDK emits a mirror_error message, drops the batch and continues the query, so a store outage does not stop the agent but can leave holes, and on a run that was resumed from the store no other copy survives. Results that must not be lost belong in application state, and mirror_error should be monitored.",
+  "rationale": [
+   "Correct: The store was down for six minutes, 14 mirror_error messages were emitted and the batches of that window are absent, while the queries reported success. Because the runs were resumed from the store, their local copies were deleted. An alert exposes the loss, and bookings kept as application state survive it.",
+   "Incorrect: Ordering matters, and an adapter must return entries in the order in which they were appended. The findings rule it out as the cause: the entries of the nine sessions are in the correct order, and the batches written during the outage are missing. Sorting cannot restore entries that were never stored.",
+   "Incorrect: File checkpointing backs up files that the editing tools change so that they can be rewound. It does not hold the conversation, so it offers nothing to resume a session from, and the SDK refuses to start when checkpointing is combined with a session store because the backups are not mirrored.",
+   "Incorrect: The local write does come first, which is why the nine queries could finish during the outage. A run that was resumed from the store deletes its local copy when it ends, and the workers are ephemeral, so by the time of the next request there is no local transcript to fall back on."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ },
+ {
+  "id": "1.1.2-12",
+  "obj": "1.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Adatum Corporation moved an underwriting agent built with the Claude Agent SDK to two pools of workers that share a session store. The adapter implements the two required methods, append and load. Two problems appeared after the move:\n\n```\nproblem 1   a resume on pool B finds no stored transcript for sessions created on pool A\n            working directory on pool A: /srv/underwriting      on pool B: /app\n            a resume on another worker of pool A: prior context present\nproblem 2   after a resume the main conversation is present, but a request to continue the work\n            of an earlier subagent fails because its transcript is not on the worker\n            store content per session: main transcript plus entries under subagents/agent-<id>\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Run the agent from the same working directory on both pools, because the key under which the store looks up a session is derived from that directory.",
+   "Implement the optional method that lists the subkeys of a session, because resume calls it to discover the subagent transcripts that it has to restore.",
+   "Implement the optional method that lists the sessions of a project, because a resume by ID needs the session list to locate the transcript in the store.",
+   "Copy the local session files from pool A to pool B after each run, because resume reads the local transcript first and falls back to the store after it.",
+   "Use the continue option on pool B in place of resume, because continue selects the newest session in the store and does not depend on a session ID."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "A session store addresses a transcript by a project key, which encodes the working directory, plus the session ID and, for subagent transcripts, a subpath. A resume on another host therefore needs a working directory that matches the original run. Resume loads the main transcript through the load method and discovers subagent transcripts through the optional method that lists subkeys; without it, only the main transcript is restored.",
+  "rationale": [
+   "Correct: Resume works across workers of pool A and fails from pool B, and the pools differ in their working directory. The project key in the store encodes that directory, so pool B asks for a key under which nothing was stored. A common directory makes both pools compute the same key.",
+   "Correct: The subagent entries are in the store under their subpaths, but the adapter has the two required methods and no more. Resume uses the method that lists subkeys to find subagent transcripts; when it is undefined, the main transcript alone is materialized, which is the state the worker shows.",
+   "Incorrect: Listing sessions is needed for the continue option and for session listings, where the SDK has to find the newest session. A resume passes the session ID and calls load directly, and problem 1 shows that load works whenever the working directory matches, so a session list would change nothing.",
+   "Incorrect: Shipping session files between hosts is a documented alternative to a store, and it duplicates what the store already does here. The stated order is also reversed: with a store attached, the SDK asks the store before it starts the subprocess. The lookup key and the missing method are the faults.",
+   "Incorrect: Continue resumes the newest session and suits one conversation per directory. With a store it requires the method that lists sessions, which this adapter lacks, it looks under the same directory-based key, and on a pool that serves many applicants the newest session is rarely the right one."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/session-storage"
+ },
+ {
+  "id": "1.1.2-13",
+  "obj": "1.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lucerne Publishing runs an editorial assistant on Claude Managed Agents for about 1,200 authors. Each session starts with a fresh context, so the team attached one memory store with read and write access to each session. The store holds the house style rules and the notes of the agent about each author. Findings of this week:\n\n```\nmemories in the store             9,870 (limit per store: 10,000; about 60 new notes per day)\nhouse style rules                 45 memories, maintained by the editorial team\naudit of tool events              a session for author A opened 3 notes about author B\nstore attached to each session    1 store, access read_write\n```\n\nAuthors must not be exposed to notes about other authors. Which design should the team adopt?",
+  "choices": [
+   "Keep the one store, delete notes that were not read for 90 days and instruct the agent to open the folder of the current author and no other, because that frees capacity.",
+   "Attach a second store for new notes and mount the full store read-only, because the agent is still able to read each existing note while its writes go to the new store.",
+   "Use one read-write store per author and a shared read-only store for the house style, because access is enforced per store and each store has a limit of its own.",
+   "Put the notes about the author into the system prompt of each session and keep the store for house style, because notes in a prompt are out of reach for other sessions."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A memory store is the durable layer for an agent whose sessions each start with a fresh context, and its boundaries should follow ownership and access rules. Several stores can be attached to one session, for example a store per end user next to a shared reference store, and access is set per store and enforced at the file-system level, where a read-only mount rejects writes. Limits apply per store, so focused stores also keep each one far from its capacity.",
+  "rationale": [
+   "Incorrect: Pruning stale notes is a documented way to stay under the limit and addresses the 9,870 of 10,000. The exposure remains: the notes about every author are mounted in every session, and an instruction to stay in one folder is a request to the model that nothing enforces.",
+   "Incorrect: A fresh store for new content with the original mounted read-only is the documented answer to a store that has outgrown its scope, and it solves the capacity problem. Each session would still mount the notes about 1,200 authors, so a session for author A could still open notes about author B.",
+   "Correct: A store per author means that a session mounts the notes of its own author and nothing about the others, enforced by what is attached and not by instructions. The 45 style rules sit in a shared store that sessions cannot modify, and no store comes near 10,000 memories.",
+   "Incorrect: Notes passed in the prompt are isolated per session and suit a small, fixed profile. The agent could no longer record what it learns during a session, so the notes would stop growing unless another system collected them, and each session would carry the full notes in context from its first turn."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/memory"
+ },
+ {
+  "id": "1.1.3-01",
+  "obj": "1.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Humongous Insurance runs a claims-intake agent: one agent loop with six tools reads each submitted claim packet and fills the intake record. The platform team reviews 30 days of production data next to a shadow run of a fixed four-step chain (classify, extract, validate, write) on the same claims:\n\n```\n                               agent loop   four-step chain (shadow)\nclaims processed                 41,200          41,200\nruns with tool order A-B-C-D     39,964          (fixed)\nfield accuracy (audited)          98.1%           98.3%\nmedian model calls per claim        9               4\ncost per claim (USD)              0.118           0.041\n```\n\nA test of the agent loop on a smaller model tier lowered field accuracy to 94.6%, below the 97% target. Which change should the team make?",
+  "choices": [
+   "Keep the agent loop and move it to the smaller model tier, because the lower price per token closes most of the cost gap to the chain.",
+   "Replace the agent loop with the four-step chain, because the path is predictable and the autonomy adds cost without adding accuracy.",
+   "Keep the agent loop and cap it at six model calls per claim, because a stopping condition bounds the cost of each individual run.",
+   "Split the agent into an orchestrator with four worker subagents, because isolated contexts reduce the tokens that each step reads."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Workflows run model calls through predefined code paths and give predictability for well-defined tasks; agents direct their own steps and trade latency and cost for flexibility. Production traces with one dominant path, and equal quality from a fixed chain, show that the flexibility is not being used. Anthropic's guidance is to keep the simplest design that meets the quality bar and to add autonomy where it demonstrably improves outcomes.",
+  "rationale": [
+   "Incorrect: A smaller tier is a sound cost lever when quality holds. Here the test dropped field accuracy to 94.6%, below the 97% target, so it trades the quality objective for cost while the chain reaches 98.3% at about a third of the agent's cost per claim.",
+   "Correct: 39,964 of 41,200 runs (97%) follow the same four steps, and the fixed chain matches the accuracy (98.3% against 98.1%) with 4 calls in place of 9 and 0.041 against 0.118 USD per claim. A task that decomposes into fixed subtasks fits a workflow.",
+   "Incorrect: A stopping condition keeps a runaway agent under control. With a median of 9 calls per claim, a cap of six would end at least half of the runs before they finish, so accuracy falls. It bounds the cost of a design that the data shows is not needed.",
+   "Incorrect: Orchestrator-workers suits tasks whose subtasks cannot be known in advance. Here the subtasks are the same four in 97% of runs, and a multi-agent layout multiplies token use. It adds coordination cost where a fixed chain already reaches the target."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.3-02",
+  "obj": "1.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A government permitting office runs a request-handling workflow: a router sends each request to one of eight fixed prompt chains. The quality review of last quarter shows:\n\n```\ncategory                  share of volume   reviewer pass rate   steps a caseworker needs\nseven standard types           91%               96%             3 to 4, same order\ncross-department cases          9%               58%             2 to 19, differs per case\n```\n\nFor the cross-department cases the team added six more branches to the chain over two releases and tried the largest model tier; the pass rate stayed between 57% and 61%. Latency and cost targets are met for the standard types. Which change should the team make?",
+  "choices": [
+   "Move every category to a single agent with the full tool set, because one design is easier to operate than a router with eight chains.",
+   "Add a second reviewer model after the cross-department chain, because an evaluator loop raises the quality of each drafted decision.",
+   "Split the cross-department chain into finer branches per department pair, because more specific routes handle each input better.",
+   "Route the cross-department cases to an agent with the lookup tools, because their steps cannot be fixed in advance in a code path."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Workflows offer predictability and consistency for well-defined tasks, and agents are the better option when flexibility and model-driven decisions are needed. Quality data per category shows where a fixed path fails: an unpredictable number and order of steps is the signature of open-ended work. Move that slice toward an agent and leave the predictable traffic on the cheaper, steadier workflow.",
+  "rationale": [
+   "Incorrect: A single agent fits when most inputs need flexible, model-directed steps. Here 91% of the volume passes at 96% on fixed chains with 3 to 4 predictable steps and meets its cost and latency targets, so an agent adds cost and variance there for no quality gain.",
+   "Incorrect: An evaluator-optimizer loop helps when a draft improves with articulated feedback. These cases fail because the fixed chain cannot gather what a case needs (2 to 19 lookups that differ per case), so a reviewer would critique drafts built on missing information.",
+   "Incorrect: More routes help when inputs fall into distinct categories that can be handled separately. Six added branches over two releases left the pass rate at 57% to 61%, and the step count varies from 2 to 19 per case, which no fixed set of branches captures.",
+   "Correct: The cases need between 2 and 19 steps in an order that differs per case, and neither more branches nor a larger model moved the 58% pass rate. Open-ended work with an unpredictable number of steps is where an agent fits; the 91% that passes at 96% stays on the workflow."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.3-03",
+  "obj": "1.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs a prior-authorization agent: one loop with 11 tools gathers the clinical evidence for a request and then runs the coverage checks. Auditors require that every determination shows the same five checks in the same order. The reliability team compares production with a shadow run of a fixed chain (one evidence query, then the five checks, with a programmatic gate after each step):\n\n```\nvariant                 runs    completed without human fix   main cause of a human fix\nagent loop (live)       8,400      6,804 (81.0%)              1,165 of 1,596: a check skipped or repeated\nfixed chain (shadow)    8,400      6,216 (74.0%)              1,878 of 2,184: evidence missing after one query\n```\n\nReviewers find that the evidence for a request takes 1 to 12 lookups, and that each lookup depends on what the earlier ones returned. Which change should the team make?",
+  "choices": [
+   "Run the five checks as a fixed chain with gates and keep an agent loop for the evidence step, because code fixes the order and lookups stay flexible.",
+   "Move the whole determination to the fixed chain with a gate after each step, because code can then enforce the order that the audit requires.",
+   "Keep the agent loop and add a judge model that reviews each finished run, because a second model can detect the determinations with a skipped check.",
+   "Keep the agent loop and raise the effort level of the model, because deeper reasoning per step lowers the number of skipped or repeated checks."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Workflows run model calls through predefined code paths, so a required order can be enforced and checked with gates. Agents direct their own steps, which fits work whose number of steps cannot be predicted and brings the potential for compounding errors. The patterns are building blocks that can be combined: when failure data splits by cause, give each part of the system the pattern that fits it.",
+  "rationale": [
+   "Correct: The variants fail on different parts. 73% of the agent's failures are skipped or repeated checks, which a predefined code path with gates rules out, and 86% of the chain's failures are missing evidence, which takes 1 to 12 dependent lookups. The patterns combine: a chain for the checks, an agent for the evidence.",
+   "Incorrect: A fixed chain gives the audited order and fits tasks that decompose into fixed subtasks. The shadow run completes 74.0%, below the agent's 81.0%, because one evidence query cannot stand in for 1 to 12 lookups that depend on earlier results. The order is fixed for the checks, not for the evidence.",
+   "Incorrect: A judge is detection after the fact and suits fuzzy quality criteria. It adds a model call to every run and still leaves the order of checks to the agent, so the 73% of failures that come from skipped or repeated checks keep occurring and are found later. The audit needs the order guaranteed.",
+   "Incorrect: More effort can help when steps fail on hard reasoning. The failures here concern which check runs when, and the audit needs a guarantee, which a model-directed loop cannot give at any effort level. It also raises the cost of every run without changing who decides the order."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.3-04",
+  "obj": "1.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Woodgrove Bank runs an analyst research assistant as a fixed workflow: every question triggers the same four parallel searches and one synthesis call. The team pilots an orchestrator that plans the work and spawns search subagents. Results on 2,000 production questions, graded with the same rubric (tokens relative to the workflow):\n\n```\nquestion tier (share of volume)     fixed workflow         orchestrator with subagents\n                                    pass rate   tokens     pass rate   tokens\nsingle-fact lookups (70%)             94%        1.0x        95%       11.8x\nmulti-entity research (30%)           52%        1.0x        83%       14.2x\n```\n\nAn analyst spends about three hours on a multi-entity question that the assistant fails and a few minutes on a failed lookup. The token budget allows roughly five times the current spend. Which design should the team adopt?",
+  "choices": [
+   "Move both tiers to the orchestrator with subagents, because it has the higher pass rate in each tier and one architecture is simpler to run.",
+   "Keep the fixed workflow for both tiers and double its parallel searches, because wider coverage raises the pass rate at a known token cost.",
+   "Send multi-entity questions to the orchestrator and keep lookups on the fixed workflow, because that tier alone repays the extra tokens.",
+   "Keep the fixed workflow and move its synthesis call to the largest model tier, because the failures become visible in the synthesis step."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Multi-agent systems buy quality with tokens: Anthropic reports that they use about 15 times the tokens of a chat interaction and are economically viable when the value of the task is high enough to pay for the increased performance. Decide per traffic tier from the measured quality gain, the token multiple and the cost of a failure. Scale the effort to the complexity of the query instead of applying one architecture to every request.",
+  "rationale": [
+   "Incorrect: One architecture is simpler, and the orchestrator does score higher in both tiers. For lookups the gain is one point (94% to 95%) at 11.8 times the tokens, and total spend becomes 0.7 x 11.8 + 0.3 x 14.2 = 12.5 times the current level, far over the fivefold budget.",
+   "Incorrect: More parallel searches help when the needed subtasks are known and coverage is the limit. Multi-entity questions pass at 52% because four fixed searches cannot follow what each question needs; eight fixed searches have the same limit, and the pilot shows that planning fixes it.",
+   "Correct: Multi-entity questions rise from 52% to 83% and each failure costs about three analyst hours, so the task value pays for 14.2 times the tokens. Lookups gain one point for 11.8 times. The mix costs 0.7 x 1.0 + 0.3 x 14.2 = 4.96 times the current spend, inside the budget.",
+   "Incorrect: A larger model for synthesis helps when the right material was found and then combined poorly. The pilot points at planning: with subagents that choose their own searches the pass rate reaches 83%. Nothing in the data isolates synthesis as the failing step."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.1.3-05",
+  "obj": "1.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Contoso, Ltd. runs ticket triage for its SaaS support desk as a multi-agent system: a lead agent spawns four subagents (product, billing, security, language) for every ticket and merges their findings into a queue assignment with a priority. Finance flags the cost. Four weeks of production data next to a replay of a single classification call with the same model:\n\n```\n                                     multi-agent triage   single classification call\ntickets                                  212,000              212,000 (replay)\ncorrect queue and priority                 96.4%                96.1%\ntokens per ticket (median)                23,400                1,600\ntickets where one finding decided          88%                  n/a\n```\n\nThe accuracy target for triage is 95%. Which change should the team make?",
+  "choices": [
+   "Keep the multi-agent design and move the four subagents to the smallest model tier, because the subagents account for most of the tokens.",
+   "Keep the multi-agent design and cache the subagent prompts, because cached input tokens lower the cost of the repeated instructions.",
+   "Keep the lead agent and let it choose how many subagents to spawn, because scaling effort to each ticket removes the unused findings.",
+   "Return triage to a routing workflow with one classification call, because the task value does not pay for 14.6 times the tokens."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Multi-agent designs spend tokens to buy breadth and parallel exploration, so they fit high-value tasks whose work can be divided. Anthropic's guidance is that the value of the task must be high enough to pay for the increased performance, and that the simplest design that meets the target is preferred. A replay of a simpler design on production traffic is the evidence that settles the question.",
+  "rationale": [
+   "Incorrect: A smaller tier for subagents is a valid lever when the parallel work is needed. Here 88% of tickets are decided by one of the four findings and a single call reaches 96.1% against a 95% target, so the fan-out itself is the waste, at any price per token.",
+   "Incorrect: Caching lowers the price of repeated prefixes and is worth having in either design. It leaves five model contexts per ticket in place, with their output tokens, for a result that one call matches within 0.3 points. It tunes a structure that the data does not justify.",
+   "Incorrect: Scaling the number of subagents to the query suits research tasks of varying breadth. Triage is a classification into known queues: one call already meets the 95% target, and a lead agent that plans and delegates still costs more than that call on every ticket.",
+   "Correct: The single call scores 96.1% against 96.4%, both above the 95% target, at 1,600 tokens against 23,400 (14.6 times). Multi-agent systems are viable when the task value pays for their token use; sorting tickets into known categories fits a routing workflow."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.1.3-06",
+  "obj": "1.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "City Power & Light automates the first response to substation alarms with a fixed six-step prompt chain: each step runs one diagnostic tool, a model call interprets the output, and a gate checks the result before the next step. A proposal wants to replace the chain with an agent loop. Reliability data for the last quarter:\n\n```\nalarm runs                                             3,150\ncompleted without an engineer                          2,355 (75%)\nneeded an engineer                                       795 (25%)\n  severity label of step 2 corrected                     388\n    majority of three replayed runs gives that label     361 (93%)\n  report of step 6 failed the content gate               407\n    passes when rerun unchanged                           33 (8%)\n    passes after an engineer names the gaps              379 (93%)\nsteps the engineers used on these 795 runs             the same six, in the same order\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Retry a failed step up to three times with backoff before the chain pages an engineer, because a later attempt can pass the gate.",
+   "Run the severity step three times and take the majority label, because several attempts raise confidence in an output that varies.",
+   "Add a gate after each tool call that compares the output with more known states, because finer gates catch a deviation earlier.",
+   "Replace the chain with an agent loop that picks its own diagnostics for each alarm, because a model-directed path adapts to it.",
+   "Add an evaluator call that names the gaps in the report and loop the writer on that feedback, because stated gaps fix most drafts."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Production failures argue for an agent when the path itself is what fails, that is, when the needed steps cannot be predicted. Here the steps are stable and two single steps are weak, so targeted workflow patterns fit: voting for an output that varies between attempts, and an evaluator-optimizer loop where articulated feedback demonstrably improves a draft. Agents add cost and the potential for compounding errors, so keep the simplest design that meets the target.",
+  "rationale": [
+   "Incorrect: Retries with backoff help with transient tool errors. A wrong severity label still passes its gate, so nothing triggers a retry there, and a report that is rerun unchanged passes in 33 of 407 cases (8%). Repetition without feedback leaves most of the 795 runs with an engineer.",
+   "Correct: 388 runs carried a severity label that an engineer corrected, and a majority of three runs gives the corrected label in 361 of them (93%). Voting runs the same task several times and suits a step whose output varies and needs higher confidence; it changes one step and leaves the path fixed.",
+   "Incorrect: Finer gates improve detection inside a fixed path. The content gate already detects a weak report, and a wrong severity label is still a valid label, so a gate on known states passes it. Detection is not what is missing; the label needs more confidence and the report needs feedback.",
+   "Incorrect: An agent fits work whose steps cannot be predicted. Engineers resolved all 795 runs with the same six steps in the same order, so the path is not what fails. An agent loop would add cost and the potential for compounding errors to the 2,355 runs that the chain already completes.",
+   "Correct: 407 reports failed the content gate; rerun unchanged, 8% pass, and after an engineer names the gaps, 93% pass. That is the sign of fit for an evaluator-optimizer loop: output improves when feedback is articulated, and a model call can give that feedback against clear criteria."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.3-07",
+  "obj": "1.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. built a contract-summary service for banks on a third-party agent framework. The flow is three fixed model calls: extract clauses, classify risk, write the summary. An incident review finds summaries that name a clause type the team's prompts do not mention. A captured request shows what the framework sent for the classify step:\n\n```\nsystem, team prompt               1,150 tokens\nsystem, framework template        2,900 tokens   (absent from the framework's debug log)\nuser, extracted clauses           4,200 tokens\ninternal retries on parse errors  up to 3, not reported to the caller\n```\n\nThe bank's model-risk policy requires that the team can show the exact prompt behind every output. Two engineers own the service and the flow is not expected to grow. Which approach should the team take?",
+  "choices": [
+   "Stay on the framework and add an output validator after the summary step, because a validator rejects summaries with unknown clause types.",
+   "Move to a framework with built-in tracing and more agent features, because better tooling makes the hidden prompt and the retries visible.",
+   "Implement the three calls directly on the Messages API, because a fixed chain needs little code and the team then owns every prompt.",
+   "Stay on the framework and wrap each step in a retry layer of the team, because controlled retries replace the unreported internal ones."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Frameworks make it easy to start, and they add layers of abstraction that can obscure the underlying prompts and responses and tempt teams into complexity. Anthropic suggests starting with the model API directly, since many patterns take a few lines of code, and understanding the underlying code of any framework that is used. Incorrect assumptions about what happens under the hood are a common source of errors.",
+  "rationale": [
+   "Incorrect: A validator is useful defense for structured output. It detects a wrong clause type after the fact, while the 2,900-token template that the team cannot see keeps shaping every call. The policy asks for the exact prompt behind each output, which a validator does not provide.",
+   "Incorrect: Tracing helps, and a framework can be right for complex agent features when the team understands its internals. This flow is three fixed calls; a new framework brings its own templates and defaults, so the team swaps one abstraction layer for another.",
+   "Correct: The captured request shows 2,900 tokens of framework template and up to 3 silent retries, the hidden layer that makes prompts hard to debug. A three-call chain takes a few lines against the API, and then the 1,150-token team prompt is the whole system prompt, which meets the policy.",
+   "Incorrect: A retry layer owned by the team gives control when it is the single layer. Here it stacks on the framework's internal retries, up to 3 for each call of the wrapper, and leaves the hidden template in place, so neither finding of the review is resolved."
+  ],
+  "ref": "https://www.anthropic.com/engineering/building-effective-agents"
+ },
+ {
+  "id": "1.1.3-08",
+  "obj": "1.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Relecloud has three engineers who run a market-research agent on a loop they wrote on the Messages API, with their own container sandbox for shell and file tools. A task runs 20 to 50 minutes with dozens of tool calls, is started by a nightly schedule, and its files are read the next morning. The incident log for the last quarter:\n\n```\nincidents                           23\n  sandbox or container lifecycle    11\n  agent loop or tool dispatch        6\n  session state lost on restart      4\n  model or prompt behavior           2\n```\n\nThe data has no zero-data-retention or HIPAA requirement, and the team calls the Claude API directly. Which harness should the team select?",
+  "choices": [
+   "Claude Managed Agents with a cloud environment, because Anthropic then runs the loop, the sandbox and the session state for these long tasks.",
+   "The Claude Agent SDK in containers the team operates, because its built-in tools and sessions replace the loop that the team wrote itself.",
+   "The existing loop with the tool runner of the client SDK, because the runner drives the tool-use cycle that caused six of the incidents.",
+   "Claude Managed Agents with a self-hosted sandbox, because the team keeps its container images while Anthropic runs the agent loop for it."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The three harness options differ in who runs the agent loop and its infrastructure. On the Messages API you write and operate the loop; the Agent SDK embeds a ready-made loop in a process you operate; Managed Agents hosts the loop, the sandbox and stateful sessions and is aimed at long-running and asynchronous work. Incident data by layer shows whether a team's effort goes into the agent or into plumbing that a harness could take over.",
+  "rationale": [
+   "Correct: 21 of the 23 incidents sit in the sandbox, the loop or session state, which the team builds and runs itself. Managed Agents targets long-running, asynchronous and scheduled work with minimal infrastructure: loop, sandbox and stateful sessions are hosted, and no retention rule blocks it here.",
+   "Incorrect: The Agent SDK fits a team that wants the agent in a process it operates. It replaces the hand-written loop, yet each session is a long-lived subprocess with local state that the team must host, persist and scale, so the 11 container incidents and 4 state losses stay with three engineers.",
+   "Incorrect: The tool runner drives the tool-use loop for an application that keeps full control on the Messages API. It addresses at most the 6 loop incidents. The sandbox (11 incidents) and session persistence (4) remain the team's own code and operations.",
+   "Incorrect: A self-hosted sandbox fits when tools must run on infrastructure the customer controls, for example for data that cannot leave its network. No such requirement exists here, and the team would keep operating the worker hosts, where 11 of the 23 incidents arose."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/overview"
+ },
+ {
+  "id": "1.1.3-09",
+  "obj": "1.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Fabrikam, Inc. serves an order-status assistant inside its SaaS product. Each request is one user question that is answered with at most two calls to custom HTTP tools; it needs no shell, no files and no state between requests. The service was built on the Claude Agent SDK, and the platform team reviews it before a traffic increase:\n\n```\npeak concurrent requests               420   (forecast: 1,500)\nagent subprocesses at peak             420   (one per session)\nmemory per subprocess, measured        1.1 GiB\np95 latency added by process start     1.9 s (target for the whole answer: 3 s)\nbuilt-in tools called by the model     none\n```\n\nPre-warming the subprocesses would remove the start latency but not the memory per session, and the host memory budget for the forecast peak is 600 GiB. Which harness decision should the team make?",
+  "choices": [
+   "Keep the Agent SDK and add hosts for 1,500 subprocesses, because agents per host follows from host memory and the session ceiling.",
+   "Move to a tool loop on the Messages API, because a stateless request with two custom tools needs no subprocess with local state.",
+   "Move to Claude Managed Agents, because Anthropic then hosts the agent loop and the team no longer sizes hosts for subprocesses.",
+   "Keep the Agent SDK and run one ephemeral container for each request, because a clean container isolates sessions from each other."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The Agent SDK gives an application the tools, agent loop and context management of Claude Code, and it runs each session as a long-lived subprocess with a shell, a working directory and session files. That is the right trade for agents that use those capabilities and a poor one for short stateless requests. For those, a loop written against the Messages API gives direct control with the footprint of an ordinary API client.",
+  "rationale": [
+   "Incorrect: Sizing by memory per session is the documented way to scale Agent SDK hosts. 1,500 sessions of 1.1 GiB need about 1,650 GiB against a budget of 600 GiB, and pre-warming removes start latency, not memory. It pays that footprint for a harness whose built-in tools the model does not call.",
+   "Correct: The Agent SDK runs each session as a long-lived subprocess tied to local state, which is unlike hosting a stateless API wrapper. This workload has no state, no shell or file use and at most two custom tool calls, so a small loop on the Messages API gives control without that footprint.",
+   "Incorrect: Managed Agents is best for long-running and asynchronous tasks that need a hosted sandbox and stateful sessions. This is a synchronous answer with a 3 s target and two HTTP tool calls, so a session-based harness adds machinery that the request does not use.",
+   "Incorrect: Ephemeral containers suit one-off tasks that need an isolated filesystem. They add container start to a path that already spends 1.9 s on process start against a 3 s target, and these requests share no state that would need isolating from other sessions."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hosting"
+ },
+ {
+  "id": "1.1.3-10",
+  "obj": "1.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lamna Healthcare Company wants a chart-abstraction agent that reads clinical documents with shell and file tools. Its agreement for HIPAA-covered processing applies to model requests that its own infrastructure sends with its API key, and the compliance office confirms that this includes an agent loop that runs in its own containers. An architect proposes Claude Managed Agents with a self-hosted sandbox and gives this reasoning in the design review:\n\n```\nclaim 1   files and processes stay on our worker hosts\nclaim 2   therefore patient data stays inside our network\nclaim 3   therefore the HIPAA coverage requirement is met\n```\n\nThe team can operate containers and wants built-in file tools, hooks and sessions without writing its own agent loop. What should the review conclude?",
+  "choices": [
+   "Approve the proposal, because with a self-hosted sandbox the tool calls run on the worker and the documents stay on the hosts of the team.",
+   "Approve the proposal with an MCP tunnel to the document store, because the tunnel keeps the private store away from the public internet.",
+   "Reject it and use Managed Agents with a cloud environment and strict network rules, because egress limits keep the data in the sandbox.",
+   "Reject it and run the Claude Agent SDK in the team's own containers, because tool results still reach a service without HIPAA eligibility."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The harness choice is constrained by where the agent loop and its state live. With the Messages API or the Agent SDK the loop runs in a process you operate; with Managed Agents, Anthropic hosts the loop and stores the session history, and a self-hosted sandbox moves only the execution of tools. Check the data-handling eligibility of the harness itself before weighing convenience.",
+  "rationale": [
+   "Incorrect: Claim 1 is true: with a self-hosted sandbox the files and processes stay on the worker. Claim 2 does not follow, since what a tool returns to the model, and the conversation history, still go to the Managed Agents service, and the option does not change its compliance coverage.",
+   "Incorrect: An MCP tunnel lets the hosted service reach a private MCP server and is useful for internal systems. It widens what the service can reach; the conversation and tool results are still held by Managed Agents, which is not eligible for HIPAA coverage.",
+   "Incorrect: Network rules on a cloud environment limit where the sandbox can connect, which is right for egress control. The documents would then sit in an Anthropic-managed sandbox and the session history in the service, so the coverage gap grows instead of closing.",
+   "Correct: A self-hosted sandbox moves tool execution, yet conversation history and tool results still go to the Managed Agents service, which is not eligible for HIPAA coverage with either environment. The Agent SDK gives built-in tools, hooks and sessions in a process the team operates with its own key."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/choosing-an-environment"
+ },
+ {
+  "id": "1.1.3-11",
+  "obj": "1.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A platform team at Tailspin Toys maintains a shared library of 46 Skills for its internal agents. A review covers 1,000 tasks in which a reviewer judged that a specific Skill applied:\n\n```\ndescription in the SKILL.md frontmatter                    Skills   triggered when it applied\nstates what the Skill does and when to use it                17          93%\nstates what the Skill does, no trigger context               18          61%\none vague line (\"Helps with reports\", \"Data utilities\")      11          24%\n```\n\nThe body of every SKILL.md is under 300 lines and passes the team's content review. Which requirement should the team add to its Skill standard?",
+  "choices": [
+   "Each Skill body is loaded into the system prompt at startup, because instructions that are in context from the start cannot fail to trigger.",
+   "Each Skill is merged into one of five large Skills per department, because fewer entries make it easier for the model to pick the right one.",
+   "Each description states in the third person what the Skill does and when to use it, because the model selects Skills from that text.",
+   "Each Skill body repeats its main keywords in the first lines, because the model reads the top of SKILL.md when it decides whether to load it."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Skills use progressive disclosure: the name and description are loaded at startup, the body when the Skill is triggered, and bundled files when they are needed. Because selection depends on the description, a team standard should require that it says, in the third person and with specific terms, what the Skill does and when to use it. The standard should also ask for evaluations that confirm the triggering before a Skill is shared.",
+  "rationale": [
+   "Incorrect: Preloading guarantees presence and defeats progressive disclosure: 46 bodies of up to 300 lines would sit in every context whether needed or not. The table shows that selection works at 93% when the description is complete, so the metadata is the lever.",
+   "Incorrect: Consolidation can help once evaluations show overlapping Skills that take triggers from each other. The data shows a different cause: trigger rates follow description quality (93%, 61%, 24%). Five broad Skills with vague descriptions would trigger no better.",
+   "Correct: At startup the name and description of each Skill are in context, and the model matches the task against that text. Descriptions that state what the Skill does and when to use it trigger in 93% of applicable tasks against 61% and 24%, so the standard must require both parts.",
+   "Incorrect: A clear opening helps once a Skill is loaded. The body is read after the Skill has been selected, so keywords in its first lines cannot influence selection. That decision is made from the name and description in the frontmatter, where the weak Skills fall short."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices"
+ },
+ {
+  "id": "1.1.3-12",
+  "obj": "1.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Nine product teams at Adatum Corporation work in one repository, build their agents on Claude Code subagents and share the subagent definitions informally. A platform review finds:\n\n```\nfinding 1   31 copies of 'code-reviewer' in user-level folders, in 12 different variants\nfinding 2   three subagents are described as 'general helper'; 27% of sampled delegations\n            went to a subagent other than the one the task needed\nfinding 3   'report-writer' has no tools field, inherited every available tool,\n            and deleted a staging table while it wrote a report\n```\n\nThe platform team writes a standard for shared subagent definitions. Which three requirements should the standard contain? Each correct answer presents part of the solution.",
+  "choices": [
+   "Each definition has a description that states when to delegate to it, because the delegating agent chooses a subagent from that text.",
+   "Each definition preloads every approved Skill at startup, because subagents with identical knowledge behave the same across teams.",
+   "Each definition lists the tools it needs in its tools field, because a definition without that field inherits every available tool.",
+   "Each definition sets the largest model tier, because a stronger model in the subagent reduces the share of misdirected delegations.",
+   "Each definition is installed in the user-level folder of each developer, because it is then available in every project they open.",
+   "Each definition lives in the project folder under version control, because the teams then review and improve a single shared copy."
+  ],
+  "answer": [
+   0,
+   2,
+   5
+  ],
+  "explanation": "A subagent definition is a reusable pattern, and a standard for sharing it has to cover what makes it work: a description that tells the delegating agent when to use it, a tools list scoped to its task, and one reviewed source in version control. Defaults matter: a definition without a tools field inherits every tool available to subagents. Model tier and preloaded Skills are per-subagent choices, not parts of the sharing standard.",
+  "rationale": [
+   "Correct: Delegation is driven by the description field, and three subagents share the text 'general helper', which matches finding 2 (27% misdirected). The standard must require a specific description that says when the subagent should be used, so the delegating agent can tell them apart.",
+   "Incorrect: Preloading a Skill suits a subagent that needs that knowledge in every run. Injecting the full content of every approved Skill fills each subagent context at startup and addresses none of the three findings, which concern copies, descriptions and tool access.",
+   "Correct: Finding 3 shows a writer that inherited every available tool and deleted a staging table. A tools allowlist limits each subagent to what its task needs, which enforces the limit in configuration instead of relying on the prompt of the subagent.",
+   "Incorrect: Model choice per subagent is a cost and capability decision. Which subagent receives a task is decided by the delegating agent from the descriptions, before the subagent runs, so a larger model inside the subagent leaves the 27% unchanged and raises cost.",
+   "Incorrect: User-level definitions suit personal subagents that follow one developer across projects. Finding 1 is the result of that scope: 31 private copies in 12 variants. A shared definition needs one reviewed source, not a copy in the folder of each developer.",
+   "Correct: Project-level definitions are meant to be checked into version control so that a team can use and improve them together. Nine teams in one repository then work from one reviewed copy and changes arrive as commits, which removes the 12 drifting variants of finding 1."
+  ],
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "1.1.4-01",
+  "obj": "1.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Trey Research runs a literature-screening agent on the Messages API with prompt caching and the tool result clearing strategy of context editing (trigger at 30,000 input tokens, 15 tool uses kept, no other settings). Cost per session rose after clearing was enabled. Usage of three consecutive requests late in a session; the last column is the team's own count of tokens that were cleared for the first time in that request:\n\n```\nrequest  input_tokens  cache_read_input_tokens  cache_creation_input_tokens  newly cleared tokens\n  41        1,210             4,100                    57,380                   1,940\n  42        1,180             4,100                    57,555                   2,105\n  43        1,305             4,100                    57,620                   1,870\n```\n\nThe 4,100 tokens read from cache are the tool definitions and the system prompt, which have their own breakpoint. Which change should the team make?",
+  "choices": [
+   "Set the cache lifetime of the conversation breakpoint to one hour, because a longer lifetime keeps the cached history available between requests.",
+   "Set clear_at_least to a few tens of thousands of tokens, because each clearing rewrites the cache and should free enough to be worth it.",
+   "Remove the breakpoint on the conversation and cache the system prompt alone, because the history changes too often to be worth caching.",
+   "Lower the trigger to 10,000 input tokens, because earlier clearing keeps the conversation smaller and makes each cache write cheaper."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Tool result clearing changes the prompt at the point where content is removed, so the cached prefix is invalidated and a new cache entry is written each time content is cleared. The documentation advises clearing enough tokens to make the invalidation worthwhile and provides clear_at_least for that purpose. If the minimum cannot be cleared, the strategy is not applied on that request and the cache stays intact.",
+  "rationale": [
+   "Incorrect: A one-hour lifetime helps when requests arrive more than five minutes apart and entries expire. Here the entry is invalidated because cleared content changes the prefix, so every request would still write about 57,000 tokens, now at the higher price of a one-hour write.",
+   "Correct: The context stays near 62,000 tokens, above the 30,000 trigger, so each request clears about 2,000 tokens and then writes about 57,000 to the cache, because clearing invalidates the cached prefix. clear_at_least applies the strategy when a worthwhile amount can be freed, so clearing becomes rare.",
+   "Incorrect: Caching the stable prefix alone suits conversations whose history cannot stay stable. It ends the repeated cache writes and gives up every cache read on a history of about 57,000 tokens, which is then billed at the full input price on each request. Clearing less often keeps both.",
+   "Incorrect: A lower trigger starts clearing earlier in the session. The pattern of clearing a small amount on every request, each followed by a rewrite of the cached history, stays the same and begins sooner. The size of a single clearing event is the setting that matters here."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "id": "1.1.4-02",
+  "obj": "1.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Wide World Importers runs a customs-reclassification agent that works through 6,000 shipment records in one long session with server-side compaction. After the third compaction the agent reprocessed records that it had already finished. The team compares what the agent needs with what each summary holds:\n\n```\ncompaction   records finished so far   what the summary says about finished records\n    1               1,180              'about 1,200 records done'\n    2               2,410              'records up to roughly SHP-2400'\n    3               3,655              'more than half of the work is complete'\n```\n\nRecords are processed in an order set by priority, so the finished ids are not a contiguous range. Which change should the team make?",
+  "choices": [
+   "Add the memory tool and have the agent log each finished id to a file, because exact state must live outside the window to survive.",
+   "Raise the compaction trigger so that fewer compactions occur, because each summary step is a chance to lose the list of finished ids.",
+   "Write compaction instructions that keep every finished id verbatim, because a custom prompt controls what the summary must retain.",
+   "Replace compaction with tool result clearing that keeps recent results, because clearing removes old content without rewriting it."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Compaction keeps a long task inside the context window by replacing older turns with a summary, which is lossy by design. State that must stay exact belongs outside the window: with the memory tool the agent writes notes to files that your application stores and reads them back on demand. The documentation suggests using both for long-running agents: compaction keeps the active context small, and memory preserves what must survive summarization.",
+  "rationale": [
+   "Correct: The summaries hold approximations ('about 1,200', 'roughly SHP-2400') while the agent needs 3,655 exact, non-contiguous ids. Memory files outside the context window keep exact state across compactions, and the agent reads them back on demand, while compaction keeps the context small.",
+   "Incorrect: A higher trigger means fewer summaries and a larger, costlier context between them. The first compaction already reduced 1,180 ids to 'about 1,200', so the loss happens whenever compaction runs. Fewer compactions postpone the failure; the state still lives in a summary.",
+   "Incorrect: Custom instructions replace the default prompt and are right for steering what a summary keeps. A summary that carries 3,655 ids verbatim, growing toward 6,000, no longer compacts much, and each later compaction has to copy the whole list again without a slip.",
+   "Incorrect: Tool result clearing suits histories dominated by stale tool output. The finished ids are known from those old results, so clearing them removes the same information that the summaries lost, and the agent has no other record of which of the 6,000 shipments are done."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "id": "1.1.4-03",
+  "obj": "1.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Northwind Traders runs an operations agent on the Messages API with five MCP servers attached through the MCP connector. The agent picks a wrong tool in 9% of steps, and the team wants more room in the context for long incidents. Average token use of the first request of a task:\n\n```\ntool definitions (184 tools)       61,300\nsystem prompt                       3,900\nconversation and tool results       2,200\ndistinct tools called per task      3 to 5 (four tools account for 70% of the calls)\n```\n\nThe definitions are cached and more than 95% of them are read from cache. Which change should the team make?",
+  "choices": [
+   "Enable tool result clearing with a low trigger, because old tool results are the content that accumulates and crowds a long incident.",
+   "Allow the tools to be called from code execution, because programmatic calls keep intermediate results out of the context window.",
+   "Move the tool definitions behind a one-hour cache breakpoint, because a longer cache lifetime lowers the cost of the 61,300 tokens.",
+   "Mark most tools for deferred loading behind tool search and keep the four common ones loaded, because few tools are used per task."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Each technique for tool context targets a different source of pressure: tool search reduces the definitions loaded up front, programmatic tool calling reduces tool-result round trips, context editing removes old results from the history, and prompt caching lowers the price of tokens without freeing space. Read the token breakdown first. With many tools and few used per task, deferred loading with the few most-used tools kept loaded is the matching technique.",
+  "rationale": [
+   "Incorrect: Tool result clearing removes stale tool results from long histories. The pressure here exists before the first call: 61,300 of about 67,400 tokens are definitions and 2,200 are conversation. Clearing results frees little and does nothing for the 9% wrong tool choices.",
+   "Incorrect: Programmatic tool calling cuts tool-result round trips and keeps bulky intermediate data in the sandbox. The definitions would still be loaded up front, and tools that come from an MCP connector cannot be called programmatically. The cost here is definitions, not results.",
+   "Incorrect: Caching lowers what the definitions cost and is already working, with more than 95% read from cache. Cached prefixes still occupy the context window, so the 61,300 tokens keep crowding long incidents, and the model still chooses among 184 tools on each step.",
+   "Correct: Definitions are 61,300 of about 67,400 starting tokens while a task uses 3 to 5 tools. Deferred loading keeps definitions out of context until a search finds them, and keeping the few most-used tools loaded avoids a search for 70% of calls. A smaller visible set also helps selection."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+ },
+ {
+  "id": "1.1.4-04",
+  "obj": "1.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank runs a trading-desk assistant with long sessions and prompt caching. At 16:00 the harness must tell the model that the market is closed and that indicative prices must be labeled as stale, even if the user asks for live quotes. Today the harness rewrites the top-level system prompt at that moment. Usage around the change:\n\n```\nrequest  change                          cache_read_input_tokens  cache_creation_input_tokens\n  18     none                                   48,200                     900\n  19     system prompt edited (+62 tokens)       2,100                  47,360\n  20     none                                   49,460                     880\n```\n\nThe 2,100 tokens read in request 19 are the tool definitions. The model in use accepts system-role messages inside the messages array. How should the harness deliver the 16:00 instruction?",
+  "choices": [
+   "Insert the instruction at the top of the system prompt and add a breakpoint after it, because a breakpoint keeps the rest of the prompt cached.",
+   "Append the instruction as a user message, because text at the end of the conversation leaves the earlier prefix and its cache entry intact.",
+   "Append the instruction as a system-role message in messages, because the earlier prefix stays unchanged and it keeps operator authority.",
+   "Keep the edit of the system prompt and extend the cache lifetime to one hour, because the rewritten prefix is then reused for longer."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Prompt caching matches a prefix in the order tools, system, messages, so a change invalidates its own level and everything after it. An instruction that arrives during a session is cache-safe when it is appended: on models that support it, a system-role message in messages leaves the earlier prefix unchanged and carries operator priority. A user message is for content from the end user, and the top-level system field is for instructions that hold from the start.",
+  "rationale": [
+   "Incorrect: Breakpoints help when sections change at different rates and the stable part comes first. Text inserted at the top changes the prefix from that point, so everything after it is written again, as in request 19. A breakpoint cannot protect content that follows a change.",
+   "Incorrect: A user message at the end is also cache-safe, and it is right for content that comes from the end user. This instruction is operator policy that must hold even when the user asks for live quotes; when the two conflict, system instructions take precedence over user text.",
+   "Correct: Request 19 shows the cost of the edit: the 2,100 tokens of tool definitions are read and 47,360 tokens are written again. A system-role message appended to messages leaves everything before it unchanged, so the cached prefix still matches, and it carries operator-level priority.",
+   "Incorrect: A one-hour lifetime suits prefixes that are reused less often than every five minutes. The miss in request 19 comes from a changed prefix, not from expiry, so the full rewrite still happens at 16:00 and is then billed at the higher price of a one-hour cache write."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages"
+ },
+ {
+  "id": "1.1.4-05",
+  "obj": "1.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Fabrikam, Inc. runs a contract-negotiation assistant on the Messages API with automatic prompt caching (one top-level cache_control) and compaction at a token threshold. The system prompt holds 26,000 tokens of playbooks. Sessions compact about every 40 requests, and the cost review shows a spike after each compaction:\n\n```\nrequest                       cache_read_input_tokens  cache_creation_input_tokens\nlast before compaction              148,300                   1,150\nfirst after compaction                    0                  31,900   (system 26,000 + summary 5,900)\nsecond after compaction              31,900                   1,020\n```\n\nThe team wants to keep compaction at the current trigger. Which change should the team make?",
+  "choices": [
+   "Add a cache breakpoint at the end of the system prompt, because the playbooks then stay cached and the summary alone is written new.",
+   "Raise the compaction trigger so that sessions compact half as often, because each compaction event forces one full write of the prefix.",
+   "Set pause_after_compaction and re-append the last turns after the summary, because preserved recent turns keep the cached prefix valid.",
+   "Move the playbooks from the system prompt into the first user message, because message content is covered by the automatic breakpoint."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Compaction replaces earlier messages with a new summary block, so the cached conversation prefix no longer matches after a compaction. The stable parts in front of the conversation can stay cached if they end in their own breakpoint: the documentation recommends a cache breakpoint on the system prompt, so that after a compaction the system prompt is read from cache and the summary is the new cache write.",
+  "rationale": [
+   "Correct: With one automatic breakpoint at the end of the conversation, the first request after a compaction reads nothing: 31,900 tokens are written, 26,000 of them unchanged playbooks. A breakpoint on the last system block keeps that part readable from cache, so the 5,900-token summary is the new write.",
+   "Incorrect: Fewer compactions mean fewer spikes, and the team wants to keep the current trigger. Each remaining compaction would still write the 26,000 unchanged playbook tokens again, and the larger context between compactions costs more on every request and weakens focus.",
+   "Incorrect: Pausing after compaction is for adjusting the message list, for example to keep recent turns word for word. Whatever follows the summary is new content after a new block; the prefix that could be reused is the system prompt, and no breakpoint ends there.",
+   "Incorrect: Message content is covered by the automatic breakpoint, yet the first user message lies inside the range that compaction replaces with a summary. The playbooks would be summarized away at the first compaction. Stable instructions belong in the system prompt."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/compaction-threshold"
+ },
+ {
+  "id": "1.1.4-06",
+  "obj": "1.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Litware, Inc. runs a data-cleanup agent on the Messages API with compaction at a trigger of 100,000 input tokens. Each task has a ceiling of about 3,000,000 tokens. Today a supervisor process kills the task when its own counter passes the ceiling:\n\n```\ntasks last month                        1,460\nkilled at the ceiling                     131 (9.0%)\n  left a half-written output file         118\n  left no summary of the work done        131\n```\n\nThe team wants a task that reaches the ceiling to stop with its work in a usable final state. Which change should the team make to the context policy?",
+  "choices": [
+   "Lower the trigger to 50,000 input tokens, because a smaller active context makes each request cheaper and tasks reach the ceiling later.",
+   "Lower max_tokens for each response, because shorter responses reduce the output tokens that a task adds to its total between compactions.",
+   "Write compaction instructions that tell the model to finish quickly, because the summary prompt shapes how the agent continues afterward.",
+   "Pause after each compaction, count them, and request a wrap-up once count times trigger nears the ceiling, because the agent then stops itself."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A compaction policy can double as a budget control. With pause_after_compaction the API returns after each summary, so the harness can count compactions, estimate cumulative use as the count times the trigger, and append a message that asks the agent to wrap up when the estimate reaches the budget. The figure is an estimate; exact accounting sums the entries in usage.iterations, which include the compaction steps.",
+  "rationale": [
+   "Incorrect: A lower trigger keeps the active context smaller, which lowers the cost of each request. It sets no limit on the total: a long task keeps compacting and still reaches the ceiling, where the supervisor kills it in the middle of a write, as in the 131 cases today.",
+   "Incorrect: max_tokens caps a single response, which is useful against one oversized output. It does not bound the number of requests in a task, and a tighter cap can cut off a file write in the middle, the same damage that 118 of the killed tasks show.",
+   "Incorrect: Custom instructions replace the default summarization prompt and decide what the summary retains. They apply at every compaction, not at the ceiling, so the agent would be pushed to hurry from the first 100,000 tokens on, and the hard kill at the ceiling remains.",
+   "Correct: With pause_after_compaction the API returns after each summary, so the harness can count compactions and estimate use as the count times the 100,000 trigger. Near 3,000,000 it appends a request to wrap up and summarize the final state, which replaces the kill that left 118 half-written files."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/compaction-threshold"
+ },
+ {
+  "id": "1.1.4-07",
+  "obj": "1.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Adatum Corporation runs a fleet-reliability agent on the Claude API. For the weekly review it calls its client tool get_vibration_samples once per pump station and then reports which stations exceeded their vibration limit. A trace of one review:\n\n```\ncalls to get_vibration_samples             40 (independent, one per pump station)\ntokens per result (samples as JSON)        about 3,100\ntool result tokens added to the context    about 124,000\ntokens of the final answer                 about 600 (7 stations over the limit)\nweekly averages that an audit found wrong  3 of 40\n```\n\nThe six tool definitions take 2,400 tokens. The data has no zero-data-retention requirement. Which change should the team make?",
+  "choices": [
+   "Enable tool search with deferred loading for the six tools, because definitions that are loaded on demand leave more room for results.",
+   "Let the model call get_vibration_samples from code execution, because a script averages the samples and its output alone enters the context.",
+   "Enable tool result clearing that keeps the last three results, because older samples are not needed once their average is known.",
+   "Enable compaction at a low trigger, because a summary of the earlier samples keeps the conversation inside the context window."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Programmatic tool calling lets the model write code that calls your tools from the code execution container. The results of those calls are not added to the context; the model sees the final output of the script. It is a strong fit for fan-out over many items and for large results that can be filtered or aggregated before they reach the model, and a weak fit for a few small calls or for steps that need the model to reason over each result.",
+  "rationale": [
+   "Incorrect: Tool search pays off with large catalogs in which definitions dominate. Here the six definitions take 2,400 tokens and the results about 124,000, so deferring definitions frees almost nothing, and the 3 wrong averages come from arithmetic that the model does over raw samples.",
+   "Correct: 40 independent calls return about 124,000 tokens of samples for a 600-token answer. With programmatic tool calling the model writes a script that calls the tool in a loop and averages in code; results of those calls are not added to the context, and averages are computed instead of estimated.",
+   "Incorrect: Clearing suits long histories with stale results. Each result must first enter the context and be averaged by the model, which is where the 3 wrong averages arise, and clearing between the 40 calls rewrites the cache repeatedly. The samples should not pass through the model.",
+   "Incorrect: Compaction keeps a long conversation inside the window by summarizing it. Summarizing raw samples before they are averaged invites the same arithmetic slips that the audit found, and every sample is still read by the model once at the full input price."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+ },
+ {
+  "id": "1.1.4-08",
+  "obj": "1.1.4",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Blue Yonder Airlines runs a maintenance-planning agent with the memory tool, backed by a handler that the team wrote, and server-side compaction. A session starts by viewing the memory directory, as the memory protocol asks. An incident review shows:\n\n```\nmemory directory             212 files, 9 of them touched in the last 30 days\nlargest file                 progress.md, 1.9 MB, appended to in every session\nsession 0412, request 2      view of progress.md returns a tool result of about 470,000 tokens\nsession 0412, request 3      compaction runs; the task plan from request 1 is summarized away\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Cap the characters that the view command returns in the handler, so that the agent pages through a long file with view_range.",
+   "Raise the compaction trigger above the size of progress.md, so that a full view of the file fits without an immediate compaction.",
+   "Load the content of the memory directory into the system prompt at session start, so that the agent does not need to call view.",
+   "Cap file growth and prompt the agent to keep memory organized, so that outdated files are renamed or deleted and notes stay short.",
+   "Remove the instruction to view memory at the start of a session, so that memory is read when a task explicitly asks for history."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "The memory tool is client-side: the model requests file operations and your handler runs them against storage you control. That makes size control your responsibility. The documentation advises tracking file sizes and capping growth, capping how much a view returns so that the model pages with view_range, and prompting the model to keep the memory folder current and organized. Memory works as just-in-time retrieval, not as a block that is loaded whole.",
+  "rationale": [
+   "Correct: One view returned about 470,000 tokens and forced a compaction that dropped the task plan. The handler is client-side, so the team can cap how much a view returns and let the agent read the rest in ranges, which keeps a single read from flooding the context.",
+   "Incorrect: A higher trigger lets a larger context build up, which costs more on every request and weakens recall. The file grows in every session, so it would outgrow the new trigger as well. The problem is one unbounded read, not the moment at which compaction starts.",
+   "Incorrect: Preloading suits a small, stable set of facts. Here it would place 212 files, among them a 1.9 MB log, in every request, the opposite of reading memory on demand, and each change to memory would alter the system prompt and invalidate the cached prefix.",
+   "Correct: progress.md reached 1.9 MB by appending in every session, and 203 of 212 files were not touched for 30 days. Tracking file sizes with a cap, and prompting the agent to keep memory current and organized by renaming or deleting what is no longer relevant, stops the growth at its source.",
+   "Incorrect: Skipping the initial view saves one tool call. That view is what lets a new session recover earlier progress, since the context can have been reset; without it the agent repeats finished work. The fix is to bound what a view returns and how files grow."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "id": "1.1.4-09",
+  "obj": "1.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Margie's Travel runs a group-booking agent in its own harness, which already includes a hardened and monitored code sandbox. The agent is connected to 22 MCP servers. A typical task copies the passenger manifest of a group booking from the booking system to the group desk portal of an airline. A trace of that task:\n\n```\ntool definitions loaded up front (870 tools)           about 112,000 tokens\ntool result: manifest from the booking system          about 38,000 tokens\ntool call input: manifest sent to the airline portal   about 38,000 tokens\npassport numbers and dates of birth in the manifest:   present\n```\n\nThe privacy policy says that passport numbers and dates of birth must not reach the model, also when a script logs or returns a record, and the team must cut the tokens of this task by at least 90%. Which two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Defer the tool definitions behind tool search, so that the agent loads a few definitions per task in place of the full 870.",
+   "Expose the MCP servers as code APIs in the sandbox, so that the agent reads the definitions it needs and moves data between tools in code.",
+   "Clear tool results and tool inputs with context editing after the portal call, so that the manifest leaves the context once it is stored.",
+   "Delegate the copy to a subagent with its own context window, so that the manifest does not enter the context of the main agent.",
+   "Have the MCP client of the harness tokenize these fields before results reach the model, so that real values pass from tool to tool."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "With many MCP servers, tokens go to two places: tool definitions loaded up front and intermediate results that pass through the model on their way from one tool to another. Presenting the servers as code APIs in an execution environment lets the agent load definitions on demand and move data between tools in code, and the harness can tokenize sensitive values before the model sees anything. The price is a secure sandbox with resource limits and monitoring.",
+  "rationale": [
+   "Incorrect: Deferred loading addresses the 112,000 tokens of definitions and is a sound fix for that part. The manifest would still enter the context as a tool result and again as a tool input, so about 76,000 of 188,000 tokens remain, a cut of about 60%, and the passport numbers still reach the model.",
+   "Correct: With the servers presented as code APIs, the agent reads the few tool files that a task needs instead of 112,000 tokens of definitions, and a script passes the manifest from the booking system to the portal inside the sandbox, so the 38,000 tokens no longer flow through the model twice.",
+   "Incorrect: Context editing removes old tool results, and optionally tool inputs, from later requests. By then the manifest has been read once as a result and written once as an input, so the tokens were spent and the passport numbers and dates of birth were seen by the model.",
+   "Incorrect: A subagent isolates bulky work from the main context and returns a condensed result. The manifest then passes through the subagent, which is also a model, so the privacy rule is still broken, and the subagent pays for the same two passes of 38,000 tokens.",
+   "Correct: Keeping intermediate data in the execution environment is a default, not a guarantee, since the agent sees whatever a script logs or returns. When the MCP client replaces the sensitive fields with tokens before anything reaches the model and restores them for the next tool, real values reach the portal unseen by the model."
+  ],
+  "ref": "https://www.anthropic.com/engineering/code-execution-with-mcp"
+ },
+ {
+  "id": "1.1.4-10",
+  "obj": "1.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Proseware, Inc. runs a contract-analysis agent with adaptive thinking and prompt caching, on a model that keeps earlier thinking blocks by default. Each user turn takes about 30 requests of tool use. To save context the team added two context-editing strategies: thinking block clearing without a keep value, and tool result clearing with clear_at_least set to 40,000 tokens. Cost per session then rose. Usage from one session:\n\n```\nrequest                 cache_read_input_tokens  cache_creation_input_tokens  applied edit\nturn 7, last request          186,400                   1,300                 none\nturn 8, first request          12,300                 174,500                 thinking: 1 turn cleared\nturn 8, last request          243,700                   1,150                 none\nturn 9, first request          12,300                 231,550                 thinking: 1 turn cleared\n```\n\nThe 12,300 tokens are the tool definitions and the system prompt, which end in their own breakpoint. Turns start 1 to 2 minutes apart. The context window is 1,000,000 tokens and thinking blocks are about 5% of the history. Which change should the team make?",
+  "choices": [
+   "Set the cache lifetime to one hour, because the first request of a turn follows a pause in which the five-minute cache entry can expire.",
+   "Raise clear_at_least for tool result clearing, because each clearing event invalidates the cached prefix and must free enough to pay for it.",
+   "Set the keep value of the thinking strategy to all, because cleared thinking invalidates the cache from the point where it is removed.",
+   "Set the keep value of the thinking strategy to two turns, because the thinking of the previous turn then stays when a new turn starts."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Context editing and prompt caching interact. When thinking blocks are kept, the cached prefix is preserved; when they are cleared, the cache is invalidated at the point of clearing. A thinking-clearing strategy that is included without a keep value keeps thinking for one turn, on every model. Choose the keep value by priority: keep all thinking to maximize cache hits, or a small number of turns when context space is the scarce resource.",
+  "rationale": [
+   "Incorrect: A one-hour lifetime helps when gaps exceed five minutes. Turns start 1 to 2 minutes apart, and the 12,300-token prefix is still read at the start of turns 8 and 9, so the entries are alive. The conversation part misses because its content changed, not because it expired.",
+   "Incorrect: clear_at_least is the right control when tool result clearing fires often for small gains. The log shows that this strategy was applied in none of these requests; the edit at the start of turns 8 and 9 is thinking block clearing, so the tool-result setting is not the cause.",
+   "Correct: Without a keep value the strategy keeps thinking for one turn, so each new turn removes the thinking of the previous turn and invalidates the cache from that point: 174,500 and 231,550 tokens are written again. With thinking at 5% of a 1,000,000 window, keeping it preserves the cache.",
+   "Incorrect: Keeping two turns moves the clearing point one turn back. At the start of each new turn the thinking of the turn before the previous one is still removed, so the cached prefix changes from there and the conversation is written again. The rewrite stays; its starting point shifts."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "id": "1.1.4-11",
+  "obj": "1.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A wealth-management firm runs an advisor assistant on the Messages API with prompt caching and on-demand compaction. Operators can push notices into a running session. Timeline of one session:\n\n```\n14:05           harness appends a system-role message: 'Fund NX-12 is suspended. Do not include it in new proposals.'\n14:06 to 15:10  proposals omit NX-12\n15:12           harness compacts; the compaction block replaces the earlier messages\n                summary text: '... the operator mentioned earlier that NX-12 was suspended ...'\n15:20           a new proposal includes NX-12\n```\n\nThe cached prefix of a session is about 300,000 tokens, sessions run close to their cost ceiling, and suspensions are usually lifted within hours. A separate check in the proposal tool is being built. How should the harness keep such notices in force?",
+  "choices": [
+   "Append the notice again as a system-role message after the next user turn that follows a compaction, because summarized notices stop applying.",
+   "Write the notice into the top-level system prompt when it arrives and remove it when it is lifted, because that field survives a compaction.",
+   "Tell the summarizer to copy operator notices into the summary word for word, because the summary is what the model reads after compaction.",
+   "Compact once a day after the trading session instead of during it, because notices then stay in the history for as long as they matter."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Compaction summarizes everything in the range it replaces, including system-role messages that were added during the conversation. Their instructions stop applying once the compaction block replaces them, even if the summary mentions them. The documentation says to state an instruction that still matters again in a system-role message right after the next new user turn and to keep it in the history, which is also cache-safe because it is appended.",
+  "rationale": [
+   "Correct: System-role messages inside the summarized range are summarized too, so their instructions stop applying once the block replaces them; the 15:12 summary merely narrates the notice. Stating it again in a system-role message after the next user turn restores it, and an appended message leaves the cached prefix intact.",
+   "Incorrect: The top-level system field does survive compaction and suits instructions that hold for a whole conversation. Editing it changes the start of the prefix, so about 300,000 cached tokens are written again when a notice arrives and again when it is lifted, in sessions near their cost ceiling.",
+   "Incorrect: Custom instructions decide what a summary retains, and that helps for facts. The 15:12 summary did retain the fact, and the 15:20 proposal still used the fund: text inside a summary is history, not an operator instruction with system priority.",
+   "Incorrect: A later compaction keeps the notice in the history for longer, at the price of a larger and costlier context all day and weaker recall. Any compaction that does occur while a notice is active has the same effect as at 15:12, so the gap is postponed, not closed."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand"
+ },
+ {
+  "id": "1.1.4-12",
+  "obj": "1.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Trey Research runs a long-lived lab-notebook agent on the Messages API with prompt caching. The harness requests an on-demand compaction when the sum of input_tokens and output_tokens of the last response passes 600,000. A session failed without ever compacting. The last three responses and the error:\n\n```\nrequest  input_tokens  cache_read_input_tokens  cache_creation_input_tokens  output_tokens\n  212       2,140             948,300                  11,900                  3,600\n  213       1,870             960,200                  13,400                  4,100\n  214       2,310             973,600                  12,700                  3,900\n  215    HTTP 400 invalid_request_error: prompt is too long\n```\n\nThe model has a context window of 1,000,000 tokens. The team must keep prompt caching because of its cost ceiling. Which change should the team make?",
+  "choices": [
+   "Raise max_tokens on each request, because the error means that the response had too little room left inside the context window.",
+   "Add the cache read and cache creation tokens to the size estimate, because input_tokens counts the part after the last breakpoint.",
+   "Turn prompt caching off for this agent, because input_tokens then reports the full prompt and the existing check fires at 600,000.",
+   "Lower the threshold of the existing check from 600,000 to 300,000, because an earlier trigger leaves more headroom in the window."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "With prompt caching the input of a request is reported in three fields: input_tokens for the part after the last cache breakpoint, cache_read_input_tokens and cache_creation_input_tokens. All three count toward the context window, since caching changes the price of tokens and not the space they occupy. A harness that decides when to compact must add all three, or use the token counting endpoint, and must compact before the prompt outgrows the window.",
+  "rationale": [
+   "Incorrect: More max_tokens helps when a response is cut off with the max_tokens stop reason. Here the input alone exceeds the window, which the API rejects with a 400 before any output is generated; the prompt of request 214 already held 988,610 tokens.",
+   "Correct: With caching, input_tokens counts the tokens after the last cache breakpoint, and cache reads and writes also occupy the window. Request 214 held 2,310 + 973,600 + 12,700 = 988,610 input tokens while the check saw 2,310 + 3,900 = 6,210. Counting all three fields fires the check in time.",
+   "Incorrect: Without caching the check would work, since the whole prompt would be reported as input_tokens. Every request would then bill several hundred thousand tokens at the full input price, which breaks the cost ceiling that makes caching a stated requirement.",
+   "Incorrect: A lower threshold gives more headroom when the measured value tracks the real size. The measured value was 6,210 at request 214, far below 300,000 as well, so the check would still not fire. The measurement is wrong, not the limit."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "id": "1.1.4-13",
+  "obj": "1.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Fourth Coffee runs a supply-planning agent on the Messages API with prompt caching and the tool result clearing strategy of context editing (trigger at 60,000 input tokens, 4 tool uses kept, no other settings). In a planning session the agent calls get_supplier_terms once at the start (about 2,300 tokens of contract limits) and query_stock about 120 times (about 4,000 tokens per result). Clearing brought the cost per session from 148% to 71% of the cost ceiling. A review of 400 sessions since then:\n\n```\nmeasure                                          before the first clearing   after the first clearing\nsessions with an order above a contract limit               0                      57 (14%)\nquery_stock calls that repeat an earlier query              3%                     29%\n```\n\nThe team wants to remove both regressions and stay under the cost ceiling. Which two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Raise keep from 4 to 60 tool uses, so that most stock results stay in the context for the rest of a planning session.",
+   "Add get_supplier_terms to exclude_tools, so that the result with the contract limits is not cleared from the context.",
+   "Set clear_tool_inputs to true, so that the parameters of old tool calls are removed together with their cleared results.",
+   "Add the memory tool, so that the agent writes its findings to memory files when it is warned that clearing is near.",
+   "Set clear_at_least to 30,000 tokens, so that each clearing frees enough to pay for the cache write that follows it."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Tool result clearing removes the oldest tool results first, whatever their importance, so a context-editing policy must say what has to survive. exclude_tools protects the results of named tools from clearing, and the memory tool gives the agent a place for findings: Claude receives a warning as the context approaches the clearing threshold and can write to memory files first. Raising keep buys retention with tokens on every request.",
+  "rationale": [
+   "Incorrect: A larger keep value retains more recent results. 60 results of about 4,000 tokens keep about 240,000 tokens in the context for the second half of a session, which brings back most of the load that put sessions at 148% of the ceiling, and the contract limits are still cleared once 60 later calls exist.",
+   "Correct: Orders above a contract limit appear only after the first clearing, because the single get_supplier_terms result is the oldest tool result and is removed first. exclude_tools lists tools whose uses and results are never cleared, at the price of about 2,300 tokens that stay in the context.",
+   "Incorrect: clear_tool_inputs also removes the parameters of cleared tool calls, which frees a little more space. The agent then cannot see which stock queries it already ran, so the repeat rate of 29% would rise, and the contract limits are still cleared together with the other old results.",
+   "Correct: 29% of stock queries after the first clearing repeat an earlier one, because the findings existed only in cleared results. With the memory tool, Claude is warned when the context nears the clearing threshold and can save what matters to memory files, then read it back instead of querying again.",
+   "Incorrect: clear_at_least makes each clearing free a minimum amount, which protects the prompt cache from frequent small clears. It tunes cost, which is already at 71% of the ceiling, and does not change which content is lost: the contract limits and the earlier findings are still cleared."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ }
+]
