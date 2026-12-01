@@ -2,20 +2,74 @@
  {
   "id": "4.1.1-01",
   "obj": "4.1.1",
-  "difficulty": "medium",
+  "difficulty": "easy",
   "type": "single",
-  "stem": "The nightly batch job of Relecloud calls the Messages API and logs several kinds of failures. The 429 responses include a retry-after header. The team is writing a retry policy and wants the job to stop retrying errors that cannot succeed without a change to the request itself.\n\nWhich error type should the policy treat as not retryable?",
+  "stem": "Tailspin Toys is building an evaluation set for a classifier that routes support tickets. The first draft contains 200 clear, well-written tickets that the team wrote by hand. Production tickets include typos, missing details, and tickets that fit two categories.\n\nWhich action should you take to make the evaluation set representative?",
   "choices": [
-   "rate_limit_error (HTTP 429)",
-   "invalid_request_error (HTTP 400)",
-   "overloaded_error (HTTP 529)",
-   "api_error (HTTP 500)"
+   "Add sampled production tickets, ambiguous and malformed ones included, in real proportions",
+   "Add copies of the few-shot examples from the prompt so the set reflects the intended style",
+   "Add the tickets that the model misrouted last month so the set focuses on known weaknesses",
+   "Add more clear, well-written tickets until the set reaches 1,000 items for tighter estimates"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Evaluation sets should mirror the real task distribution and include edge cases such as missing information, malformed input and ambiguous cases. Copying few-shot examples leaks prompt content into the test, building the set around past failures distorts the overall score, and adding more clean tickets enlarges the set without covering the cases that production traffic contains.",
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+  "rationale": [
+   "Correct: Real production tickets bring the typos, missing details and two-category cases that the hand-written draft lacks, and keeping their real proportions makes the score estimate how the classifier performs on actual traffic.",
+   "Incorrect: Copying the prompt's few-shot examples into the test set measures whether the model repeats what it was shown, which inflates the score. Examples and test cases should stay separate so that the eval measures generalization.",
+   "Incorrect: Past failures make good targeted test cases, but a set built around them over-weights hard tickets and no longer matches the production mix, so the overall score stops estimating real performance. Add them to a representative sample.",
+   "Incorrect: More volume helps once the cases match production, but 1,000 clean tickets still leave out typos, missing details and ambiguous tickets, so a tighter estimate measures the wrong distribution."
+  ]
+ },
+ {
+  "id": "4.1.1-02",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Relecloud evaluates a ticket-routing prompt. The report shows 93 percent overall accuracy, above the 90 percent target. The per-category breakdown shows that the account_closure category, 6 percent of volume, scores 58 percent, and misrouted closures lead to regulatory complaints.\n\nWhich action should you take before release?",
+  "choices": [
+   "Release the prompt, because the overall accuracy is above the target",
+   "Set a per-category threshold and analyze the account_closure errors",
+   "Enlarge the set with more examples from the largest categories",
+   "Gate the release on macro-averaged accuracy across all categories"
   ],
   "answer": [
    1
   ],
-  "explanation": "A 400 invalid_request_error means the format or content of the request is wrong, so the request must be fixed rather than retried. Rate limit errors are retried after the wait in retry-after, and overloaded and internal errors are transient, so they are retried with exponential backoff. A 429 caused by a spend cap would also fail on retry, but this stem describes rate limiting with a retry-after header.",
-  "ref": "https://platform.claude.com/docs/en/api/errors"
+  "explanation": "An aggregate score can hide a weak category that is rare but costly, so per-category results, and a separate threshold for high-risk classes, should gate the release; analyzing the misrouted closures shows where the prompt confuses them. Releasing on the aggregate ignores the risk, more examples from large categories only tighten the overall estimate, and any single averaged metric, even a macro average, lets strong categories offset the weak one.",
+  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing",
+  "rationale": [
+   "Incorrect: The 93 percent aggregate is dominated by high-volume categories and hides a 58 percent score on a category whose errors cause regulatory complaints. Releasing on the aggregate is reasonable only when no category carries outsized risk.",
+   "Correct: A separate threshold for account_closure lets the high-risk category gate the release on its own, and analyzing its misrouted tickets shows which categories closures are confused with, so the prompt fix targets the cause.",
+   "Incorrect: More examples from large categories tighten the estimate of an overall score that already passes and dilute the closure results further. Enlarge a category when its own sample is too small to judge, not to firm up the aggregate.",
+   "Incorrect: Macro-averaging weights every category equally, so closures pull the average down more, but strong categories can still offset them and the gate can pass while closures stay at 58 percent. A high-risk class needs its own floor."
+  ]
+ },
+ {
+  "id": "4.1.1-03",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A team at Lamna Healthcare Company evaluates a coding agent on 60 tasks and runs five trials per task, one after another in the same container, because the agent's output varies between runs. The pass rate climbs from 41 percent on each task's first trial to 83 percent on its fifth. Transcripts of later trials show the agent reading the git log and files left by earlier attempts before it edits any code.\n\nWhich change should the team make to the eval harness?",
+  "choices": [
+   "Run every trial in a fresh environment that holds no files or history from earlier trials",
+   "Score only the first trial of each task and treat the later trials as warm-up runs",
+   "Report pass@5 for each task so that every task contributes a single result to the score",
+   "Tell the agent in its system prompt to ignore files and history left by earlier attempts"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Each trial in an agent eval should start from a clean, isolated environment. Shared state between runs, such as leftover files, git history, cached data or exhausted resources, makes trials correlated: it can cause cascades of failures or inflate scores when the agent benefits from earlier attempts. Isolation keeps repeated trials meaningful, which matters because model outputs vary between runs.",
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+  "rationale": [
+   "Correct: The climb from 41 to 83 percent comes from state that earlier trials leave behind, not from the agent's skill. A clean environment per trial makes the five trials independent, so they measure how often a fresh attempt succeeds and how consistent it is.",
+   "Incorrect: Scoring only first trials removes the inflated numbers but discards the repeated trials that the team runs because outputs vary, so consistency can no longer be measured. It hides the harness defect instead of removing it.",
+   "Incorrect: pass@5 counts a task as passed when any of its five trials succeeds, so the contaminated later trials push the score even higher. It shows whether one success in five is possible, not how a fresh attempt performs.",
+   "Incorrect: An instruction changes the behavior under test and leaves the leftover files, caches and history in place, where they can still shape later trials. The harness should control the environment rather than rely on the agent ignoring it."
+  ]
  },
  {
   "id": "4.1.2-01",
@@ -26,125 +80,655 @@
   "choices": [
    "The system prompt does not tell Claude to call tools one at a time",
    "The model tier is too small to handle parallel tool calls reliably",
-   "The loop returns a tool_result for only one of the tool_use blocks when two are requested",
+   "The loop sends back a tool_result for only one of the two tool_use blocks",
    "The tool descriptions are ambiguous about which tool to select"
   ],
   "answer": [
    2
   ],
   "explanation": "A 400 error is returned when the API validates the request, before any model output exists, and the message points at the history that the harness built. Each tool_use block needs its own tool_result in the next user message, so the integration layer is the place to look. Prompt wording, model tier, and tool descriptions change what Claude decides to call, not whether the request you send is well formed.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+  "rationale": [
+   "Incorrect: Prompting for one tool call per turn would hide the symptom by avoiding parallel calls, but the 400 error comes from the request that the harness builds. The history is malformed whatever Claude decides, so the loop still needs fixing.",
+   "Incorrect: The API rejects the request during validation, before any model runs, so the model tier cannot cause it. Model capability matters when Claude picks the wrong tools or arguments, which shows up in a successful response.",
+   "Correct: Every tool_use block needs its own tool_result in the next user message. Returning one result when Claude requested two leaves an id unanswered, which is exactly what the 400 error reports, so the loop is the place to fix.",
+   "Incorrect: Ambiguous descriptions lead Claude to call the wrong tool or skip one, which shows up in valid responses. They do not make the API reject a request; the error names missing tool_result blocks in the history the harness sends."
+  ]
  },
  {
-  "id": "4.1.3-01",
-  "obj": "4.1.3",
+  "id": "4.1.1-04",
+  "obj": "4.1.1",
   "difficulty": "easy",
   "type": "single",
-  "stem": "Tailspin Toys is building an evaluation set for a classifier that routes support tickets. The first draft contains 200 clear, well-written tickets that the team wrote by hand. Production tickets include typos, missing details, and tickets that fit two categories.\n\nWhich action should you take to make the evaluation set representative?",
+  "stem": "A developer at Fabrikam, Inc. evaluates a prompt that sorts incoming invoices into one of six fixed labels, such as `utility` or `travel`. The golden set holds 2,000 invoices, each with a label assigned by the finance team, and the suite must run on every pull request in CI within a few minutes.\n\nWhich grading method should the developer use?",
   "choices": [
-   "Add real production tickets, including ambiguous and malformed ones, in realistic proportions",
-   "Add copies of the few-shot examples that are already in the prompt",
-   "Add only the tickets that the model previously misrouted",
-   "Add more clear, well-written tickets until the set reaches 1,000 items"
+   "A code grader that compares each predicted label with the finance label",
+   "An LLM judge that rates each predicted label on a 1-5 scale against a rubric",
+   "A human review panel that checks a random sample of 200 predictions per run",
+   "A ROUGE-L score between each predicted label and the finance-assigned label"
   ],
   "answer": [
    0
   ],
-  "explanation": "Evaluation sets should reflect the real task mix and include edge cases such as missing information and ambiguous inputs. Copying few-shot examples leaks prompt content into the test, using only past failures distorts the overall score, and adding more clean tickets enlarges the set without covering the cases that production traffic contains.",
+  "explanation": "Choose the fastest, most reliable and most scalable grading method that fits the output. When the output is one of a fixed set of labels and a reference label exists, an exact-match code grader is deterministic, cheap and fast enough to run on every change. LLM judges suit nuanced, open-ended qualities such as tone, human grading is the most flexible but slow and expensive, and overlap metrics such as ROUGE-L are built for free-text summaries.",
+  "rationale": [
+   "Correct: The output is a single label from a fixed set and every invoice has a reference label, so an exact-match comparison in code is deterministic, cheap, and fast enough to run on every pull request across all 2,000 items.",
+   "Incorrect: An LLM judge with a rubric suits nuanced qualities such as tone or helpfulness. For a fixed label with a known answer it adds cost, latency, and non-determinism without adding signal, which conflicts with a fast CI run.",
+   "Incorrect: Human review is the most flexible method but slow and expensive, and a 200-item sample ignores most of the golden set. Use people to label data or to calibrate a model grader, not as the per-commit gate.",
+   "Incorrect: ROUGE-L measures the longest common subsequence between a generated text and a reference text, which suits free-text summaries. For a single categorical label it adds complexity and no information beyond an exact match."
+  ],
   "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
  },
  {
-  "id": "4.1.3-02",
-  "obj": "4.1.3",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Relecloud evaluates a ticket-routing prompt. The report shows 93 percent overall accuracy, above the 90 percent target. The per-category breakdown shows that the account_closure category, 6 percent of volume, scores 58 percent, and misrouted closures lead to regulatory complaints.\n\nWhich action should you take before release?",
-  "choices": [
-   "Release the prompt, because the overall accuracy is above the target",
-   "Set a per-category threshold and analyze the account_closure errors",
-   "Enlarge the set with more examples from the largest categories",
-   "Switch to a volume-weighted average of the category scores"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "An aggregate score can hide a weak category that is rare but costly, so per-category results, and a per-category threshold for high-risk classes, should gate the release; a confusion matrix shows where closures are misrouted. Releasing on the aggregate ignores the risk, more examples from large categories raise the overall estimate without exposing the weakness, and a volume-weighted average gives roughly the same overall number again.",
-  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing"
- },
- {
-  "id": "4.1.1-02",
+  "id": "4.1.1-05",
   "obj": "4.1.1",
   "difficulty": "easy",
   "type": "single",
-  "case": "C-ship",
-  "stem": "A Python service sends Messages API requests for a nightly job. Some requests fail with HTTP 529 overloaded_error during peak traffic. Other requests fail with HTTP 400 invalid_request_error because one type of record produces a malformed message.\n\nWhich recovery strategy should you use?",
+  "stem": "A team at Northwind Traders builds an LLM judge that scores whether support replies follow the refund policy. The team plans to use the judge score as a release gate for prompt changes. Nobody has yet compared the judge's verdicts with expert judgment.\n\nWhat should the team do before using the judge as a release gate?",
   "choices": [
-   "Retry both error types with exponential backoff until every request succeeds",
-   "Retry 529 errors with exponential backoff and fix the 400 requests before resending",
-   "Fix the request format for both error types and resend each request once",
-   "Drop the failed records of both types and report them in the next nightly run"
+   "Have policy experts label a sample of replies and measure the judge's agreement",
+   "Run the judge three times on each reply and check that its verdicts are stable",
+   "Replace the judge with a larger model tier so that its verdicts are more accurate",
+   "Have policy experts review the judge's explanations whenever a release fails"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A model-based grader is flexible but must be calibrated against human judgment before its scores are trusted. Domain experts label a representative sample, the team compares the judge's verdicts with those labels, reviews the disagreements, and adjusts the rubric until agreement is high; periodic spot checks then keep the judge calibrated. Stability, model size and explanations do not show that the judge agrees with the experts.",
+  "rationale": [
+   "Correct: Labels from the people who own the policy are the reference for calibration. Measuring how often the judge agrees with them, and reviewing the cases where it does not, shows whether the judge can be trusted as a gate.",
+   "Incorrect: Repeated runs measure the judge's consistency, not its accuracy, and a judge can return the same wrong verdict every time. Check variance this way once the judge is known to agree with human labels.",
+   "Incorrect: A larger tier may grade better, but without human-labeled data the team still cannot tell whether its verdicts match the experts. Change the judge model after calibration shows a gap that a stronger judge closes.",
+   "Incorrect: Reviewing explanations after a failed release is reactive and covers only failing cases, so wrong passes stay hidden. Explanations help during disagreement review, but they do not measure agreement before the gate is used."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-06",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Developers at Contoso, Ltd. fixed a prompt after three customer reports in which the assistant quoted an expired discount. The fix passed a manual check of those three conversations. The team changes the prompt every week and plans a model upgrade next quarter.\n\nWhat should the team do to keep this failure fixed?",
+  "choices": [
+   "Add the conversations and expected outcomes to a regression suite run on each change",
+   "Add the conversations to the prompt as examples of answers that the assistant must avoid",
+   "Move the conversations into a capability suite designed to start at a low pass rate",
+   "Schedule a monthly manual review of a random sample of production conversations"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Regression evals ask whether the application still handles what it used to handle, so they should pass at close to 100 percent and run on every prompt change and model upgrade. Turning user-reported failures into test cases keeps the suite tied to real usage. Capability evals, in contrast, track progress on tasks the system still struggles with and are expected to start at a low pass rate.",
+  "rationale": [
+   "Correct: The reported conversations become test cases with a defined expected outcome, and running the suite on each weekly prompt change and on the model upgrade catches the failure automatically if it returns.",
+   "Incorrect: Moving test conversations into the prompt changes the behavior under test and leaks the test into the prompt, so the cases no longer measure anything independently. It also gives no signal when a later change breaks the fix.",
+   "Incorrect: A capability suite targets tasks the system still fails and is expected to start at a low pass rate. A fixed failure that must stay fixed belongs in a regression suite that should pass at close to 100 percent.",
+   "Incorrect: A monthly sample review can surface new problems, but it runs too rarely and samples too few conversations to catch a return of this specific failure before a weekly prompt change reaches customers."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-07",
+  "obj": "4.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. gives its support assistant an escalate_to_human tool. The eval suite contains 150 conversations, and in every one of them the correct behavior is to escalate; the assistant passes 98 percent. After release, human agents report that the assistant escalates many simple questions that it could have answered.\n\nWhich change should the team make to the eval suite?",
+  "choices": [
+   "Add conversations in which the assistant should answer without escalating",
+   "Add more conversations that require escalation to make the pass rate more precise",
+   "Grade whether each escalation message gives the human agent enough context",
+   "Raise the pass threshold for the escalation suite from 95 to 99 percent"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Behavioral checks should test both the cases where a behavior should occur and the cases where it should not. A suite that holds only positive cases rewards an assistant that performs the behavior every time, so over-triggering stays invisible. A balanced set measures both missed escalations and unnecessary ones.",
+  "rationale": [
+   "Correct: The suite only measures missed escalations. Adding conversations where answering is correct measures unnecessary escalations, the failure that agents report, so a prompt or tool change is judged in both directions.",
+   "Incorrect: More positive cases make the escalation estimate tighter, but the suite still has no case where escalating is wrong, so an assistant that escalates every conversation would keep scoring near 100 percent.",
+   "Incorrect: Grading the handoff message is a useful second check once an escalation happens, but it does not measure whether escalation should have happened at all, which is the problem the agents report.",
+   "Incorrect: A stricter threshold on a one-sided suite still rewards escalating every time. The gap is in what the suite contains, not in how high the bar is set, so the over-escalation would still pass."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-08",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer at Litware, Inc. uses an LLM judge to grade answers from a benefits assistant. The judge prompt reads: \"Rate the quality of this answer from 1 to 10.\" On a human-labeled sample, the judge's scores barely track the HR experts' pass or fail labels. The experts say they check three things: the right plan is named, the eligibility rule is correct, and no medical advice is given.\n\nWhich change should the developer make to the judge?",
+  "choices": [
+   "Grade the three criteria separately with a rubric and a pass or fail verdict",
+   "Run the 1-10 judge five times per answer and use the average score as the grade",
+   "Use the same model that generated the answer so the judge shares its context",
+   "Ask the judge for the score alone, without reasoning, to keep its output short"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "An LLM judge is only as good as its instructions. A vague holistic scale lets the judge apply its own idea of quality, while a detailed rubric that names the criteria the experts use, with a specific output such as pass or fail per criterion, makes the verdict measurable and comparable with human labels. Grading each dimension separately, using a different model from the one that generated the output, and letting the judge reason before it decides all improve reliability.",
+  "rationale": [
+   "Correct: The experts apply three specific criteria. A rubric that spells out each one, with a pass or fail verdict per criterion, aligns the judge with the human labels and makes every disagreement traceable to one criterion.",
+   "Incorrect: Averaging several runs reduces run-to-run variance, but the judge still applies an undefined idea of quality. A stable score that measures the wrong thing still disagrees with the experts.",
+   "Incorrect: The recommended practice is the opposite: evaluate with a different model from the one that generated the output. Sharing the generator's context does not tell the judge which criteria the experts apply.",
+   "Incorrect: Removing reasoning saves tokens but tends to lower grading quality on judgments that need care. The recommended direction is to let the judge reason before its verdict, for example with thinking turned on."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "4.1.1-09",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Woodgrove Bank uses Claude to flag customer messages that report possible fraud; flagged messages reach a fraud analyst within an hour. About 2 percent of messages are real fraud reports. A missed report can cost a customer their savings, while a false flag costs an analyst a few minutes. The team needs one primary metric to gate prompt changes.\n\nWhich metric should the team use as the primary gate?",
+  "choices": [
+   "Recall on fraud reports, with a floor on precision to limit analyst workload",
+   "Overall accuracy on the full message set, compared with the current prompt",
+   "Precision on flagged messages, so analysts see as few false flags as possible",
+   "Mean judge score for how clearly each flag explains why it was raised"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A defensible metric follows from the quality goal and from what each type of error costs. When positives are rare and a missed positive is far more costly than a false alarm, recall on the positive class is the metric to optimize, with a precision floor so that the review queue stays workable. Overall accuracy misleads on imbalanced data, because a classifier that never flags anything would already score about 98 percent here.",
+  "rationale": [
+   "Correct: Recall measures the share of real fraud reports that get flagged, and a miss is the costly error here. A precision floor keeps false flags at a level the analysts can absorb, since each one costs only minutes.",
+   "Incorrect: With 2 percent positives, a prompt that flags nothing scores about 98 percent accuracy. Accuracy suits balanced classes with similar error costs, which is not the case when a miss can cost a customer their savings.",
+   "Incorrect: Precision optimizes the cheap error, analyst time on false flags, and rises when fewer messages are flagged, which increases missed fraud. Make precision the primary metric when false positives are the costly error.",
+   "Incorrect: Explanation quality can be a secondary criterion, but it says nothing about how many fraud reports are missed. A gating metric must track the error that drives the cost, which here is a missed report."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/define-success"
+ },
+ {
+  "id": "4.1.1-10",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Tailspin Toys runs an agent that changes customer bookings. Each eval task runs three trials. The agent succeeds in about 90 percent of individual trials, and the dashboard reports pass@3 of 99.9 percent. The product owner requires that a request is handled correctly every time it is made.\n\nWhich metric should the team report to the product owner?",
+  "choices": [
+   "pass^3, the probability that every one of three trials succeeds",
+   "pass@3, the probability that at least one of three trials succeeds",
+   "The share of tasks that pass in at least two of the three trials",
+   "The mean judge score for transcript quality across the trials"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "pass@k is the likelihood that at least one of k trials succeeds, which fits tasks where one success is enough, such as candidate solutions that a test can check. pass^k is the probability that all k trials succeed, which fits customer-facing work that must be reliable on every attempt. With a 90 percent per-trial rate, pass@3 is about 99.9 percent while pass^3 is about 73 percent, so the choice of metric changes the release decision.",
+  "rationale": [
+   "Correct: pass^3 measures whether the agent succeeds on every attempt, which matches the requirement. At 90 percent per trial it is about 73 percent, which exposes the consistency gap that the product owner cares about.",
+   "Incorrect: pass@3 rises with more trials and counts a task as passed when any trial works, so it reports 99.9 percent while one request in ten fails. Use it when a single success is enough, such as candidates checked by a test.",
+   "Incorrect: A two-of-three majority accepts a task that fails one attempt in three, a failure rate customers would notice. It suits checks where an occasional miss is tolerable, not a requirement that every request is handled correctly.",
+   "Incorrect: A transcript-quality score can show how the agent works, but it does not measure whether bookings are changed correctly on every attempt, which is the requirement the product owner stated."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-11",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "An eval for a calendar agent at Relecloud checks that each transcript contains an exact sequence of tool calls: find_slots, then create_event, then send_invite. Reviewers find many failed trials in which the agent created the correct event and invited everyone by calling create_event with its invite option, skipping send_invite. More tools with overlapping options are planned, and the goal is that the right meeting ends up on the right calendars.\n\nWhich change should the team make to the grader?",
+  "choices": [
+   "Check the calendar state after each trial for the expected event and invitees",
+   "Add the shorter call sequence as a second accepted sequence in the grader",
+   "Lower the pass threshold so that trials with one missing call still pass",
+   "Tell the agent in its system prompt to call the three tools in this exact order"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Grade what the agent produced, not the path it took. Checking a rigid sequence of tool calls penalizes valid solutions and makes the eval brittle, while checking the final environment state, such as whether the event exists with the right attendees, measures the actual goal. Path checks still have a place when a specific step is itself a requirement, for example a confirmation before a payment.",
+  "rationale": [
+   "Correct: The goal is the event on the calendars, so the grader checks the outcome state. Every valid route, including the single create_event call with the invite option, passes, while trials that miss the goal still fail.",
+   "Incorrect: Listing more accepted sequences patches this case, but the grader stays tied to paths and will fail the next valid variation. Enumerate sequences when the order of calls is itself a requirement.",
+   "Incorrect: A looser threshold lets the valid trials pass but also passes trials that skipped a needed step and sent no invite, so the score no longer tracks whether meetings were booked correctly.",
+   "Incorrect: Forcing the agent onto the grader's path changes production behavior to suit the test and removes an efficient valid solution. The eval should follow the goal, not the agent follow the eval."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-12",
+  "obj": "4.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A team at Adventure Works Cycles adds 30 new tasks to the golden set of a data-analysis agent. One task fails in all 40 trials, on both the current model and a stronger candidate model. Nobody has yet read the transcripts or run the task's reference solution through the grader.\n\nWhat should the team do first?",
+  "choices": [
+   "Check that a reference solution passes the grader and read failed transcripts",
+   "Keep the task as a capability target that shows the limit of both models",
+   "Remove the task from the golden set, because a task nobody passes adds no signal",
+   "Replace the code grader for this task with an LLM judge that allows variations"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A 0 percent pass rate across many trials is most often a sign of a broken task or grader, not an incapable model. Before trusting a new golden-set task, confirm that a known working reference solution passes every grader and read transcripts to see whether the failures are fair. Only then decide whether the task is a real capability target.",
+  "rationale": [
+   "Correct: Running a reference solution proves the task is solvable and the grader is configured correctly, and reading transcripts shows whether the models failed or the grader rejected valid answers. Both checks are cheap and come first.",
+   "Incorrect: Hard tasks with low pass rates make useful capability targets, but only after the task is shown to be solvable and fairly graded. Two models failing every trial is more often a task defect than a capability limit.",
+   "Incorrect: Removing the task discards it before anyone knows why it fails. If it is valid and hard, it is the kind of task that measures progress; if it is broken, fixing it keeps the coverage it was added for.",
+   "Incorrect: An LLM judge can accept valid variations when strict matching is the problem, but switching graders before diagnosing the cause adds cost and non-determinism and does not fix a broken task statement."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-13",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "A developer compares two prompts for a contract-summary feature on the same 250 golden-set documents, with one LLM-judged trial per document. Prompt B scores 86 percent and prompt A scores 83 percent. Several documents flip between pass and fail when the same prompt runs again, and the team must decide whether the 3-point gain is real before switching.\n\nWhich two practices should the developer apply? Each correct answer presents part of the solution.",
+  "choices": [
+   "Analyze per-document paired differences between the prompts and report a confidence interval",
+   "Run several trials per document for each prompt and average the results per document",
+   "Compare the best single run of each prompt to reduce the effect of unlucky runs",
+   "Drop the documents that both prompts fail, because they add noise to the comparison",
+   "Score prompt B on a fresh set of documents so that its result is independent of A"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Eval scores are estimates, so a defensible comparison reports their uncertainty. When two prompts are scored on the same items, analyzing paired per-item differences removes the variance that comes from item difficulty, and a standard error or confidence interval on the mean difference shows whether the gain could be noise. When outputs vary between runs, resampling several trials per item and averaging reduces that within-item variance.",
+  "rationale": [
+   "Correct: Both prompts ran on the same documents, so a paired analysis removes the difference in document difficulty, and a confidence interval on the mean difference shows whether 3 points can be told apart from noise.",
+   "Correct: Documents flip between pass and fail on reruns, so a single trial adds run-to-run noise to each score. Averaging several trials per document reduces that variance and makes the per-document comparison reliable.",
+   "Incorrect: Picking each prompt's best run inflates both scores and selects for luck, which is exactly the noise the team needs to measure. It makes a real difference harder to tell apart from a lucky draw.",
+   "Incorrect: Removing items that both prompts fail changes the population the score describes and inflates both scores, so the result no longer reflects production documents. It does nothing to separate a real gain from noise.",
+   "Incorrect: Scoring the prompts on different documents adds the difference between document sets to the comparison, which increases noise. Use a fresh held-out set for both prompts when the concern is overfitting to the golden set."
+  ],
+  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+ },
+ {
+  "id": "4.1.1-14",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A team at Fourth Coffee calibrated an LLM judge for its order-support assistant against 400 replies labeled by senior agents, and planned to accept the judge at 85 percent agreement. Agreement is 90 percent. Of the 40 disagreements, 31 are replies the agents passed and the judge failed; nearly all are two sentences long, correct and cite the right policy, and the judge's short explanation says each one \"lacks detail\". The judge will gate releases.\n\nWhat should the team do next?",
+  "choices": [
+   "Accept the judge as it is, because 90 percent agreement clears the planned acceptance bar",
+   "Revise the rubric so short correct cited replies pass, then re-measure on held-out labels",
+   "Relabel the 31 replies as failures, because the judge applies the rubric more consistently",
+   "Run the judge three times per reply and fail a reply when every run fails it"
   ],
   "answer": [
    1
   ],
-  "explanation": "A 529 overloaded_error is a temporary condition, so retrying with exponential backoff and a retry limit is the right recovery. A 400 invalid_request_error means the format or content of the request is wrong, so the same request fails again until you fix it. Retrying everything wastes calls on requests that cannot succeed, changing the format does not help an overloaded API, and dropping records loses work that a retry or a fix would recover.",
-  "ref": "https://platform.claude.com/docs/en/api/errors"
+  "explanation": "Calibration is more than one agreement number: the disagreements show where the judge's criteria differ from the experts'. When disagreements cluster in one pattern, such as penalizing brevity, clarify the rubric for that pattern and re-measure agreement on labeled items that were not used to tune it. Otherwise the judge pushes the application toward its bias, here longer replies, while reporting a passing score.",
+  "rationale": [
+   "Incorrect: The headline number clears the bar, but most disagreements share one systematic bias. Gating on this judge would fail good short replies and reward padding. A raw agreement score is enough when the disagreements look random.",
+   "Correct: The disagreements point at one rubric gap, a length preference that the experts do not share. Stating the intended rule and re-measuring on held-out labeled replies removes the bias and checks that the fix did not overfit the 400.",
+   "Incorrect: The human labels are the reference that the judge is calibrated against. Relabeling them to match the judge removes the evidence of its bias and builds that bias into the gold labels.",
+   "Incorrect: Repeated runs help when verdicts are noisy, but this error is systematic: the judge fails short replies for the same stated reason each time, so three runs would mostly fail the same replies."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+ },
+ {
+  "id": "4.1.1-15",
+  "obj": "4.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "A developer at Lucerne Publishing builds an LLM-as-judge harness to grade an assistant that answers author-contract questions. Each answer must state the correct royalty rate for the contract in question and must not give legal advice. The judge receives the question, the answer and a contract excerpt; some answers cite clauses that are not in the excerpt, and the contracts team keeps the correct rate for every golden-set question. The judge's verdicts will be compared with labels from the contracts team before the harness gates releases.\n\nWhich two design choices should the developer make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Give the judge the contracts team's correct rate for each question as a reference answer",
+   "Let the judge return Unknown when the material it receives does not settle a verdict",
+   "Have the assistant grade its own answer in the same request that produces the answer",
+   "Compare each answer pairwise with the previous release's answer and record the winner",
+   "Pass the assistant's system prompt to the judge so that it grades against the same rules"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "A reliable judge needs what a human grader would need: explicit criteria, the reference facts to check against, and permission to say when it cannot decide. Reference-based evaluation compares an answer with a known correct answer, and an Unknown option for insufficient material reduces invented verdicts. The judge runs as a separate call, ideally with a different model from the generator, and its verdicts are compared with human labels before it gates anything.",
+  "rationale": [
+   "Correct: The judge cannot tell whether a stated rate is right unless it knows the right one. Reference-based grading against the contracts team's rate turns the royalty check into a comparison the judge can make reliably, matching how the team labels answers.",
+   "Correct: Some answers cite clauses the judge cannot see. An explicit Unknown option stops the judge from guessing on those answers and routes them to human review, which keeps invented verdicts out of both the calibration and the gate.",
+   "Incorrect: Self-grading in the same request is cheap, but the verdict is not independent of the answer it grades and still lacks the correct rate. Grading belongs in a separate call, ideally with a different model from the one that generated the output.",
+   "Incorrect: Pairwise comparison suits choosing between two versions on subjective quality. Here each answer needs an absolute pass or fail on the rate and the legal-advice rule, and the previous release's answer may itself be wrong.",
+   "Incorrect: The assistant's system prompt tells the judge what the assistant was asked to do, not the correct rate for each contract or how to treat clauses it cannot see. The judge needs grading criteria and reference facts, not generator instructions."
+  ],
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
  },
  {
   "id": "4.1.2-02",
   "obj": "4.1.2",
-  "difficulty": "medium",
+  "difficulty": "easy",
   "type": "single",
-  "case": "C-ship",
-  "stem": "Your application asks Claude to return a large JSON report, and json.loads fails on about 5 percent of responses. Every failing response ends in the middle of an object, and its stop_reason is max_tokens. The failures occur only for the longest input documents.\n\nWhat should you change?",
+  "stem": "A developer builds a chat assistant for Wide World Importers. Users report that the assistant forgets their order number one turn after they give it. Each user message is handled by this code:\n\n```python\nresponse = client.messages.create(\n    model=MODEL,\n    max_tokens=1024,\n    system=SYSTEM_PROMPT,\n    messages=[{\"role\": \"user\", \"content\": user_input}],\n)\n```\n\nWhich change should the developer make?",
   "choices": [
-   "Add more few-shot examples of valid JSON to the system prompt",
-   "Switch these requests to a larger model tier with the same settings",
-   "Raise the max_tokens limit that your code sets on these requests",
-   "Retry the failed requests with the same parameters until parsing succeeds"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "A stop_reason of max_tokens means generation stopped at the limit that your request set, so the failure lies in the integration layer and not in the model's JSON. Raising max_tokens for long documents lets the report finish. More examples or a larger model do not change the limit, and identical retries stop at the same point. If stop_reason were end_turn with invalid JSON, the cause would be the model output and a prompt or structured output fix would fit.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
- },
- {
-  "id": "4.1.3-03",
-  "obj": "4.1.3",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-ship",
-  "stem": "You build an evaluation set for a prompt that routes incoming user messages. In production, 70 percent of messages are billing questions, 20 percent are technical issues and 10 percent are account closures. The overall score must estimate accuracy on real traffic, and the set must also test unusual inputs.\n\nWhich approach should you use to build the set?",
-  "choices": [
-   "Sample real messages in production proportions and add edge cases",
-   "Write typical example messages by hand for the billing category",
-   "Collect only the inputs that the current prompt classified wrongly",
-   "Use the same number of messages per category and no edge cases"
+   "Append each user message and assistant reply to a history list and send the list",
+   "Add an instruction to the system prompt to remember details from earlier turns",
+   "Switch to a model tier with a larger context window so earlier turns are retained",
+   "Turn on prompt caching for the system prompt so earlier turns stay available"
   ],
   "answer": [
    0
   ],
-  "explanation": "Evaluations should mirror the real-world task distribution and include edge cases, so sampling in production proportions gives an aggregate score that estimates real accuracy. Hand-written billing examples miss two categories, and a set of only past failures is biased toward hard cases. Equal numbers per category help when you compare categories with each other, but they distort the aggregate estimate and here omit the required edge cases.",
-  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+  "explanation": "The Messages API is stateless by default: the model sees only what the request contains, so the application must send the full conversation history with every request and add each response as an assistant message. Context loss that starts exactly one turn back points at request construction, not at the model. Prompting, larger windows and caching cannot restore turns that the request never contained.",
+  "rationale": [
+   "Correct: The request holds only the latest message, so the model never sees the order number. Keeping the user and assistant turns in a list and sending the whole list with each request restores the context at its source.",
+   "Incorrect: The model cannot remember turns it never receives, because each request stands alone. A system prompt instruction treats the symptom and changes nothing while the request holds only the current message.",
+   "Incorrect: A larger context window helps when a conversation outgrows the window. Here the request carries one message, so window size is not the limit; the application discards the history before it sends the request.",
+   "Incorrect: Prompt caching reuses a processed prompt prefix to cut cost and latency. It does not store conversation turns for the model, and the request would still contain only the current message."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
  },
  {
-  "id": "4.1.3-04",
-  "obj": "4.1.3",
-  "difficulty": "hard",
+  "id": "4.1.2-03",
+  "obj": "4.1.2",
+  "difficulty": "easy",
   "type": "single",
-  "case": "C-ship",
-  "stem": "You compare a new routing prompt with the current prompt on an evaluation set that mirrors production traffic. Aggregate accuracy rises from 88 to 91 percent. Accuracy on account-closure messages, 10 percent of the set, falls from 92 to 74 percent. The release criterion states that no category may lose more than 3 percentage points.\n\nWhat should you do?",
+  "stem": "A support assistant at Coho Winery has a get_order_status tool. On the first message of a session, it calls the tool correctly. On later messages, it replies \"I do not have access to order information\" with stop_reason end_turn and no tool call. The request logs for those later messages show the full message history and no tools field.\n\nWhich cause should the developer fix?",
   "choices": [
-   "Release the new prompt, because the aggregate accuracy improved",
-   "Remove account-closure messages from the set and compare again",
-   "Add more billing messages to the set to raise the aggregate score",
-   "Hold the release and fix the account-closure regression first"
+   "The follow-up message handler builds its request without the tool definitions",
+   "The model declines order questions after the first turn because of usage policy",
+   "The tool description does not say clearly when to call get_order_status",
+   "The history has grown too long, so the model no longer sees the tool list"
   ],
   "answer": [
-   3
+   0
   ],
-  "explanation": "The aggregate score hides the regression because account closures are a small share of the set; the per-category result shows an 18-point drop, which breaks the release criterion. Holding the release and fixing that category is the only choice that respects the criterion. Releasing on the aggregate ignores the criterion, and removing the category or adding billing messages changes the set so that it no longer mirrors production.",
-  "ref": "https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing"
+  "explanation": "When Claude says it lacks access to something it used a turn earlier, compare the requests before blaming the model. Tool definitions travel in the tools field of every request, and follow-up requests must carry the same tools as the first. A request without tools gives the model nothing to call, so its reply is accurate for that request and the defect sits in request construction.",
+  "rationale": [
+   "Correct: The logs show later requests without a tools field. Without tool definitions the model cannot call get_order_status, so it says it lacks access. Passing the same tools with every request fixes the cause.",
+   "Incorrect: A classifier refusal returns stop_reason refusal, and these replies end with end_turn. The model is describing its situation accurately, because the request offered it no tools to call.",
+   "Incorrect: A vague description can make the model skip a tool it has, but the first turn shows the description works. On later turns the tool is absent from the request, so rewording it cannot help.",
+   "Incorrect: Tool definitions are a separate top-level request field, not part of the message history, and they are sent with each request rather than remembered. A short session is far from any context limit."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "4.1.2-04",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A pipeline at Trey Research asks a current Sonnet model to return a JSON object for each lab report, and the system prompt describes the keys. About 3 percent of responses begin with a sentence such as \"Here is the extracted data:\" before the JSON, and json.loads fails. These responses have stop_reason end_turn and the JSON in them is complete.\n\nWhich change should the developer make?",
+  "choices": [
+   "Pass the JSON schema in output_config.format to constrain the response",
+   "Prefill the assistant turn with an opening brace so the reply starts as JSON",
+   "Raise max_tokens so the model has room to finish the JSON after its preamble",
+   "Retry the request whenever json.loads fails until a clean response comes back"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Format drift is the model output departing from the requested format even though the request is well formed and the response is complete. When downstream code needs JSON that matches a schema, structured outputs constrain decoding to that schema, which removes preambles and parse errors at the source. Prefilling is not supported on current models, and retries treat only the symptom.",
+  "rationale": [
+   "Correct: Structured outputs constrain the response to the schema, so the text block holds valid JSON with no preamble. This fixes the cause, the model choosing its own framing, instead of cleaning up after it.",
+   "Incorrect: A prefill used to force the start of a response, but current models reject a prefill with a 400 error. On these models, use structured outputs or a system prompt instruction instead.",
+   "Incorrect: The responses end with end_turn and the JSON is complete, so nothing was cut off. Raising max_tokens fixes output truncated with stop_reason max_tokens, which is not what the logs show.",
+   "Incorrect: Retrying until a clean response arrives treats the symptom, adds latency and cost, and still fails now and then. Keep retries for transient errors, not for a format that the request itself can enforce."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "4.1.2-05",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A policy assistant at Humongous Insurance answers questions from passages that a retrieval step adds to each request. A customer was told that water damage claims must be filed within 30 days; the current policy says 14 days. The team logs every request payload and response.\n\nWhat should the team do first to find where the error came from?",
+  "choices": [
+   "Inspect the logged request to see which passages were sent with the question",
+   "Add an instruction to answer strictly from the supplied passages and cite each one",
+   "Switch the assistant to a larger model tier and replay the customer's question",
+   "Add the question and the correct answer to the regression eval suite for the bot"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Diagnosis starts by isolating the layer. If the logged request lacked the right passage, or held an outdated one, the defect is in retrieval or request construction; if the right passage was present and the answer still contradicts it, the model output is at fault and grounding techniques apply. Changing the prompt or model before checking the request risks fixing the wrong layer.",
+  "rationale": [
+   "Correct: The logged payload shows whether the 14-day passage reached the model. That single check tells the team whether to fix retrieval and request construction or the way the model uses the passages.",
+   "Incorrect: Grounding and citation instructions reduce hallucinations when the right passage is present. If retrieval sent an outdated 30-day passage, the model would cite it faithfully, so this may not touch the cause.",
+   "Incorrect: Replaying on a larger tier assumes the model is at fault before checking whether the request even held the right passage, and it adds cost. Consider a model change after the request is shown to be correct.",
+   "Incorrect: A regression case is a good step once the cause is fixed, so that the error stays fixed. It does not by itself show where the wrong number came from, which is what the team needs to know first."
+  ],
+  "ref": "https://www.anthropic.com/engineering/contextual-retrieval"
+ },
+ {
+  "id": "4.1.2-06",
+  "obj": "4.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "An accounts agent at Alpine Ski House tells a user that invoice INV-2291 does not exist, but the invoice is in the billing system. The trace shows that list_invoices returned 600 invoices, and the tool wrapper builds the result like this:\n\n```python\nresult = list_invoices(customer_id)\ntool_result = {\n    \"type\": \"tool_result\",\n    \"tool_use_id\": block.id,\n    \"content\": json.dumps(result)[:4000],\n}\n```\n\nWhich cause should the developer fix?",
+  "choices": [
+   "The wrapper cuts the tool output, so later invoices do not reach the model",
+   "The model invented the answer instead of reading the full invoice list",
+   "The conversation exceeded the context window and lost part of the tool result",
+   "The tool_result block lacks the is_error flag for an incomplete result"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When an answer contradicts data the tool should have returned, check what the model actually received. Silent truncation in application code, such as slicing a serialized result, removes data without telling the model, which then answers faithfully from incomplete input. The fix belongs in the integration layer: return only what the model needs, for example by filtering on the requested invoice, and say so when results are partial.",
+  "rationale": [
+   "Correct: Slicing the serialized list to 4,000 characters drops most of the 600 invoices and can cut the JSON mid-record. The model answered from what it saw, so the fix is in the wrapper, for example a filter that returns the requested invoice.",
+   "Incorrect: Calling this a hallucination blames the model for data it never received. With the list cut off, saying the invoice is absent is a faithful reading of the input, so grounding instructions would not change the answer.",
+   "Incorrect: When the input exceeds the context window, the API rejects the request with a prompt-too-long error; it does not quietly drop part of one tool result. The trace shows the cut happens in the wrapper code.",
+   "Incorrect: is_error marks a failed tool call so the model can retry or report it. The call succeeded and returned 600 invoices, so the flag does not apply; the problem is that the wrapper discards most of the result."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "id": "4.1.2-07",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "An agent loop at Margie's Travel sometimes stops after a tool call with an empty reply. The trace for one of these turns shows this user message:\n\n```json\n{\"role\": \"user\", \"content\": [\n  {\"type\": \"tool_result\", \"tool_use_id\": \"toolu_7\", \"content\": \"2 seats left\"},\n  {\"type\": \"text\", \"text\": \"Tool finished. Continue.\"}\n]}\n```\n\nThe next response has no content blocks and stop_reason end_turn. Every tool_result in the history is followed by the same text block.\n\nWhich change should the developer make?",
+  "choices": [
+   "Send the tool_result blocks without the text block that follows them",
+   "Resend the request unchanged whenever the response comes back empty",
+   "Raise max_tokens so the model has room to continue after the tool result",
+   "Move the text block in front of the tool_result block in the user message"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "An empty response with stop_reason end_turn right after tool results usually comes from how the history was built: when every tool result is followed by user text, Claude follows that pattern and ends its turn. Sending only the tool_result blocks removes the cause. Resending the identical request does not help, and a separate continuation message is a last resort.",
+  "rationale": [
+   "Correct: The history shows user text after every tool result, a pattern that leads Claude to end its turn with nothing to add. Returning only the tool_result blocks removes the pattern, so the loop continues to the next step.",
+   "Incorrect: The guidance is not to retry empty responses without modification. The same history produces the same pattern, so an unchanged resend adds cost and latency while the cause stays in the request.",
+   "Incorrect: max_tokens limits output length, and a cut-off response reports stop_reason max_tokens. This response ended naturally with end_turn and no content, so a larger limit does not address it.",
+   "Incorrect: tool_result blocks must come first in the user message, and text before them makes the API reject the request with a 400 error. Reordering turns an empty reply into a failed request instead of fixing it."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "4.1.2-08",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A repository agent at VanArsdel, Ltd. has edit_file and run_tests tools, sent on every request with tool_choice auto. The orchestrator sends each task as \"Can you suggest a fix for the failing test in billing.py?\" The agent replies with a correct patch as text and ends with stop_reason end_turn; no tool_use blocks appear. The team expects the file to be changed and the tests to run.\n\nWhich cause should the team address?",
+  "choices": [
+   "The task asks for a suggestion, and the model does what the wording asks for",
+   "The tools are missing from the requests that the orchestrator sends to the model",
+   "The responses are cut off by max_tokens before the model can emit a tool call",
+   "The model refuses to modify source files unless the user confirms each edit"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Under-acting means the model stops or answers in text where it should take a tool action. Isolate the layer first: if the tools are in the request and the response ended naturally, the integration is sound and the cause is in what the model was asked to do. Current models follow instructions precisely, so a request to suggest changes produces suggestions; stating the task as an action, or setting action as the default in the system prompt, fixes the cause.",
+  "rationale": [
+   "Correct: The tools are present and the turn ended normally, so the integration works. Asking whether the model can suggest a fix gets a suggestion; stating the task as an action, such as fix the test and run the suite, gets the edit.",
+   "Incorrect: Missing tool definitions would leave the model unable to act, but the tools are sent on every request with tool_choice auto. Checking the request is the right first step when that is unknown; here it is ruled out.",
+   "Incorrect: A response cut off by the output limit reports stop_reason max_tokens and may end in an incomplete block. These responses end with end_turn after a complete patch, so the limit is not involved.",
+   "Incorrect: A refusal returns stop_reason refusal or a reply that declines the task. Here the model wrote the patch and ended normally, so nothing points to a refusal; the gap is between suggesting and acting."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+ },
+ {
+  "id": "4.1.2-09",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A chat service at Bellows College keeps each conversation's history in a Python dictionary inside the web process. After the team scaled from one instance to four behind a round-robin load balancer, students report that the assistant often forgets what they said a minute earlier. Request logs show some follow-up requests reaching the API with a single message.\n\nWhich change should the team make?",
+  "choices": [
+   "Keep conversation history in a shared store that every instance can read",
+   "Add a summary of the conversation so far to the system prompt of every request",
+   "Pin the model version so that all four instances call the same model snapshot",
+   "Enable compaction so that long conversations are summarized before they overflow"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Because the Messages API is stateless, the application owns conversation state and must send the full history with each request. When state lives in one process's memory and requests are spread across instances, an instance without that memory sends a request with no history, which looks like the model forgetting. A shared session store fixes the integration defect; context-management techniques help only when the history reaches the request.",
+  "rationale": [
+   "Correct: Requests for one conversation land on different instances, and only one of them holds its history. A shared store keyed by session lets every instance rebuild the full message list, so each request carries the context.",
+   "Incorrect: A running summary still has to be stored somewhere. If it lives in the same per-process dictionary, the other instances do not have it either. Summaries help with long histories, not with history that never reaches the request.",
+   "Incorrect: Pinning a model version keeps behavior stable across deployments and model releases, but all four instances already call the same model. The logs show follow-up requests with a single message, so the history is lost before any model sees it.",
+   "Incorrect: Compaction summarizes earlier context so a long conversation can continue past the window limit. These conversations are a minute old and the history never reached the request, so there is nothing to compact."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
+ },
+ {
+  "id": "4.1.2-10",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "An internal help bot at Consolidated Messenger answers questions about the parental-leave policy using the model's general knowledge and a short system prompt; the policy document is not in the request. Testers find that paraphrases of one question, such as \"How long is parental leave?\" and \"How many weeks off do new parents get?\", receive different answers. All responses end normally and are well formed.\n\nWhich change should the team make?",
+  "choices": [
+   "Add the relevant policy sections to each request and ask for answers from them",
+   "Generate five answers per question and return the answer that appears most often",
+   "Cache each answer and return it again when the same question text is asked",
+   "Add a system prompt instruction to answer every question in a consistent way"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Inconsistent output across paraphrases often means the model has no fixed source of truth and reconstructs the answer each time. Supplying the authoritative text, through retrieval or the document itself, and asking for answers from it grounds every phrasing in the same facts. Voting, caching and generic consistency instructions treat the symptom and leave the answers ungrounded.",
+  "rationale": [
+   "Correct: The bot has no copy of the policy, so each phrasing gets a fresh reconstruction from general knowledge. Supplying the policy sections gives every paraphrase the same fixed facts to answer from, which removes the cause.",
+   "Incorrect: Majority voting over several samples can smooth variation and flag uncertainty, but it multiplies cost and still chooses among ungrounded answers. It suits detecting hallucinations, not replacing a missing source.",
+   "Incorrect: A cache returns the same text for an identical question but does nothing for paraphrases, which are the reported failure. It also freezes whatever answer was produced first, right or wrong.",
+   "Incorrect: A general instruction to be consistent gives the model no facts to be consistent with. Without the policy text, each paraphrase still depends on how the model reconstructs the rule from general knowledge."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"
+ },
+ {
+  "id": "4.1.2-11",
+  "obj": "4.1.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A security-scanning product at First Up Consultants sends vulnerability reports to a current Opus model for triage. Some benign requests come back with HTTP 200 and this response metadata:\n\n```json\n{\"stop_reason\": \"refusal\", \"stop_details\": {\"category\": \"cyber\"}}\n```\n\nUsers then see an empty or half-written triage note. The code treats only exceptions as failures, and an earlier fix that retries the same request with backoff did not help.\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Check stop_reason for refusal and discard any partial output from that response",
+   "Retry refused requests on another Claude model through a configured fallback",
+   "Keep the backoff retry but extend it to five attempts on the same model",
+   "Handle refusals in the exception handler that already processes 4xx API errors",
+   "Raise max_tokens so the model has room to complete the triage note"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "A classifier refusal is a successful HTTP 200 response with stop_reason refusal, not an error, so code that waits for an exception never sees it. Any partial output from a refused response should be treated as incomplete and discarded. Re-sending to the same model usually earns another refusal; benign security work can trigger the cyber category, and retrying on another model through server-side or client-side fallback usually gets an answer.",
+  "rationale": [
+   "Correct: Refusals arrive as normal responses, so the application must read stop_reason to recognize them. Discarding the partial text stops users from seeing a half-written note that the model did not finish.",
+   "Correct: Benign cybersecurity work can trigger the cyber classifier, and the documented recovery is to send the request to another Claude model, through server-side fallback or through client-side fallback in the SDK.",
+   "Incorrect: Backoff retries suit transient errors such as rate limits or overload. A refusal is not transient: re-sending to the same model usually earns another refusal, so more attempts add cost without changing the outcome.",
+   "Incorrect: Refusals come back with HTTP 200, not as 4xx errors, so they never reach an exception handler. Error handlers remain the right place for failed requests such as invalid requests or timeouts.",
+   "Incorrect: A response cut short by the output limit reports stop_reason max_tokens. These responses report refusal, so a higher limit does not change whether the classifier declines the request."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "id": "4.1.2-12",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "An order-support agent at Wingtip Toys told a customer that order 5521 \"shipped yesterday and arrives Friday\". The order system was down at the time. The trace shows the tool result that the harness returned for the lookup:\n\n```json\n{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_31\", \"content\": \"\"}\n```\n\nThe harness wraps each tool in try/except and returns an empty string when a call raises an exception.\n\nWhich change should the developer make?",
+  "choices": [
+   "Return the exception as a tool_result with is_error set and a message on what failed",
+   "Add a system prompt rule that forbids stating delivery dates the tools did not return",
+   "Retry the tool call inside the harness until the order system returns a result",
+   "Run a second model call that checks each answer against the tool results"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A hallucination that follows a tool call can start in the integration layer: when the harness hides a failure behind an empty, successful-looking result, the model has no signal that the data is missing and may fill the gap. Returning the failure as a tool_result with is_error true and an instructive message lets Claude retry or tell the user what happened. Prompt rules and verifier passes reduce the symptom but leave the model blind to the outage.",
+  "rationale": [
+   "Correct: The harness turned an outage into an empty success. Reporting it with is_error and a message such as order system unavailable gives Claude what it needs to retry or tell the customer, which removes the cause.",
+   "Incorrect: A grounding rule can reduce invented details, but the model still receives an empty success and has no idea that the lookup failed. The customer would get a vaguer answer instead of an honest statement that the system is down.",
+   "Incorrect: Bounded retries can ride out brief outages, but retrying until success can hang the conversation, and when retries run out the harness still returns an empty string. The failure has to reach the model either way.",
+   "Incorrect: A verifier pass catches some unsupported claims at the cost of an extra call per answer, but it treats the symptom. The first call still lacks the information that the lookup failed."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "4.1.2-13",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A contract-review service at Southridge Video returns different risk ratings when the same contract is submitted twice, and the team assumes model randomness. Diffing two logged request payloads for one contract shows the retrieved clause passages in a different order, and one request includes a passage the other lacks. The retriever merges results from two indexes into a Python set and keeps the first eight passages.\n\nWhat should the team do first?",
+  "choices": [
+   "Make the retrieval merge and ordering deterministic, then re-test",
+   "Run the review three times per contract and return the majority rating",
+   "Move the service to a larger model tier to reduce run-to-run variation",
+   "Add few-shot examples of rated contracts to make the ratings more stable"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Before attributing inconsistent output to the model, check whether the inputs are actually identical. Application code that builds prompts from unordered collections, merged retrieval results or timestamps can send different context for the same request, and the model then answers different questions. Making prompt construction deterministic and diffing logged payloads isolates the integration layer; only variation that remains with identical inputs belongs to the model.",
+  "rationale": [
+   "Correct: The payload diff shows that the inputs differ, so the model is answering different prompts. Merging and ordering passages deterministically removes that cause, and a re-test shows how much variation, if any, comes from the model.",
+   "Incorrect: Majority voting can smooth genuine model variation at triple the cost, but here the requests differ in content. Voting over different contexts hides the defect and can still flip when the missing passage matters.",
+   "Incorrect: Changing the model tier acts on the team's assumption without checking it. The logged payloads already show different inputs per run, which a stronger model would still answer differently.",
+   "Incorrect: Examples can make a rating scale more consistent when the inputs are stable. They do not stop the retriever from dropping or reordering passages, which is what the payload diff shows."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency"
+ },
+ {
+  "id": "4.1.2-14",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A grading feature at the School of Fine Art asks a current Sonnet model for structured output with score, feedback and a reasoning property defined as follows:\n\n```json\n\"reasoning\": {\"type\": \"string\", \"description\": \"Your full step-by-step thinking before the score\"}\n```\n\nAbout 4 percent of requests return stop_reason refusal with stop_details.category reasoning_extraction. The team turned on default fallbacks, but these refusals still reach users, and it wants every grade to come from the same model so that grades stay comparable.\n\nWhich change should the team make?",
+  "choices": [
+   "Replace the reasoning property with a brief explanation of the score",
+   "Retry each refused request with backoff on the same model until it succeeds",
+   "Name a different model as an explicit fallback for these grading requests",
+   "Remove the JSON schema and parse the score out of a free-text reply instead"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A refusal is not always about the topic of a request. The reasoning_extraction category fires when a prompt, schema or tool description asks the model to reproduce its internal reasoning in the output, and it has no recommended fallback model, so the documented fix is to change the request. Ask for a short explanation or the evidence behind a result, and if reviewers need to see the reasoning, use adaptive thinking with summarized display and read the thinking blocks.",
+  "rationale": [
+   "Correct: The property asks for the model's full step-by-step thinking, which is what triggers this category. A brief explanation keeps useful feedback, and summarized thinking blocks can show the reasoning when reviewers need it.",
+   "Incorrect: Re-sending a refused request to the same model usually earns another refusal, and backoff is meant for transient errors such as rate limits. The trigger is in the schema, so every retry repeats it.",
+   "Incorrect: A named fallback would grade some work on a different model, which breaks the comparability the team wants, and reasoning_extraction has no recommended fallback: the documented advice is to change the prompt instead of retrying elsewhere.",
+   "Incorrect: Dropping the schema gives up its guarantees and moves the problem into free-text parsing. If the prompt still asks for full step-by-step thinking in the reply, the same refusal category can fire without a schema."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "id": "4.1.2-15",
+  "obj": "4.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "A team moves an extraction job to a newer Haiku model on which thinking is on by default, keeping max_tokens at 600 as before. Afterwards about 9 percent of responses fail JSON parsing. Every failing response carries this metadata and a text block that ends mid-object; successful responses look as they did before:\n\n```json\n{\"stop_reason\": \"max_tokens\", \"usage\": {\"output_tokens\": 600}}\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Raise max_tokens so that thinking and the complete JSON both fit within the limit",
+   "Check stop_reason before parsing and treat max_tokens responses as truncated",
+   "Turn on structured outputs so that the truncated responses become valid JSON",
+   "Add more examples of the JSON format to the prompt to stop the format drift",
+   "Retry each failed response with the same request until it parses successfully"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Not every parse failure is format drift. When failing responses report stop_reason max_tokens, the output was cut off by the request's limit; thinking tokens are a subset of max_tokens, so a limit sized for the old answer can leave too little room once thinking is on. Raise the limit and make the parser check stop_reason so that truncated output is never treated as a complete answer.",
+  "rationale": [
+   "Correct: Thinking tokens now share the 600-token budget with the JSON, so some answers run out of room mid-object. A higher max_tokens fixes the cause in the request configuration instead of in the model's formatting.",
+   "Correct: stop_reason tells the code whether the response finished. Treating max_tokens as truncated, and retrying with a higher limit or reporting it, keeps cut-off JSON out of downstream parsing even if a long input still overruns.",
+   "Incorrect: Structured outputs guarantee the schema for complete responses, but a response cut off by max_tokens can still be incomplete and fail to match the schema. The limit, not the format, is what fails here.",
+   "Incorrect: More format examples help when the model drifts from the requested format in complete responses. These responses stop because the token limit is reached, and a longer prompt does nothing for that.",
+   "Incorrect: Retrying the identical request repeats the same budget, so responses with long thinking keep getting cut off, which adds cost and latency. A retry helps only after the limit has been raised."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
  }
 ]

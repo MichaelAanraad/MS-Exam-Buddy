@@ -2,9 +2,33 @@
  {
   "id": "3.1.1-01",
   "obj": "3.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer works in one service folder of a large monorepo and keeps a CLAUDE.md for the service in that folder. When she starts Claude Code there, a CLAUDE.md in a parent folder, written by another team, is also loaded, and its instructions do not apply to her service. She cannot edit or delete that file.\n\nWhat should the developer do?",
+  "choices": [
+   "Add a line to the service CLAUDE.md that tells Claude to ignore the parent file",
+   "Add the path of the parent file to claudeMdExcludes in her Claude Code settings",
+   "Add a CLAUDE.local.md in the service folder so that it replaces the parent file",
+   "Set Project instructions to managed-only in /config for her sessions"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Claude Code loads CLAUDE.md and CLAUDE.local.md from the working directory and every directory above it, and concatenates them rather than letting one file override another. claudeMdExcludes skips specific CLAUDE.md files by path or glob and is meant for ancestor files in large monorepos that do not apply to your work; it cannot exclude a managed policy CLAUDE.md. When loaded instructions contradict each other Claude may pick one arbitrarily, so removing the file from context is more reliable than countering it.",
+  "ref": "https://code.claude.com/docs/en/memory",
+  "rationale": [
+   "Incorrect: CLAUDE.md files are concatenated, not overriding, so the parent file still loads, and when two instructions contradict each other Claude may follow either one. A note in your own file fits clarifying a parent rule, not removing it.",
+   "Correct: claudeMdExcludes skips specific CLAUDE.md files by path or glob and is meant for other teams' ancestor files in large monorepos. It can be set in user, project, local or managed settings, so the other team's file stays untouched.",
+   "Incorrect: CLAUDE.local.md is appended after CLAUDE.md in its own directory and loads alongside the other files rather than replacing any of them, so the parent file still loads. It fits personal, uncommitted project preferences.",
+   "Incorrect: managed-only loads only the managed CLAUDE.md and auto memory at launch, so her own service CLAUDE.md would be dropped as well as the parent file. It fits sessions that must run on organization instructions alone."
+  ]
+ },
+ {
+  "id": "3.1.1-02",
+  "obj": "3.1.1",
   "difficulty": "medium",
   "type": "single",
-  "stem": "A developer at Adatum Corporation wants Claude Code to follow a personal preference, such as using a particular local test database port, in one repository only. The preference must not be committed to version control or shared with teammates.\n\nWhich location should you use for the instruction?",
+  "stem": "A developer at Adatum Corporation wants Claude Code to follow a personal preference, such as using a particular local test database port, in one repository only. The preference must not be committed to version control or shared with teammates.\n\nWhich location should the developer use for the instruction?",
   "choices": [
    "CLAUDE.md in the project root",
    "~/.claude/CLAUDE.md in the home directory",
@@ -15,32 +39,44 @@
    3
   ],
   "explanation": "CLAUDE.local.md is the project-level personal file: Claude Code loads it with the project files, and it is meant to be listed in .gitignore. The project CLAUDE.md is committed and shared with the team, the user-level file applies to every project rather than one repository, and a managed policy file is deployed organization-wide by administrators.",
-  "ref": "https://code.claude.com/docs/en/memory"
+  "ref": "https://code.claude.com/docs/en/memory",
+  "rationale": [
+   "Incorrect: the project CLAUDE.md is committed and shared with the team through source control, so the personal port would reach every teammate. It fits build commands and conventions that the whole team follows.",
+   "Incorrect: ~/.claude/CLAUDE.md holds personal preferences for all projects on the machine, so the port would apply in every repository, not only this one. It fits personal habits that suit every project you work on.",
+   "Incorrect: a managed policy CLAUDE.md is deployed by IT or DevOps to all users on a machine and cannot be excluded by developers, so it is neither personal nor limited to one repository. It fits company standards and compliance rules.",
+   "Correct: CLAUDE.local.md at the project root holds personal project-specific preferences, loads alongside CLAUDE.md, and is meant to be listed in .gitignore, so the preference stays with this developer and this repository."
+  ]
  },
  {
-  "id": "3.1.1-02",
+  "id": "3.1.1-03",
   "obj": "3.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "stem": "Northwind Traders has a 300-line release checklist that is relevant only when a developer prepares a release, so Claude Code must not load it into every session. Developers also want to start it by typing a slash command, and it must run in the main conversation so that it can use what has already been discussed.\n\nWhich Claude Code component should you use?",
-  "choices": [
-   "The project CLAUDE.md file",
-   "A skill defined in a SKILL.md file in the project",
-   "A custom subagent defined in .claude/agents",
-   "A PostToolUse hook that prints the checklist"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "A skill loads its full content only when it is relevant or invoked with /skill-name, and it runs in the main conversation. CLAUDE.md loads at session start and costs context in every request, a subagent works in its own isolated context without the earlier discussion, and a hook runs on lifecycle events rather than as instructions the developer starts on demand.",
-  "ref": "https://code.claude.com/docs/en/features-overview"
- },
- {
-  "id": "3.1.2-01",
-  "obj": "3.1.2",
   "difficulty": "easy",
   "type": "single",
-  "stem": "A developer at Wide World Importers finishes a bug fix in a Claude Code session and now starts an unrelated task in the same session. The earlier file contents and discussion are not relevant to the new task.\n\nWhich command should you use?",
+  "stem": "A developer at Proseware, Inc. runs Claude Code in a standalone terminal window next to VS Code, where the Claude Code extension is installed and running. Claude shows its proposed edits only as diffs in the terminal, and it does not see the code she selects in the editor. She wants both to work through VS Code while she keeps using this terminal session.\n\nWhich command should she run in the Claude Code session?",
+  "choices": [
+   "/ide, to connect the session to the running VS Code extension",
+   "/add-dir, to add the VS Code workspace folder to the session",
+   "/diff, to review Claude's pending changes in the working tree",
+   "/desktop, to continue the session in the Claude desktop app"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The VS Code extension and the JetBrains plugin run a local IDE MCP server that the CLI connects to. A claude session started in the IDE's integrated terminal connects automatically, and a session in an external terminal connects when you run /ide. Once connected, diffs open in the IDE's native diff viewer and the current selection and active file path are shared as context; a Read deny rule keeps a sensitive file out of that sharing.",
+  "ref": "https://code.claude.com/docs/en/vs-code",
+  "rationale": [
+   "Correct: /ide connects a session in an external terminal to the running IDE integration, after which proposed changes open in VS Code's diff viewer and her editor selection reaches Claude as context, while she keeps the same terminal session.",
+   "Incorrect: /add-dir adds a working directory for file access so Claude can read and edit files there, but it does not connect to the editor, open its diff viewer or share the selection. Use it when work spans a folder outside the project.",
+   "Incorrect: /diff opens a review of working-tree changes, including Claude's edits, inside the terminal; it does not hand diffs to VS Code or share the editor selection. Use it to check what changed before you commit.",
+   "Incorrect: /desktop continues the current session in the Claude desktop app, which moves her out of the terminal session she wants to keep and does not connect VS Code. Use it to switch to the desktop app's visual diff review."
+  ]
+ },
+ {
+  "id": "3.1.1-04",
+  "obj": "3.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer at Wide World Importers finishes a bug fix in a Claude Code session and now starts an unrelated task in the same session. The earlier file contents and discussion are not relevant to the new task.\n\nWhich command should the developer run?",
   "choices": [
    "/compact, to summarize the conversation so far",
    "/resume, to reopen an earlier session",
@@ -50,15 +86,21 @@
   "answer": [
    2
   ],
-  "explanation": "Running /clear between unrelated tasks starts a fresh conversation with empty context, and the previous session stays available through /resume. /compact keeps a summary of the old conversation, which is useful when the same task continues but wastes context here. /resume and /rewind bring back earlier history instead of clearing it.",
-  "ref": "https://code.claude.com/docs/en/sessions"
+  "explanation": "Running /clear between unrelated tasks starts a new conversation with empty context while project memory such as CLAUDE.md still loads, and the previous conversation stays available through /resume. /compact keeps a summary of the old conversation, which helps when the same task continues but carries unrelated history here. /resume and /rewind bring back earlier history instead of clearing it.",
+  "ref": "https://code.claude.com/docs/en/commands",
+  "rationale": [
+   "Incorrect: /compact summarizes the conversation so far and keeps that summary in context, which helps when the same task continues but carries the unrelated bug-fix history into the new task. Use it to free context mid-task.",
+   "Incorrect: /resume switches to an earlier saved conversation, so it brings old history back rather than giving the new task an empty context. Use it to return to work you set aside, including a conversation left with /clear.",
+   "Correct: /clear starts a new conversation with empty context while project memory such as CLAUDE.md still loads, and the previous conversation stays available in the /resume picker if the developer needs it again.",
+   "Incorrect: /rewind restores the conversation, the code or both to an earlier checkpoint, so part of the old history stays in context. Use it to undo a wrong turn within the current task rather than to start a new one."
+  ]
  },
  {
-  "id": "3.1.2-02",
-  "obj": "3.1.2",
+  "id": "3.1.1-05",
+  "obj": "3.1.1",
   "difficulty": "hard",
   "type": "multi",
-  "stem": "Blue Yonder Airlines runs Claude Code in a CI job with claude -p to review each pull request. No person is present to answer permission prompts, and the job stalls when Claude Code asks to run git diff. The team wants only the Read tool and git diff pre-approved, and every other action that would need approval refused.\n\nWhich two options should you use? Each correct answer presents part of the solution.",
+  "stem": "Blue Yonder Airlines runs Claude Code in a CI job with claude -p to review each pull request. The repository's committed .claude/settings.json sets permissions.defaultMode to acceptEdits for developers' interactive sessions, and the CI run picks it up, so Claude sometimes edits files during a review. The review may run ./scripts/lint.sh without approval, and every other action that would need approval must be refused.\n\nWhich two options should the team add to the command? Each correct answer presents part of the solution.",
   "choices": [
    "--output-format json",
    "--allowedTools with the tools that the review needs",
@@ -70,35 +112,118 @@
    1,
    4
   ],
-  "explanation": "--allowedTools pre-approves the listed tools, and --permission-mode dontAsk refuses anything else that would have prompted, so the job neither stalls nor runs unapproved actions. bypassPermissions would approve every action, which violates the requirement. --output-format json only changes how the result is formatted, and --max-turns caps the length of the run but does not resolve permission prompts.",
-  "ref": "https://code.claude.com/docs/en/best-practices"
+  "explanation": "--allowedTools pre-approves the listed tools, and --permission-mode dontAsk denies every other call that would prompt; the flag takes precedence over permissions.defaultMode in settings files, so the committed acceptEdits default no longer lets edits through. bypassPermissions approves everything that deny and ask rules do not cover. --output-format json only changes the result format, and --max-turns caps the run length without deciding which actions are approved.",
+  "ref": "https://code.claude.com/docs/en/permission-modes",
+  "rationale": [
+   "Incorrect: --output-format json returns one JSON object with the result, session ID and metadata, which helps a script parse the review but changes nothing about which actions are approved. Use it when CI needs a machine-readable result.",
+   "Correct: --allowedTools pre-approves the listed tools, such as Bash(./scripts/lint.sh), so the lint script runs without a prompt; reads in the working directory need no approval. It is the allowlist half of a locked-down CI run.",
+   "Incorrect: bypassPermissions approves every action that deny and ask rules do not cover, so file edits and any other command would run, which the stem forbids. It fits fully unattended runs inside an isolated container or VM.",
+   "Incorrect: --max-turns limits how many agentic turns the run may take, which caps cost and runaway runs but does not stop an edit within those turns. Use it alongside a permission mode to bound a CI job.",
+   "Correct: dontAsk denies every call that would otherwise prompt, and the --permission-mode flag outranks the defaultMode in settings files, so edits that acceptEdits would approve are refused while allowed tools still run."
+  ]
  },
  {
-  "id": "3.1.1-03",
+  "id": "3.1.1-06",
   "obj": "3.1.1",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "type": "single",
-  "case": "C-ship",
-  "stem": "Every Claude Code session in the repository must follow the same Python style rules and test commands. The instructions must be shared through version control and load automatically at the start of each session, without anyone invoking them.\n\nWhich location should you use for these instructions?",
+  "stem": "A CI pipeline runs Claude Code on every pull request to write a summary of the diff. No person is present to type prompts or answer questions, and the job must exit when the summary is printed.\n\nHow should you start Claude Code in the pipeline?",
   "choices": [
-   "A CLAUDE.md file in each developer's home directory under .claude",
-   "A CLAUDE.local.md file at the repository root, listed in .gitignore",
-   "A CLAUDE.md file at the repository root, committed to version control",
-   "A skill in the repository that developers invoke by name when needed"
+   "Run claude with the -p flag and the prompt so it runs non-interactively",
+   "Start an interactive claude session in the terminal of the pipeline job",
+   "Run claude with --resume and pick the previous session from the list",
+   "Run claude with --bg and the prompt so it runs as a background agent"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The -p (print) flag runs Claude Code non-interactively: it takes the prompt, prints the result and exits with code 0 on success or a non-zero code on failure, which the pipeline can check. An interactive session waits for a person to type, and --resume without a session ID opens an interactive picker. --bg starts a background agent and returns at once with its session ID, so that command does not print the summary.",
+  "ref": "https://code.claude.com/docs/en/headless",
+  "rationale": [
+   "Correct: -p runs Claude Code non-interactively: it takes the prompt, prints the response and exits with a status code the pipeline can branch on, which is the documented way to run Claude Code from scripts and CI.",
+   "Incorrect: an interactive session waits for a person at the terminal to type prompts, so the job would never receive its prompt or exit on its own. It fits a developer working at a terminal, not an unattended pipeline.",
+   "Incorrect: --resume without a session ID opens an interactive picker that needs a person to choose, and it continues an old conversation instead of writing a new summary. It fits returning to earlier work by hand.",
+   "Incorrect: --bg starts the session as a background agent and returns immediately, printing the session ID and management commands rather than the summary. It fits launching long work you check on later in agent view."
+  ]
+ },
+ {
+  "id": "3.1.1-07",
+  "obj": "3.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "In a CI job, a first Claude Code run in non-interactive mode reviews a change and returns JSON output that includes a session ID. A later step in the same job must send a follow-up prompt to that same conversation. Several other jobs run Claude Code on the same runner at the same time.\n\nHow should the later step continue the conversation?",
+  "choices": [
+   "Pass the --continue option to reopen the most recent conversation",
+   "Pass --from-pr with the pull request number to reopen the review",
+   "Start a new run and paste the first review into the new prompt",
+   "Pass the session ID from the JSON output to the --resume option"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Capturing session_id from the JSON output of the first run and passing it to --resume continues exactly that conversation, even when other sessions exist on the machine. The --continue option picks the most recent conversation, which can belong to another job that runs at the same time; it is fine when only one conversation runs. Starting a fresh run loses the earlier tool results and conversation state.",
+  "ref": "https://code.claude.com/docs/en/headless",
+  "rationale": [
+   "Incorrect: --continue picks the most recent conversation, and with several jobs running on the runner that can be another job's session. It is fine when only one conversation runs, as in a simple sequential script.",
+   "Incorrect: --from-pr opens the session picker filtered to sessions linked to that pull request, which needs a person to choose, and sessions created with claude -p are left out of the picker. It fits resuming PR work by hand.",
+   "Incorrect: a new run with the review pasted into the prompt starts a separate session without the earlier tool results and conversation state, and it resends text the first run already holds. It fits handing a short summary to an unrelated task.",
+   "Correct: capturing session_id from the JSON output and passing it to --resume continues exactly that conversation whatever other sessions exist on the machine, which is the documented pattern for running several conversations."
+  ]
+ },
+ {
+  "id": "3.1.2-01",
+  "obj": "3.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. has a 600-line project CLAUDE.md. Claude Code follows its rules less reliably, and most of the frontend rules are irrelevant when developers work on backend code. The team wants to cut the context cost of the file without losing the frontend rules.\n\nWhat should the team do?",
+  "choices": [
+   "Split the file into topic files and import each one into CLAUDE.md with @path syntax",
+   "Move the frontend rules into CLAUDE.local.md at the project root",
+   "Move the frontend rules into .claude/rules/ files whose paths field covers the frontend folders",
+   "Move the frontend rules into the managed policy CLAUDE.md file"
   ],
   "answer": [
    2
   ],
-  "explanation": "A project CLAUDE.md at the repository root is shared through source control and is loaded at the start of every session, so it fits team-wide rules that must always apply. The CLAUDE.md file in the home directory and CLAUDE.local.md hold personal preferences that are not shared with the team. A skill loads its full content only when it is invoked or judged relevant, which suits occasional reference material or workflows rather than rules that must always be in context.",
-  "ref": "https://code.claude.com/docs/en/memory"
+  "explanation": "Rules in .claude/rules/ keep instructions modular, and a rule with a paths field in its frontmatter loads only when Claude works with files that match the patterns, so backend sessions do not pay for the frontend rules. Imports are expanded and loaded together with the CLAUDE.md that imports them, so they organize a long file without reducing its context cost. CLAUDE.local.md and the managed policy CLAUDE.md both load in every session.",
+  "ref": "https://code.claude.com/docs/en/memory",
+  "rationale": [
+   "Incorrect: @path imports are expanded and loaded alongside the CLAUDE.md that references them, so splitting organizes the file but every session still pays for the frontend rules. Imports fit reusing a shared file in several instruction files.",
+   "Incorrect: CLAUDE.local.md loads alongside CLAUDE.md in every session and is personal and gitignored, so the frontend rules would still cost context and would no longer reach the team. It fits private per-project preferences.",
+   "Correct: a rule in .claude/rules/ with a paths field loads only when Claude works with files that match its patterns, so backend sessions skip the frontend rules while the team keeps them in version control.",
+   "Incorrect: the managed policy CLAUDE.md is deployed by administrators to every user on the machine and loads in every session, so it spreads the rules wider instead of scoping them. It fits organization-wide standards and policies."
+  ]
  },
  {
-  "id": "3.1.1-04",
-  "obj": "3.1.1",
+  "id": "3.1.2-02",
+  "obj": "3.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Northwind Traders has a 300-line release checklist that is relevant only when a developer prepares a release, so Claude Code must not load it into every session. Developers also want to start it by typing a slash command, and it must run in the main conversation so that it can use what has already been discussed.\n\nWhich Claude Code component should the team use?",
+  "choices": [
+   "The project CLAUDE.md file",
+   "A skill defined in a SKILL.md file in the project",
+   "A custom subagent defined in .claude/agents",
+   "A PostToolUse hook that prints the checklist"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A skill loads its full content only when it is relevant or invoked with /skill-name, and it runs in the main conversation. CLAUDE.md loads at session start and costs context in every request, a subagent works in its own isolated context without the earlier discussion, and a hook runs on lifecycle events rather than as instructions the developer starts on demand.",
+  "ref": "https://code.claude.com/docs/en/features-overview",
+  "rationale": [
+   "Incorrect: the project CLAUDE.md loads at the start of every session, so the 300-line checklist would cost context in every request, which the stem rules out. CLAUDE.md fits short facts and rules that every session needs.",
+   "Correct: only a skill's description sits in context; its full content loads when a developer types /skill-name or Claude judges it relevant, and by default it runs in the main conversation with what has been discussed.",
+   "Incorrect: a custom subagent works in its own context window without the earlier discussion, and it is started by delegation or an @-mention rather than a slash command. It fits isolated work that returns only a summary.",
+   "Incorrect: a PostToolUse hook runs a command after every matching tool call succeeds, not when a developer decides to start the release workflow. Hooks fit steps that must happen automatically at a lifecycle event."
+  ]
+ },
+ {
+  "id": "3.1.2-03",
+  "obj": "3.1.2",
   "difficulty": "hard",
   "type": "multi",
-  "case": "C-ship",
-  "stem": "You configure Claude Code for the repository. After every file edit by Claude, the Python formatter must run, and this must not depend on Claude remembering to do it. A dependency audit reads hundreds of files, and its raw output must stay out of the main conversation context; only a summary must come back.\n\nWhich two components should you configure? Each correct answer presents part of the solution.",
+  "stem": "A team at Fourth Coffee configures Claude Code for its Python repository. After every file edit by Claude, the formatter must run, and this must not depend on Claude remembering to do it. A recurring dependency audit reads hundreds of files, and its raw output must stay out of the main conversation context; only a summary must come back.\n\nWhich two components should the team configure? Each correct answer presents part of the solution.",
   "choices": [
    "A CLAUDE.md instruction that tells Claude to format every edited file",
    "A PostToolUse hook that runs the formatter after file edit tools",
@@ -111,44 +236,355 @@
    4
   ],
   "explanation": "Hooks give deterministic control, and a PostToolUse hook on the edit tools runs the formatter after each edit is made. A subagent works in its own context window with its own tool restrictions and returns only a summary, so the audit output does not flood the main conversation. A CLAUDE.md instruction is context that Claude may or may not follow, and a PreToolUse hook runs before the file has changed. A skill that loads into the main conversation keeps its content and results in the main context.",
-  "ref": "https://code.claude.com/docs/en/hooks-guide"
+  "ref": "https://code.claude.com/docs/en/hooks-guide",
+  "rationale": [
+   "Incorrect: a CLAUDE.md instruction is context that Claude reads and usually follows, so formatting would still depend on Claude remembering it, which the stem rules out. CLAUDE.md fits conventions where an occasional miss is acceptable.",
+   "Correct: a PostToolUse hook with an Edit|Write matcher runs after each successful file edit, so the formatter always runs on the changed file without Claude deciding to run it.",
+   "Incorrect: a PreToolUse hook runs before the edit tool executes, so it would format the file before Claude's change lands and leave the new code unformatted. PreToolUse fits checking or blocking a tool call before it runs.",
+   "Incorrect: a skill that loads into the main conversation runs the audit there, so every file read and its raw output fills the main context. A skill fits a reusable procedure whose work you want to follow in the conversation.",
+   "Correct: a subagent works in its own context window with its own tool restrictions and returns only its summary, so the hundreds of reads stay out of the main conversation; read-only tools suit an audit that changes nothing."
+  ]
  },
  {
-  "id": "3.1.2-03",
-  "obj": "3.1.2",
-  "difficulty": "medium",
+  "id": "3.1.1-08",
+  "obj": "3.1.1",
+  "difficulty": "easy",
   "type": "single",
-  "case": "C-ship",
-  "stem": "A CI pipeline runs Claude Code on every pull request to write a summary of the diff. No person is present to type prompts or answer questions, and the job must exit when the summary is printed.\n\nHow should you start Claude Code in the pipeline?",
+  "stem": "A developer at Contoso, Ltd. joins a team that maintains an unfamiliar payments service. She wants Claude Code to read the code, run exploratory shell commands and propose a migration approach for her review. Claude must not edit any source file until she has approved that proposal.\n\nHow should she start Claude Code?",
   "choices": [
-   "Run claude with the -p flag and the prompt so it runs non-interactively",
-   "Start an interactive claude session in the terminal of the pipeline job",
-   "Run claude with --resume and pick the previous session from the list",
-   "Start claude and run /compact before entering the summary prompt"
+   "claude --permission-mode plan",
+   "claude --permission-mode acceptEdits",
+   "claude --permission-mode dontAsk",
+   "claude --permission-mode auto"
   ],
   "answer": [
    0
   ],
-  "explanation": "The -p (print) flag runs Claude Code non-interactively: it takes the prompt, prints the result and exits with a status code that the pipeline can check. An interactive session waits for a person to type, and --resume without a session ID opens an interactive picker. The /compact command only summarizes the conversation to free context; it does not make the run non-interactive.",
+  "explanation": "A permission mode sets which actions Claude can take without asking first. Plan mode tells Claude to research and propose changes without making them: it reads files, runs shell commands to explore and writes a plan, and edits stay blocked until you approve the plan. Start in a mode with --permission-mode, set a default with permissions.defaultMode, or cycle modes with Shift+Tab during a session.",
+  "rationale": [
+   "Correct: plan mode lets Claude read files and run exploratory commands while it writes a plan, and it does not edit source until the developer approves the plan, which is exactly the review step she asked for.",
+   "Incorrect: acceptEdits auto-approves file edits and common filesystem commands such as mkdir and mv, so Claude could change source before she approves anything. It fits iterating on code you are already reviewing.",
+   "Incorrect: dontAsk denies every call that would prompt, so exploratory commands outside the read-only set are refused and there is no approval step that later lets edits through. It fits locked-down CI and scripts.",
+   "Incorrect: auto mode lets a background classifier approve most actions, edits included, so nothing waits for her approval of the approach. It fits long tasks where you want fewer prompts, not a review gate."
+  ],
+  "ref": "https://code.claude.com/docs/en/permission-modes"
+ },
+ {
+  "id": "3.1.1-09",
+  "obj": "3.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer at Fabrikam, Inc. runs a long refactor in a local session in the Code tab of the Claude Desktop app. The session uses an MCP server that is reachable only from the corporate network, and it works on uncommitted changes in her checkout. She has to leave for a meeting and wants to keep answering Claude's questions from her phone while the work continues on her laptop.\n\nWhat should she do?",
+  "choices": [
+   "Run /remote-control in the session and connect from the Claude app",
+   "Start the task again with claude --cloud and follow it in the Claude app",
+   "Select Continue in cloud in the session menu and open it in the Claude app",
+   "Run claude --teleport on the laptop and pick the session from the list"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Remote Control connects claude.ai/code or the Claude mobile app to a session that keeps running on your machine, so the local filesystem, MCP servers and project configuration stay available; the phone or browser is a window into that local session, and the computer and Claude Code process must stay running. A cloud session (claude --cloud, Continue in cloud, claude.ai/code) runs on cloud infrastructure instead, and --teleport moves work the other way, from the cloud into a local terminal.",
+  "rationale": [
+   "Correct: /remote-control makes the running local session reachable from claude.ai/code or the Claude app, and Claude keeps executing on the laptop, so the corporate MCP server and the uncommitted changes stay in use.",
+   "Incorrect: claude --cloud creates a new session that runs on cloud infrastructure, so the work no longer runs on her laptop and the MCP server reachable only from the corporate network is not available. Use it to start parallel tasks that need no local setup.",
+   "Incorrect: Continue in cloud sends the local session to a cloud environment, so the work no longer runs on the laptop next to the corporate MCP server. It fits work that should keep going after the laptop is closed.",
+   "Incorrect: --teleport pulls an existing cloud session into the local terminal; it does not expose a local session to another device. Use it to continue a cloud session locally from a checkout of the same repository."
+  ],
+  "ref": "https://code.claude.com/docs/en/remote-control"
+ },
+ {
+  "id": "3.1.1-10",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A team commits this rule to the repository's .claude/settings.json:\n\n```json\n{\n  \"permissions\": {\n    \"deny\": [\"Bash(git push *)\"]\n  }\n}\n```\n\nA developer who maintains the release automation already overrides the shared \"model\" value in his .claude/settings.local.json, and that works. He now adds \"Bash(git push *)\" under permissions.allow in the same local file and asks Claude to run git push origin v2.4.0 in a terminal session.\n\nWhich outcome should the developer expect?",
+  "choices": [
+   "It is blocked, because a deny rule from any scope is evaluated before any allow rule",
+   "It runs, because project local settings take precedence over shared project settings",
+   "It prompts for approval, because the two scopes disagree and Claude Code asks instead",
+   "It runs once he passes the allow rule with --settings, which outranks project files"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Single-value keys such as model take the value from the highest level that sets them: managed, command line (--settings), project local, shared project, then user, which is why the local model override works. Permission rule lists merge across levels instead, and rules are evaluated deny first, then ask, then allow, so a tool denied at any level cannot be allowed by another level, including --allowedTools or --settings. To permit the command, the deny rule has to change where it is defined.",
+  "rationale": [
+   "Correct: permission rules from every scope are combined and deny rules are checked first, so the shared deny matches git push before his local allow is considered; no other level can allow a denied tool.",
+   "Incorrect: local over shared precedence applies to single-value keys such as model, which is why that override works; allow and deny lists merge across scopes, and the merged deny still wins over the allow.",
+   "Incorrect: a conflict between scopes does not turn into a prompt; the evaluation order is deny, then ask, then allow, and the first match decides. A matching ask rule with no matching deny rule would cause a prompt.",
+   "Incorrect: --settings outranks the project files for single-value keys, but its permission lists merge with theirs and the deny is still evaluated first. It would work for overriding a key such as model for one session."
+  ],
+  "ref": "https://code.claude.com/docs/en/permissions"
+ },
+ {
+  "id": "3.1.1-11",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "A platform team at Tailspin Toys shows the progress of Claude Code runs on an internal web page. Their wrapper starts each run with claude -p \"$TASK\" --verbose --output-format json and forwards stdout to the page. Users see nothing until the run ends, and then the whole answer appears at once. The team wants the main conversation's text to appear token by token while it is generated; the runs use no subagents.\n\nWhich two changes should the team make to the command? Each correct answer presents part of the solution.",
+  "choices": [
+   "Replace --output-format json with --output-format stream-json",
+   "Add --include-partial-messages to the command",
+   "Add --input-format stream-json to the command",
+   "Add --json-schema with a schema for the final answer",
+   "Add --forward-subagent-text to the command"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "In print mode, --output-format json returns one JSON object with the result, session ID and metadata, while stream-json writes newline-delimited JSON events as the run progresses. To receive text as it is generated, add --include-partial-messages, which requires -p and stream-json and emits stream events with text deltas; the documented command also carries --verbose. A consumer should find the final result message by its type.",
+  "rationale": [
+   "Correct: stream-json emits one JSON event per line while the run is in progress instead of a single object at the end, which is the format the page needs to update live. On its own it does not yet carry token deltas.",
+   "Correct: --include-partial-messages adds partial streaming events, including text deltas, to the stream-json output, so the page can render text token by token. It requires -p and --output-format stream-json.",
+   "Incorrect: --input-format stream-json changes how the run reads its input on stdin, as JSON events instead of plain text; it does not change when output is written. Use it when a program sends user messages as JSON.",
+   "Incorrect: --json-schema returns validated structured output in the structured_output field after the agent finishes, so it still arrives at the end. Use it when downstream code needs a fixed answer shape.",
+   "Incorrect: --forward-subagent-text adds subagent text and thinking blocks to the stream, and the stem says the runs use no subagents. Use it to rebuild each subagent's transcript from stream-json output."
+  ],
   "ref": "https://code.claude.com/docs/en/headless"
+ },
+ {
+  "id": "3.1.1-12",
+  "obj": "3.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A developer at Litware, Inc. starts Claude Code in the billing-api repository with --add-dir ../contracts so that Claude can also edit the shared API contract files. The contracts repository has a CLAUDE.md with rules for versioning contract files, but Claude ignores those rules when it edits them. The billing-api CLAUDE.md and .claude/settings.json must keep applying, and no committed file in either repository may change for this.\n\nWhat should the developer do?",
+  "choices": [
+   "Set CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 when launching with --add-dir",
+   "List ../contracts under permissions.additionalDirectories in his local settings",
+   "Start Claude Code in ../contracts and add billing-api with --add-dir instead",
+   "Import ../contracts/CLAUDE.md with an @ line in the billing-api CLAUDE.md file"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Directories added with --add-dir or /add-dir grant file access, but Claude Code does not load their CLAUDE.md, CLAUDE.local.md and .claude/rules files unless CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 is set. Directories listed in permissions.additionalDirectories grant file access only and load no configuration. CLAUDE.md files load from the primary working directory and the directories above it, and project settings from its .claude folder, so changing which repository is primary changes which project configuration applies.",
+  "rationale": [
+   "Correct: with this variable set, Claude Code also loads CLAUDE.md and rules from the added contracts directory, while billing-api stays the primary directory, and nothing committed changes.",
+   "Incorrect: permissions.additionalDirectories grants file access only and loads no configuration from that directory, so the contract rules stay unloaded. Use it to give Claude standing access to files elsewhere.",
+   "Incorrect: making contracts the primary directory loads its CLAUDE.md, but billing-api becomes an added directory whose CLAUDE.md and .claude/settings.json no longer apply, which the stem rules out.",
+   "Incorrect: an @ import would load the contract rules, but it edits the committed billing-api CLAUDE.md, which the stem forbids. It fits when the team agrees to share one instruction file across repositories."
+  ],
+  "ref": "https://code.claude.com/docs/en/memory"
  },
  {
   "id": "3.1.2-04",
   "obj": "3.1.2",
-  "difficulty": "medium",
+  "difficulty": "easy",
   "type": "single",
-  "case": "C-ship",
-  "stem": "In a CI job, a first Claude Code run in non-interactive mode reviews a change and returns JSON output that includes a session ID. A later step in the same job must send a follow-up prompt to that same conversation. Several other jobs run Claude Code on the same runner at the same time.\n\nHow should the later step continue the conversation?",
+  "stem": "A platform team at Relecloud built a code-review skill, a reviewer subagent and a PostToolUse formatting hook in one repository's .claude folder. Forty other repositories now need the same setup, and the team wants to publish versioned updates that every repository picks up from one place.\n\nWhich approach should the team use?",
   "choices": [
-   "Pass the --continue option to reopen the most recent conversation",
-   "Run /clear first and then send the follow-up prompt in a new run",
-   "Start a new run and paste the first review into the new prompt",
-   "Pass the session ID from the JSON output to the --resume option"
+   "Package the components as a plugin and list it in a team marketplace",
+   "Copy the .claude folder into each repository and commit it there",
+   "Symlink a shared folder into each repository's .claude/rules folder",
+   "Have each developer copy the components into ~/.claude on their machine"
   ],
   "answer": [
-   3
+   0
   ],
-  "explanation": "Capturing the session ID from the JSON output and passing it to --resume continues exactly that conversation, even when other sessions exist on the machine. The --continue option picks the most recent conversation, which can belong to another job that runs at the same time; it is fine when only one conversation runs. The /clear command starts with an empty context, and pasting the review into a new run loses the earlier tool results and conversation state.",
-  "ref": "https://code.claude.com/docs/en/headless"
+  "explanation": "Skills, subagents, hooks and MCP servers work standalone under .claude or ~/.claude, which suits one project or one person. A plugin packages several of them as one installable unit with namespaced skills such as /plugin-name:review, and a marketplace is a catalog repository with .claude-plugin/marketplace.json from which teammates install plugins by name and receive updates. The docs give a second repository needing the same setup as the trigger for packaging a plugin.",
+  "rationale": [
+   "Correct: a plugin bundles the skill, subagent and hook as one unit, and a marketplace lets every repository install it by name and receive new versions from one catalog the team controls.",
+   "Incorrect: committed copies work in each repository, but forty copies drift and there is no single place to publish a versioned update. Copying fits one or two repositories that rarely change.",
+   "Incorrect: symlinks in .claude/rules share rule files, which are instructions only, so they cannot carry a skill, a subagent or a hook. Use them to reuse a common set of rules across projects.",
+   "Incorrect: files in ~/.claude apply to one developer in all of that person's projects, so every developer copies and updates them by hand. User-level files fit personal tooling, not a team rollout."
+  ],
+  "ref": "https://code.claude.com/docs/en/features-overview"
+ },
+ {
+  "id": "3.1.2-05",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A team at Woodgrove Bank writes a skill in .claude/skills/deploy-staging/SKILL.md that deploys the current branch to the staging environment. Because the skill has side effects, it must run only when a developer types /deploy-staging, and Claude must never start it on its own when a conversation mentions staging.\n\nWhich frontmatter field should the team set in SKILL.md?",
+  "choices": [
+   "disable-model-invocation: true",
+   "user-invocable: false",
+   "context: fork",
+   "allowed-tools: Bash(./deploy.sh *)"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Skill frontmatter controls who can invoke a skill. disable-model-invocation: true keeps the skill's description out of Claude's context, so only a person can start it with /name; the docs recommend it for skills with side effects. user-invocable: false does the opposite and leaves the skill to Claude alone, while context: fork and allowed-tools change how the skill runs, not who starts it.",
+  "rationale": [
+   "Correct: with disable-model-invocation set to true, Claude does not load the skill on its own and its description is not in context, so the deploy runs only when a developer types /deploy-staging.",
+   "Incorrect: user-invocable: false means a person cannot invoke the skill and only Claude can, which is the reverse of the requirement. Use it for background knowledge that users should not run as a command.",
+   "Incorrect: context: fork runs the skill in a forked subagent context, but Claude can still start it automatically when the description matches. Use it to keep a noisy skill's work out of the main conversation.",
+   "Incorrect: allowed-tools lets the listed tools run without a permission prompt during the turn that invokes the skill; it does not stop automatic invocation. Use it to skip prompts for the deploy script once invoked."
+  ],
+  "ref": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "id": "3.1.2-06",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer turns a team's review workflow into a Claude Code plugin named review-kit. The plugin has one skill, review, and one subagent, reviewer, and it will be listed in the team's marketplace.\n\nWhich directory layout should the developer use for the plugin?",
+  "choices": [
+   ".claude-plugin/plugin.json, with skills/review/SKILL.md and agents/reviewer.md at the plugin root",
+   ".claude-plugin/plugin.json, with the skills and agents folders inside the .claude-plugin folder",
+   "plugin.json at the plugin root, with the skill and agent under .claude/skills and .claude/agents",
+   ".claude-plugin/marketplace.json, with skills/review/SKILL.md and agents/reviewer.md beside it"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A plugin's manifest is .claude-plugin/plugin.json, and its name field becomes the prefix of every skill and agent, so this skill runs as /review-kit:review. Component directories such as skills/, agents/, hooks/hooks.json and .mcp.json go at the plugin root; only plugin.json goes inside .claude-plugin, and components saved there do not load. A .claude-plugin/marketplace.json file belongs to a marketplace, the catalog that lists plugins.",
+  "rationale": [
+   "Correct: the manifest sits in .claude-plugin/plugin.json and the skills and agents directories sit at the plugin root next to it, which is the fixed layout Claude Code reads.",
+   "Incorrect: only plugin.json belongs inside .claude-plugin; skills or agents saved there do not load, which is a documented cause of a plugin that loads with its skills missing.",
+   "Incorrect: the manifest location is .claude-plugin/plugin.json, and a plugin's components live in skills/ and agents/ at its root. The .claude/skills and .claude/agents folders are for standalone project configuration.",
+   "Incorrect: marketplace.json describes a marketplace that lists plugins and where to fetch them, not a single plugin. Use it at the root of the catalog repository, alongside the plugin folders it lists."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/create"
+ },
+ {
+  "id": "3.1.2-07",
+  "obj": "3.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A team at Adventure Works wants a migration-review worker that Claude Code delegates to when a change touches database migration files. The worker must run in its own context, may use only the Read, Grep and Glob tools, and must be available to every developer who clones the repository.\n\nWhich configuration should the team create?",
+  "choices": [
+   "A .claude/agents/migration-reviewer.md file with tools: Read, Grep, Glob",
+   "A .claude/skills/migration-review/SKILL.md file with allowed-tools: Read, Grep, Glob",
+   "A ~/.claude/agents/migration-reviewer.md file with tools: Read, Grep, Glob",
+   "A .claude/rules/migrations.md file with paths set to the migration folder"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A subagent is a Markdown file with YAML frontmatter, where name and description are required and the body becomes its system prompt; it runs in its own context window and returns a summary. The tools field limits it to the listed tools, and the description tells Claude when to delegate. Project subagents in .claude/agents/ are checked into version control for the team, while ~/.claude/agents/ holds personal subagents for all of one user's projects.",
+  "rationale": [
+   "Correct: a project subagent in .claude/agents runs in its own context, the tools field restricts it to Read, Grep and Glob, and committing the file shares it with everyone who clones the repository.",
+   "Incorrect: a skill's allowed-tools pre-approves tools for the invoking turn rather than restricting them, and the skill runs in the main conversation unless it forks. A skill fits a reusable workflow in the main context.",
+   "Incorrect: ~/.claude/agents holds personal subagents that exist only on one developer's machine, so teammates who clone the repository do not get the worker. Use it for a subagent you want in all your own projects.",
+   "Incorrect: a path-scoped rule adds instructions when Claude touches matching files, but it creates no separate worker with its own context or tool limits. Use it for directory-specific guidance in the main conversation."
+  ],
+  "ref": "https://code.claude.com/docs/en/sub-agents"
+ },
+ {
+  "id": "3.1.2-08",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A team has used .claude/commands/release-notes.md for months, and developers type /release-notes to draft release notes. The team now wants to ship a Markdown template and a Python script that lists merged pull requests together with these instructions, keep the /release-notes command name, and keep the template out of context until the command runs.\n\nWhat should the team do?",
+  "choices": [
+   "Move it to .claude/skills/release-notes/SKILL.md and put both files in that folder",
+   "Keep the command file and import the template into the project CLAUDE.md with @",
+   "Turn it into a subagent in .claude/agents/release-notes.md that names the script",
+   "Package it in a plugin as skills/release-notes/SKILL.md with both files beside it"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Custom commands have been merged into skills: .claude/commands/name.md and .claude/skills/name/SKILL.md both create /name, and existing command files keep working. A skill is a directory, so it can carry supporting files such as templates, reference docs and scripts that SKILL.md points to and Claude reads or runs only when needed. The folder name sets the command, so moving the file keeps /release-notes.",
+  "rationale": [
+   "Correct: a skill directory holds SKILL.md plus supporting files that load only when needed, and the folder name keeps the command as /release-notes; the docs recommend skills for new work for this reason.",
+   "Incorrect: an @ import in CLAUDE.md loads the template into every session, which breaks the requirement to keep it out of context until the command runs. Imports fit content that every session needs.",
+   "Incorrect: a subagent is a worker Claude delegates to in its own context, not a /release-notes command that runs the instructions in the conversation. Use one for isolated work that returns a summary.",
+   "Incorrect: the skill directory would hold both files, but plugin skills are namespaced as /plugin-name:release-notes, so the command name changes. A plugin fits a workflow shared across many repositories."
+  ],
+  "ref": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "id": "3.1.2-09",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A team keeps its plugins in a private GitHub marketplace repository, contoso/dev-plugins, whose marketplace name is dev-plugins. Everyone who opens the payments repository in Claude Code should get that marketplace registered and the lint-kit plugin enabled for that repository. The team has no access to organization managed settings, and other repositories must not be affected.\n\nWhich change should the team make?",
+  "choices": [
+   "Commit extraKnownMarketplaces and enabledPlugins to the repository's .claude/settings.json",
+   "Commit strictKnownMarketplaces with the marketplace to the repository's .claude/settings.json",
+   "Document a launch command that loads lint-kit with --plugin-dir in the repository README",
+   "Have each developer run claude plugin marketplace add contoso/dev-plugins once"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "To cover one repository's contributors, set extraKnownMarketplaces (keyed by the marketplace name, with a source such as github) and enabledPlugins (plugin@marketplace) in that repository's committed .claude/settings.json. Claude Code registers the marketplace after each contributor trusts the folder, and contributors still install the plugin, for example with claude plugin install lint-kit@dev-plugins --scope project. The same two keys in managed settings roll plugins out to a whole fleet.",
+  "rationale": [
+   "Correct: these two keys in the repository's shared settings register dev-plugins once a contributor trusts the folder and enable lint-kit for this repository only, without managed settings.",
+   "Incorrect: strictKnownMarketplaces is a managed-settings allowlist that restricts which marketplace sources are allowed and registers nothing. Administrators use it to lock down where plugins may come from.",
+   "Incorrect: --plugin-dir loads a plugin from a local folder or archive for one session only, so nothing is registered or kept, and each developer needs a local copy. It fits testing a plugin while you develop it.",
+   "Incorrect: adding the marketplace by hand registers the catalog in each developer's own settings but enables no plugin and depends on everyone remembering the step. It fits an individual who wants to browse a catalog."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/org"
+ },
+ {
+  "id": "3.1.2-10",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A team's /dependency-audit skill tells Claude to read every lockfile in a large monorepo and list outdated packages. When a developer runs it, hundreds of file reads fill the main conversation, and later answers in the session get worse. The team wants to keep the skill file, its instructions and the /dependency-audit command, and get only the final list back.\n\nWhich field should the team add to the skill's frontmatter?",
+  "choices": [
+   "context: fork",
+   "disable-model-invocation: true",
+   "allowed-tools: Read, Glob, Grep",
+   "paths: \"**/*.lock\""
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Setting context: fork runs a skill in a new subagent of the type named in the agent field, with the skill content as its prompt. The subagent does its reads in its own context window and only its result returns; it runs in the background unless background: false is set. Because it does not see the conversation history, the skill's instructions must stand on their own.",
+  "rationale": [
+   "Correct: context: fork keeps the skill and its /dependency-audit command but moves the work into a forked subagent, so the lockfile reads stay in that context and only the final list comes back.",
+   "Incorrect: disable-model-invocation: true stops Claude from starting the skill on its own, but a run still happens in the main conversation and floods it. Use it for skills with side effects.",
+   "Incorrect: allowed-tools pre-approves Read, Glob and Grep so they run without prompts, but every read result still lands in the main conversation. Use it to remove permission prompts from a skill's turn.",
+   "Incorrect: paths sets glob patterns for the files that activate the skill, which changes when it loads, not where its work happens. Use it to tie a skill to the parts of a codebase it applies to."
+  ],
+  "ref": "https://code.claude.com/docs/en/skills"
+ },
+ {
+  "id": "3.1.2-11",
+  "obj": "3.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "During long sessions on a database migration project, Claude Code compacts the conversation and then forgets which tables are frozen this week. The frozen-table list is produced each morning by ./scripts/frozen-tables.sh. The team wants the current list put back into context after every compaction, without adding it to every prompt and without relying on Claude to remember to fetch it.\n\nWhich mechanism should the team configure?",
+  "choices": [
+   "A SessionStart hook with the compact matcher that runs the script",
+   "A UserPromptSubmit hook that runs the script and prints the list",
+   "A CLAUDE.md line that tells Claude to run the script after compaction",
+   "A skill whose description says to run the script when tables come up"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Hooks run at lifecycle events without Claude deciding to run them. SessionStart fires on startup, resume, clear and compact, and the docs show a hook with the compact matcher whose command output is added to Claude's context to re-inject details that compaction lost; any command, such as a script, can produce that output. CLAUDE.md and skills are instructions Claude interprets, so they do not guarantee the step happens.",
+  "rationale": [
+   "Correct: a SessionStart hook filtered to compact runs right after each compaction, and the script's stdout is added to context, so today's list returns automatically and only when compaction happens.",
+   "Incorrect: UserPromptSubmit stdout is added to context too, but the hook fires on every prompt, which the team ruled out because it repeats the list each turn. It fits context that must accompany each prompt.",
+   "Incorrect: CLAUDE.md is context that Claude may or may not act on, not enforced behavior, so the refresh depends on Claude remembering it. CLAUDE.md fits stable conventions that every session needs.",
+   "Incorrect: a skill loads when Claude matches its description to the task or a person invokes it, so the list returns only if Claude decides it is relevant. Skills fit reference material and on-demand workflows."
+  ],
+  "ref": "https://code.claude.com/docs/en/hooks-guide"
+ },
+ {
+  "id": "3.1.2-12",
+  "obj": "3.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "A team publishes a marketplace repository named acme-tools, and claude plugin validate passes on it. Teammates added the marketplace today and refreshed it with claude plugin marketplace update acme-tools. Running claude plugin install code-review@acme-tools fails with Plugin \"code-review\" not found in marketplace \"acme-tools\", and claude plugin install lint-kit@acme-tools fails with Source path does not exist. The repository holds plugins/review-kit/ and plugins/lint-kit/, each with its own .claude-plugin/plugin.json.\n\n.claude-plugin/marketplace.json:\n\n```json\n{\n  \"name\": \"acme-tools\",\n  \"owner\": { \"name\": \"Platform team\" },\n  \"plugins\": [\n    { \"name\": \"review-kit\", \"source\": \"./plugins/review-kit\" },\n    { \"name\": \"lint-kit\", \"source\": \"./lint-kit\" }\n  ]\n}\n```\n\nplugins/review-kit/.claude-plugin/plugin.json:\n\n```json\n{ \"name\": \"code-review\", \"version\": \"1.2.0\" }\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Make the entry name in marketplace.json match the name in plugin.json",
+   "Change the lint-kit source to ./plugins/lint-kit, written from the marketplace root",
+   "Change the lint-kit source to ../plugins/lint-kit, written from the .claude-plugin folder",
+   "Add the marketplace to strictKnownMarketplaces in .claude/settings.json",
+   "Run claude plugin marketplace update acme-tools again on each teammate's machine"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "A marketplace plugin has two names: the entry name in marketplace.json, which is the install id (entry@marketplace) and the enabledPlugins key, and the manifest name in plugin.json, which prefixes the plugin's skills; keep them the same, because installing by the manifest name otherwise fails with a not-found error. A relative source is written from the marketplace root, the folder that contains .claude-plugin; claude plugin validate rejects a path with .. but does not check that the directory exists, so a wrong path surfaces only at install. Validate after every edit and test an install from the marketplace before sharing it.",
+  "rationale": [
+   "Correct: teammates install by the manifest name code-review, but the marketplace lists the plugin as review-kit; matching the entry name to the manifest name makes code-review@acme-tools resolve to the listed plugin.",
+   "Correct: relative sources are written from the marketplace root, the folder that contains .claude-plugin, so ./lint-kit names a folder that does not exist; validate does not check that, and install reports Source path does not exist.",
+   "Incorrect: a relative source does not start inside .claude-plugin, and claude plugin validate reports a source that contains .. as invalid. Write the path from the marketplace root, as the review-kit entry already does.",
+   "Incorrect: strictKnownMarketplaces is a managed-settings allowlist of marketplace sources; it registers nothing and fixes neither entry. Administrators use it to limit where the plugins in an organization may come from.",
+   "Incorrect: marketplace update refreshes the catalog from its source to fetch new plugins and versions, which teammates already did today, and a fresh copy still carries both defects. Use it when a machine holds an outdated catalog."
+  ],
+  "ref": "https://code.claude.com/docs/en/plugins/create-marketplace"
  }
 ]

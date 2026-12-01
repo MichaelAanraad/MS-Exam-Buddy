@@ -15,7 +15,13 @@
    1
   ],
   "explanation": "Prompt chaining fits a task that decomposes into fixed, sequential steps, where each call processes the output of the previous one and the code controls the path. An autonomous agent or orchestrator-workers would add cost and latency for flexibility that is not needed here. Routing is right when inputs fall into distinct categories that need different handling, not when every input follows the same steps.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
+  "ref": "https://www.anthropic.com/research/building-effective-agents",
+  "rationale": [
+   "Incorrect: An autonomous agent chooses its own steps in a tool loop, which suits problems whose path cannot be predicted. Here the three steps and their order are fixed, so an agent adds cost, latency and run-to-run variation without any benefit.",
+   "Correct: The task splits into three fixed steps in a known order, and each step feeds the next. Code that makes one Claude call per step gives each call an easier job, keeps the path predictable, and allows checks between the steps.",
+   "Incorrect: Orchestrator-workers lets a lead model create subtasks at runtime, which fits tasks whose subtasks depend on the input, such as multi-file code changes. Every contract follows the same known steps, so runtime planning is not needed.",
+   "Incorrect: Routing classifies an input and sends it to a specialized prompt, which fits inputs that fall into distinct categories. Every contract here goes through the same three steps, so there is nothing to route between."
+  ]
  },
  {
   "id": "1.1.1-02",
@@ -33,7 +39,13 @@
    2
   ],
   "explanation": "Workflows follow predefined code paths, while an agent lets the model decide its own steps and tool use, which suits open-ended problems where the number of steps cannot be predicted. The stem states both conditions for choosing an agent: unpredictable steps and acceptance of higher cost and latency. A fixed chain, voting, or routing would hard-code a path that these investigations do not follow.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
+  "ref": "https://www.anthropic.com/research/building-effective-agents",
+  "rationale": [
+   "Incorrect: A prompt chain runs a fixed sequence of calls, which fits tasks that split cleanly into known steps. Each investigation here takes a different path and an unknown number of steps, so a fixed sequence cannot follow it.",
+   "Incorrect: Voting runs the same task several times and aggregates the answers to raise confidence, as in content checks. It does not query systems or follow up on findings, which these open-ended investigations require.",
+   "Correct: An agent directs its own tool use in a loop and uses each result to decide the next step, which fits problems whose steps cannot be predicted. The team accepts the higher latency and cost, and a human reviews the final report.",
+   "Incorrect: Routing sends each input to one of several fixed prompts, which works when inputs fall into distinct categories with known handling. These reports need different, open-ended investigations, so no fixed path fits them."
+  ]
  },
  {
   "id": "1.1.1-03",
@@ -53,7 +65,14 @@
    4
   ],
   "explanation": "An agent suits open-ended problems where the path cannot be hard-coded, and its autonomy trades higher cost and latency for better task performance, so both conditions must hold. Identical steps for every input, a tight latency budget, or a single call that already meets the target all point to a workflow or an optimized single call instead.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
+  "ref": "https://www.anthropic.com/research/building-effective-agents",
+  "rationale": [
+   "Correct: Agents fit open-ended problems in which the number of steps is hard or impossible to predict and no fixed path can be hard-coded. If the steps can be predicted, a workflow is simpler and more predictable.",
+   "Incorrect: Identical ordered steps for every input describe a well-defined task, for which a workflow such as prompt chaining gives predictability and consistency. This condition argues against an agent, not for it.",
+   "Incorrect: Anthropic advises starting with the simplest solution, and an optimized single call with retrieval and examples is often enough. If it already meets the target, adding an agent brings cost and latency without a gain.",
+   "Incorrect: Agentic systems trade latency and cost for better task performance, so a fixed, low latency budget favors a single call or a workflow. It is a reason to avoid an agent, not a condition to confirm for one.",
+   "Correct: Agents run for many turns, which raises cost and latency, so the value of a better result must justify that tradeoff. Confirming it, together with unpredictable steps, makes the case for an agent over a workflow."
+  ]
  },
  {
   "id": "1.1.1-04",
@@ -71,7 +90,229 @@
    3
   ],
   "explanation": "Anthropic advises to start with the simplest solution and add complexity only when it measurably helps; optimizing a single call with retrieval and examples is often enough. The pilot already meets the accuracy target and latency must stay low, so an agent, orchestrator-workers, or an extra chained step would add cost and delay with no benefit. A chain would become right if a measured accuracy gap needed a review step.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
+  "ref": "https://www.anthropic.com/research/building-effective-agents",
+  "rationale": [
+   "Incorrect: An agent that loops with search tools suits open-ended questions whose steps cannot be predicted. Each question here is answered in one step, latency must stay low, and the pilot already meets the target, so the loop only adds cost.",
+   "Incorrect: Orchestrator-workers lets a lead model split a complex task into subtasks it decides at runtime. A question answered in one step from passages of a manual has no subtasks to split, and the extra calls raise latency.",
+   "Incorrect: A draft-and-review chain trades latency for accuracy by making each call easier. It would be right if a measured accuracy gap remained, but the pilot already meets the target and latency must stay low.",
+   "Correct: Anthropic advises starting with the simplest solution, and a single call with retrieval and in-context examples is often enough. The pilot meets the accuracy target and keeps latency low, so more complexity has no measured benefit."
+  ]
+ },
+ {
+  "id": "1.1.1-05",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A developer builds an internal operations assistant. Employees report that the monthly report for their team is wrong, and the cause can sit in any of several internal systems. The number of lookups needed differs per report, from two to more than twenty, and longer run times and higher cost than a fixed pipeline are acceptable.\n\nWhich design should the developer use?",
+  "choices": [
+   "An agent that chooses each next tool call from the results it has so far",
+   "A prompt chain with a fixed sequence of five lookups and a summary step",
+   "A router that classifies the complaint and sends it to one fixed lookup",
+   "A single model call that receives the complaint and returns the likely cause"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "An agent fits open-ended problems where the number of steps cannot be predicted, and it uses tool results as ground truth to decide its next step. Agentic systems trade latency and cost for better task performance, which the stated facts accept. A fixed prompt chain or a router would fit if the lookups were the same for every report, and a single call has no access to the systems where the cause sits.",
+  "ref": "https://www.anthropic.com/research/building-effective-agents",
+  "rationale": [
+   "Correct: The number of lookups differs from two to more than twenty, so no fixed path can be coded in advance. An agent uses each tool result to choose the next call, and the stated tolerance for longer runs and higher cost covers its loop.",
+   "Incorrect: A prompt chain runs a fixed sequence of steps, which fits tasks with known steps. Five fixed lookups would be too many for simple reports and too few for reports that need more than twenty, so the chain misses causes.",
+   "Incorrect: A router classifies a request and sends it to one specialized path, which fits distinct categories with fixed handling. The cause can sit in any of several systems and may need many lookups, so one fixed lookup is not enough.",
+   "Incorrect: A single call is the simplest design and fits when the answer is in the prompt. The cause sits in internal systems that the call cannot query, so it could only guess; it would work if the data were supplied up front."
+  ]
+ },
+ {
+  "id": "1.1.1-06",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "An internal operations assistant receives employee requests in three known categories: password resets, expense questions and order status checks. Each request clearly belongs to one category, each category has its own fixed handling and works best with its own specialized prompt, and the behavior must be predictable and easy to test per category.\n\nWhich design should the developer use?",
+  "choices": [
+   "A single agent with the full tool set that decides per request how to handle it",
+   "A routing workflow that classifies each request and sends it to a category path",
+   "A parallelization workflow that runs all three category prompts and merges the output",
+   "An orchestrator that plans new subtasks for each request while it runs"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Routing classifies an input and directs it to a specialized follow-up task, which separates concerns and allows a more targeted prompt per category while each path stays predictable and testable. A single agent gives up that predictability for flexibility that the known categories do not need. Parallelization runs prompts at the same time for independent subtasks or several views on one task, and an orchestrator fits subtasks that cannot be defined in advance.",
+  "ref": "https://www.anthropic.com/research/building-effective-agents",
+  "rationale": [
+   "Incorrect: A single agent with every tool decides its own handling per request, which suits open-ended requests. The categories and their handling are known, and behavior must be predictable and testable per category, which an agent does not guarantee.",
+   "Correct: Routing classifies each request and sends it to a category path with its own specialized prompt. Each path stays fixed, so its behavior is predictable and can be tested on its own, and tuning one category does not hurt the others.",
+   "Incorrect: Parallelization runs prompts at the same time and combines their output, which fits independent subtasks or several views on one task. Each request belongs to one category, so running all three prompts wastes calls and mixes unrelated answers.",
+   "Incorrect: An orchestrator plans subtasks at runtime, which fits tasks whose subtasks cannot be predicted. Each category here has fixed, known handling, so runtime planning adds variation that makes the behavior harder to test."
+  ]
+ },
+ {
+  "id": "1.1.1-07",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "An internal operations assistant uses an agent for every order status request. Logs show that 95 percent of these requests use the same two tool calls in the same order, while the other 5 percent need an open-ended investigation. The agent sometimes calls unrelated tools on the common requests, latency and cost are higher than the team accepts, and the team wants the common requests to follow the same path every time.\n\nWhat should the team change?",
+  "choices": [
+   "Keep the agent for every request and add examples of the two-call path to its prompt",
+   "Replace the agent with a fixed workflow for every request, open-ended ones included",
+   "Use a fixed workflow for the common requests and send the open-ended ones to the agent",
+   "Keep the agent for every request and move it to a smaller, faster model tier"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Anthropic recommends the simplest solution that works and adding agentic complexity only where it is needed. The common, well-defined requests gain predictability, lower latency and lower cost from a workflow, while the open-ended 5 percent still need an agent that can choose its own steps. Prompt examples or a smaller model tier make the agent better steered or cheaper, but the model still chooses each step on every request.",
+  "ref": "https://www.anthropic.com/research/building-effective-agents",
+  "rationale": [
+   "Incorrect: Examples in the prompt can steer the agent toward the two-call path, but the model still chooses each step, so the path can vary and every request still pays for the agent loop. It fits when only the tool choice needs work.",
+   "Incorrect: A fixed workflow gives the common requests a predictable, cheaper path, but the 5 percent that need an open-ended investigation have no fixed steps, so a workflow cannot handle them. Use it only when every request is well defined.",
+   "Correct: The common requests follow a known two-call path, so a fixed workflow runs them the same way every time at lower latency and cost. The open-ended 5 percent still go to the agent, which keeps agentic complexity only where it is needed.",
+   "Incorrect: A smaller, faster model tier lowers cost and latency per call, but the agent still decides its own steps, so the unrelated tool calls and the varying path remain. It fits when the path is right and the model is more capable than needed."
+  ]
+ },
+ {
+  "id": "1.1.1-08",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Relecloud generates a weekly operations report with exactly four sections. Each section comes from a different data source and does not depend on the other sections. The list of sections does not change, and the team wants the report finished as fast as possible.\n\nWhich decomposition should you use?",
+  "choices": [
+   "The application code defines the four tasks and runs four Claude calls in parallel",
+   "A lead model decides at runtime which subtasks to create and delegates them to workers",
+   "A single agent that writes the four sections one after another in one conversation",
+   "A prompt chain in which each section is written from the output of the previous section"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When the subtasks are known in advance and independent, programmatic decomposition in code is simpler, cheaper and more predictable, and running the calls in parallel minimizes latency. Model-driven decomposition is meant for subtasks that cannot be listed ahead of time. Sequential writing in one conversation or a chain adds delay and unneeded coupling between sections that do not depend on each other.",
+  "ref": "https://www.anthropic.com/research/building-effective-agents",
+  "rationale": [
+   "Correct: The four sections are fixed and independent, so code can define the four tasks and run the calls in parallel. This sectioning workflow is predictable and cheap, and the report finishes in the time of the slowest section.",
+   "Incorrect: Model-driven decomposition lets a lead model choose subtasks at runtime, which fits tasks whose subtasks depend on the input. The four sections never change, so runtime planning adds calls and variation for no benefit.",
+   "Incorrect: One agent that writes the sections in sequence keeps everything in one context, which helps when the parts depend on each other. These sections are independent and the report must be fast, so sequential writing adds needless delay.",
+   "Incorrect: A prompt chain feeds each step's output into the next, which fits tasks with dependent, sequential steps. The sections come from different sources and do not depend on each other, so chaining adds delay and coupling."
+  ]
+ },
+ {
+  "id": "1.1.1-09",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Alpine Ski House builds a research assistant. Users ask open-ended questions such as \"Compare the safety records of eight resort operators.\" The sources and angles to research depend on the question and cannot be listed ahead of time, the sources can be searched independently, and users want broad answers fast; the team accepts the higher token use.\n\nWhich decomposition should the team use?",
+  "choices": [
+   "Application code that splits every question into the same three fixed subtasks",
+   "A lead agent that picks subtasks at runtime and hands them to parallel subagents",
+   "A routing workflow that sends each question to one of several prewritten prompts",
+   "A single agent that researches each source in turn within one context window"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Orchestrator-workers with model-driven decomposition fits tasks whose subtasks depend on the input and cannot be predicted, and subagents that search independent sources in parallel, each in its own context, finish broad research faster. Multi-agent runs use many times more tokens than a single agent, so the value of fast, broad answers must justify the cost. Fixed code-defined subtasks or prewritten prompts cannot adapt to a question that needs eight sources or a different set of angles.",
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system",
+  "rationale": [
+   "Incorrect: Code-defined subtasks suit tasks whose parts are known in advance, such as fixed report sections. The angles and sources here depend on each question, so the same three subtasks would miss parts of a question about eight operators.",
+   "Correct: A lead agent decides the subtasks for each question at runtime and delegates them to subagents that search in parallel, each in its own context. This fits unpredictable subtasks, independent sources and the need for fast, broad answers.",
+   "Incorrect: Routing sends each input to one prewritten prompt, which fits distinct categories with known handling. Open-ended research questions need subtasks chosen for each question, which no fixed set of prompts can provide.",
+   "Incorrect: A single agent avoids the coordination and extra token use of several agents, which suits simple fact-finding. Researching each source in turn is slow, and users want broad answers fast while the team accepts the higher token use."
+  ]
+ },
+ {
+  "id": "1.1.1-10",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "An internal operations assistant handles two request types. A monthly reconciliation request always splits into the same four independent checks. A request such as 'why was this customer charged twice' needs subtasks that depend on what the first lookups find. The team wants the reconciliation to be fast and identical on every run.\n\nWhich approach should the team use for each request type?",
+  "choices": [
+   "Reconciliation: orchestrator-workers. Double charge: sectioning with fixed subtasks in code.",
+   "Reconciliation: sectioning with fixed subtasks in code. Double charge: orchestrator-workers.",
+   "Reconciliation: orchestrator-workers. Double charge: orchestrator-workers.",
+   "Reconciliation: sectioning with fixed subtasks in code. Double charge: sectioning with fixed subtasks in code."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Sectioning, a parallelization workflow, splits a task into independent subtasks that are defined in code and run at the same time, which fits the four fixed checks. Orchestrator-workers lets a central model break down a task when the subtasks are not predefined but depend on the specific input, which fits the double-charge investigation. Using one pattern for both either gives up predictability for the fixed checks or forces fixed subtasks onto an open-ended problem.",
+  "ref": "https://www.anthropic.com/research/building-effective-agents",
+  "rationale": [
+   "Incorrect: This pairing reverses the patterns. Orchestrator-workers adds runtime planning to checks that never change, and fixed subtasks in code cannot adapt to an investigation whose next steps depend on what the first lookups find.",
+   "Correct: The four checks are fixed and independent, so sectioning runs them in parallel from code, fast and the same on every run. The double-charge request needs subtasks chosen from what the first lookups find, which orchestrator-workers provides.",
+   "Incorrect: Orchestrator-workers fits the double-charge investigation, but using it for the reconciliation lets a model replan checks that are always the same, which costs more and makes runs vary when they must be identical.",
+   "Incorrect: Sectioning fits the reconciliation, but fixed subtasks in code cannot follow a double-charge investigation whose subtasks depend on what the first lookups find, so parts of the cause would be missed."
+  ]
+ },
+ {
+  "id": "1.1.1-11",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Trey Research wants a long-running, asynchronous research agent that needs bash, file, and web tools. The team has no capacity to build an agent loop, a tool execution layer, or a sandbox.\n\nWhich option should you use?",
+  "choices": [
+   "The Claude Agent SDK in containers that the team operates",
+   "Claude Managed Agents, which provides a hosted harness and sandbox",
+   "A custom harness on the Messages API with a self-managed sandbox",
+   "The Message Batches API with a prompt that describes each step"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Claude Managed Agents is an Anthropic-hosted harness: Anthropic runs the agent loop, tool execution, and the sandbox, with built-in bash, file, and web tools, and it is built for long-running, asynchronous work. The Agent SDK and a custom harness are self-hosted, so the team would operate the loop and sandbox itself. The Message Batches API is asynchronous, but it does not run a tool loop.",
+  "ref": "https://platform.claude.com/docs/en/managed-agents/overview",
+  "rationale": [
+   "Incorrect: The Agent SDK provides the agent loop and built-in tools, but it runs in a process and container that the team hosts and secures, which is the sandbox work the team cannot take on. It fits teams that will operate their own runtime.",
+   "Correct: Claude Managed Agents is a hosted harness: Anthropic runs the agent loop, tool execution and the sandbox, with built-in bash, file, web search and fetch tools, and it is built for long-running, asynchronous tasks.",
+   "Incorrect: A custom harness on the Messages API gives the most control, but the team would build the agent loop and tool execution and run its own sandbox, which is exactly the work the team has no capacity for.",
+   "Incorrect: The Message Batches API processes many independent requests asynchronously at lower cost, but each request returns one response and nothing runs the tool calls in a loop, so the agent could not use bash, file or web tools."
+  ]
+ },
+ {
+  "id": "1.1.1-12",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Litware, Inc. must run its coding agent inside its own virtual network, in a sandbox that the security team controls. The team wants Claude Code's built-in tools, permission modes and hooks without writing its own, and it needs the agent loop itself to run in a process that Litware operates.\n\nWhich option should the team use?",
+  "choices": [
+   "Claude Managed Agents with a self-hosted sandbox in the Litware network",
+   "A client SDK tool runner on the Messages API with custom tool functions",
+   "The Claude Agent SDK run on infrastructure that Litware operates",
+   "Claude Managed Agents with the default cloud environment and network rules"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The Agent SDK is a library that runs Claude Code's agent loop, built-in tools, permissions and hooks in a process you operate, so you control the loop, the sandbox and the network placement. Claude Managed Agents runs the agent loop in a service that Anthropic operates; a self-hosted sandbox moves only tool execution to your workers. A custom loop with the client SDK tool runner also runs in your process, but you write every tool yourself.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/overview",
+  "rationale": [
+   "Incorrect: A self-hosted sandbox runs the bash and file tools on Litware workers, but Claude and the agent loop still run in the Managed Agents service that Anthropic operates. It fits when only tool execution must stay on your network.",
+   "Incorrect: The tool runner drives a tool loop in Litware's own process, but the team would write and secure every tool itself and would not get Claude Code's built-in tools, permission modes and hooks, which the team wants to reuse.",
+   "Correct: The Agent SDK runs Claude Code's agent loop, built-in tools, permissions and hooks as a library in a process Litware operates, so the team chooses the network and sandbox it runs in and controls the loop itself.",
+   "Incorrect: A cloud environment runs each session in an Anthropic-managed container, and network rules only limit what that sandbox can reach. Neither the sandbox nor the loop runs in the Litware network. It is the default when no such rule applies."
+  ]
+ },
+ {
+  "id": "1.1.1-13",
+  "obj": "1.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A platform team needs an agent for tasks that run up to an hour with many bash and file tool calls. The team does not want to build, host or upgrade the agent loop, but it can operate container hosts. For data residency, the repositories the agent works on must stay on the company network; tool results may reach the model provider.\n\nWhich option should the team use?",
+  "choices": [
+   "Claude Managed Agents with an Anthropic-managed cloud environment",
+   "Claude Managed Agents with a self-hosted sandbox",
+   "The Claude Agent SDK in containers that the team operates",
+   "The Messages API with the team's own agent loop and tool executor"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Claude Managed Agents provides a hosted harness that runs the agent loop for long-running tasks, so you do not build or operate the loop. Its environment can be a self-hosted sandbox, where a worker on your infrastructure runs the bash and file tools and the files stay on your network, while the conversation history and tool results still reach the Managed Agents service. The Agent SDK and a custom Messages API loop both require you to run the agent loop yourself.",
+  "ref": "https://platform.claude.com/docs/en/managed-agents/choosing-an-environment",
+  "rationale": [
+   "Incorrect: A cloud environment runs the tools in an Anthropic-managed container, so the repositories would be copied out of the company network. It is the default choice when tools do not need to run on your own infrastructure.",
+   "Correct: Anthropic runs the agent loop, while a worker on the team's hosts carries out the bash and file tool calls, so the repositories stay on the company network. Only tool results reach the service, which the stated rule allows.",
+   "Incorrect: The Agent SDK keeps the tools and files on the team's hosts, but the agent loop runs in a process the team hosts and upgrades, which the stem rules out. It fits teams that want full control of the loop and will operate it.",
+   "Incorrect: A custom loop on the Messages API keeps tool execution local, but the team would build and run the agent loop and the tool executor itself, which is the work it wants to avoid. It suits teams that need fine-grained control."
+  ]
  },
  {
   "id": "1.1.2-01",
@@ -89,7 +330,13 @@
    1
   ],
   "explanation": "When stop_reason is tool_use, Claude has requested a tool: the harness runs it, returns a tool_result, and calls the API again. The loop exits on end_turn, which means Claude completed its response. A text block is not a reliable signal because Claude often writes text next to a tool_use block, and max_tokens means the output was truncated rather than that a tool is requested.",
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons",
+  "rationale": [
+   "Incorrect: end_turn means Claude finished its response naturally, so it is the condition for leaving the loop, not for continuing it. At end_turn the harness should return the final answer instead of calling the API again.",
+   "Correct: tool_use means the response holds one or more tool_use blocks. The harness runs each tool, sends a tool_result for every block, and calls the API again, repeating until Claude stops for a different reason.",
+   "Incorrect: Claude often writes a text block next to its tool_use blocks, and a final answer is text as well, so the presence of text says nothing about whether a tool was requested. Read stop_reason instead of inspecting block types.",
+   "Incorrect: max_tokens means the output reached the max_tokens limit and was cut off, not that Claude asked for a tool. Handle it by raising max_tokens or by continuing the truncated response, as the stop reason guide describes."
+  ]
  },
  {
   "id": "1.1.2-02",
@@ -107,7 +354,13 @@
    0
   ],
   "explanation": "Every tool_use block needs a matching tool_result, and setting is_error to true tells Claude the call failed so it can try again with corrected arguments; the loop should also cap the number of retries. A plain message leaves the tool_use unanswered and triggers the 400 error. Deleting the block or silently substituting default arguments hides the failure from Claude, so it cannot correct the date format.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+  "rationale": [
+   "Correct: Every tool_use block needs a matching tool_result in the next user message. Returning the error text with is_error set to true keeps the request valid and tells Claude why the call failed, so it can retry with a corrected date.",
+   "Incorrect: A plain text message leaves the tool_use block without its tool_result, which is what causes the 400 error. Text may follow the tool_result blocks in the same user message, but it cannot replace them.",
+   "Incorrect: Removing the tool_use block makes the history valid again, but Claude no longer sees that the call happened or why it failed, so it cannot correct the date format. It fits only when the failed call should be forgotten.",
+   "Incorrect: Running the tool with default arguments and reporting success hides the failure and returns data for a different request, so Claude never learns that its date format was invalid. Defaults suit optional parameters, not failed calls."
+  ]
  },
  {
   "id": "1.1.2-03",
@@ -117,15 +370,21 @@
   "stem": "Proseware, Inc. wants a Python service that fixes failing unit tests. The agent must read and edit files, run shell commands, and resume earlier sessions, and the team does not want to implement tool execution or the agent loop itself.\n\nWhich option should you use?",
   "choices": [
    "The Messages API with a hand-written tool loop",
-   "The Batches API with one request per failing test",
+   "The Messages API with the bash and text editor tools in the request",
    "The Claude Agent SDK, which ships with file and shell tools",
    "The Messages API with a tool runner that wraps your own Python functions"
   ],
   "answer": [
    2
   ],
-  "explanation": "The Claude Agent SDK exposes Claude Code's agent loop, built-in tools such as Read, Edit and Bash, and session handling as a library, so the team writes neither the loop nor the tools. A hand-written loop and the tool runner both still require the team to implement the file and shell tools, and the Batches API is an asynchronous bulk interface that does not run a tool loop.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/overview"
+  "explanation": "The Claude Agent SDK runs Claude Code's agent loop as a library, with built-in tools such as Read, Edit and Bash, plus permissions, hooks and resumable sessions, so the team writes neither the loop nor the tools. A hand-written loop and the tool runner both still require the team to implement the file and shell tools. The bash and text editor tools are client tools: Claude only requests commands and edits, and the application must run them and return the results.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/overview",
+  "rationale": [
+   "Incorrect: A hand-written loop gives full control over each call, but the team must implement the file and shell tools, run them, return tool_result blocks and store history for resuming, which the stem rules out. It fits when custom control matters most.",
+   "Incorrect: The bash and text editor tools are client tools: Claude returns tool_use blocks that name commands and edits, and the application must run them and drive the loop. That is the work the team wants to avoid; they fit apps with their own sandbox.",
+   "Correct: The Agent SDK embeds Claude Code's agent loop with built-in Read, Edit and Bash tools and session resume, so the service gets file editing, shell access and resumable sessions without the team implementing tool execution or the loop.",
+   "Incorrect: The tool runner drives the loop for you, but it only calls tools that you implement, so the team would still write the file-editing and shell tools and keep session history itself. It fits when the tools are your own Python functions."
+  ]
  },
  {
   "id": "1.1.2-04",
@@ -134,74 +393,50 @@
   "type": "single",
   "stem": "Wingtip Toys runs a Claude Agent SDK agent in Python to refactor a large module. A run ends with a result message whose subtype is error_max_turns after the max_turns limit is reached. The agent has already read dozens of files and made partial edits, and the team wants to continue the same work with that gathered context preserved.\n\nWhich action should you take?",
   "choices": [
-   "Start a new query with the original prompt and no options so that the agent begins again",
-   "Raise max_tokens and rerun the same query from the beginning",
+   "Start a new query without max_turns so the agent can run until it finishes",
+   "Raise max_budget_usd and rerun the same query from the beginning",
    "Switch the permission mode to bypassPermissions and rerun the query",
    "Resume the session by passing its session_id as the resume option with a higher max_turns"
   ],
   "answer": [
    3
   ],
-  "explanation": "The result message carries the session_id even for error results, and passing it as the resume option continues the same conversation with its history, so a higher max_turns lets the agent finish. A fresh query or a rerun from the start discards the context the agent built up. max_tokens limits output length per response, not the number of turns, and the permission mode does not affect the turn limit.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/sessions"
+  "explanation": "Every ResultMessage carries session_id, including an error result such as error_max_turns, so the run can continue through the resume option with a higher max_turns, and the resumed agent keeps the files it read and the edits it made. A new query or a rerun from the beginning starts without that history. In a single-shot query() call the SDK raises after it yields the error result, so the code catches that error before it resumes.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/sessions",
+  "rationale": [
+   "Incorrect: Dropping max_turns lets a new run go on longer, but a new query starts a fresh session without the files already read or the partial edits in context, which the stem requires to keep. Start fresh when earlier context is not needed.",
+   "Incorrect: max_budget_usd caps estimated spend, and this run stopped on the turn limit rather than the budget. Rerunning from the beginning also discards the gathered context. Raise the budget when a run ends with error_max_budget_usd.",
+   "Incorrect: The permission mode decides which tool calls are approved without a prompt; it does not change the turn limit, and the rerun starts over without the earlier context. Change the mode when runs stall on permission prompts.",
+   "Correct: The error result still carries session_id, and passing it as resume with a higher max_turns continues the same conversation with its history, so the agent finishes the refactor without rereading files. Catch the error the SDK raises first."
+  ]
  },
  {
-  "id": "1.1.3-01",
-  "obj": "1.1.3",
-  "difficulty": "easy",
+  "id": "1.1.2-05",
+  "obj": "1.1.2",
+  "difficulty": "hard",
   "type": "single",
-  "stem": "Lamna Healthcare Company uses a Claude Agent SDK agent to answer questions about a large repository. The main conversation fills with the contents of dozens of files that the agent reads while searching, and later answers become less focused. The lead agent needs only a short summary of each search.\n\nWhich feature should you use?",
+  "stem": "A support analytics team runs a Claude Agent SDK agent in Python for open-ended investigations, and some runs on vague requests continue for a long time. Each run must stop after a bounded number of turns and must not pass a set estimated spend. The code must then tell a completed run apart from a run that hit a limit.\n\nWhat should the developer do?",
   "choices": [
-   "A PostToolUse hook that logs each file the agent reads",
-   "The acceptEdits permission mode",
-   "Subagents that search in their own context and return a final summary",
-   "Session resume with the resume option"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Each subagent runs in its own fresh context window, and only its final message returns to the parent, so the intermediate file reads never enter the lead agent's context. A logging hook, a permission mode, and session resume do not reduce what the main conversation accumulates; resuming even reloads the full history.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
- },
- {
-  "id": "1.1.3-02",
-  "obj": "1.1.3",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Relecloud generates a weekly operations report with exactly four sections. Each section comes from a different data source and does not depend on the other sections. The list of sections does not change, and the team wants the report finished as fast as possible.\n\nWhich decomposition should you use?",
-  "choices": [
-   "The application code defines the four tasks and runs four Claude calls in parallel",
-   "A lead model decides at runtime which subtasks to create and delegates them to workers",
-   "A single agent that writes the four sections one after another in one conversation",
-   "A prompt chain in which each section is written from the output of the previous section"
+   "Set max_turns and max_budget_usd, and check the subtype of the ResultMessage",
+   "Set max_turns only, and check whether the result stop_reason is end_turn",
+   "Tell Claude in the system prompt to stop after a few steps, and parse the final text",
+   "Set effort to low, and check the final text for a completion phrase"
   ],
   "answer": [
    0
   ],
-  "explanation": "When the subtasks are known in advance and independent, programmatic decomposition in code is simpler, cheaper and more predictable, and running the calls in parallel minimizes latency. Model-driven decomposition is meant for subtasks that cannot be listed ahead of time. Sequential writing in one conversation or a chain adds delay and unneeded coupling between sections that do not depend on each other.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
+  "explanation": "max_turns and max_budget_usd on ClaudeAgentOptions cap the agent loop, and the ResultMessage subtype is success for a finished run or error_max_turns or error_max_budget_usd when a limit was hit. The subtype is the documented way to see how the loop ended, while stop_reason only says why the model ended its last response. Prompt instructions and effort steer how Claude works but do not enforce a limit.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/agent-loop",
+  "rationale": [
+   "Correct: max_turns bounds the turns and max_budget_usd stops the loop once estimated spend reaches the cap, so set it with some headroom. The ResultMessage subtype then reads success, error_max_turns or error_max_budget_usd, and the code branches on it.",
+   "Incorrect: max_turns alone bounds the turns but not the spend, which the stem also requires. stop_reason says why the model ended its last response, while the result subtype reports how the loop ended. Use max_turns alone when only turns matter.",
+   "Incorrect: A system prompt instruction only steers Claude, so a long run can still continue, and the final text carries no reliable marker that a limit was hit. Use prompt guidance for behavior where an occasional miss is acceptable, not for a hard stop.",
+   "Incorrect: A lower effort level reduces how deeply Claude thinks, but it sets no limit on turns or spend, and a phrase in the final text is not a reliable completion signal. Lower effort when latency or cost per response matters more than depth."
+  ]
  },
  {
-  "id": "1.1.3-03",
-  "obj": "1.1.3",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Alpine Ski House builds a research assistant. Users ask open-ended questions such as \"Compare the safety records of eight resort operators.\" The number of sources and the angles to research depend on the question and cannot be listed ahead of time, and the sources can be searched independently.\n\nWhich decomposition should you use?",
-  "choices": [
-   "Application code that splits every question into the same three subtasks",
-   "A lead agent that decides the subtasks at runtime and delegates them to parallel subagents",
-   "A routing workflow that picks one of several prewritten prompts",
-   "A single long prompt that lists every possible research angle"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Orchestrator-workers with model-driven decomposition fits tasks where the subtasks depend on the input and cannot be predicted, and independent searches can run in parallel. Fixed code-defined subtasks or prewritten prompts would not adapt to a question that needs eight sources or a different set of angles, and a single prompt listing every angle cannot cover open-ended questions.",
-  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
- },
- {
-  "id": "1.1.3-04",
-  "obj": "1.1.3",
+  "id": "1.1.2-06",
+  "obj": "1.1.2",
   "difficulty": "hard",
   "type": "multi",
   "stem": "Fabrikam, Inc. defines a read-only code-reviewer subagent for a Claude Agent SDK application in Python. The lead agent must delegate to it automatically when a user asks for a review, and the reviewer must not be able to edit files or run shell commands.\n\nWhich two actions should you take? Each correct answer presents part of the solution.",
@@ -216,329 +451,794 @@
    1,
    4
   ],
-  "explanation": "The lead agent chooses a subagent by matching the task against its description, so the description must say when to delegate. The tools field restricts what the subagent can use; omitting it makes the subagent inherit all available tools, which would allow edits and shell commands. A standard subagent starts with a fresh context rather than a copy of the parent conversation, so the lead must pass what it needs in the delegation prompt.",
-  "ref": "https://code.claude.com/docs/en/sub-agents"
+  "explanation": "In the Agent SDK, an AgentDefinition needs a description and a prompt, and Claude delegates automatically by matching a task against each subagent's description. The tools field limits the subagent to the listed tools, while omitting it makes the subagent inherit every tool available to subagents. A subagent that is not a fork starts with a fresh context, so the lead passes what the subagent needs in the delegation prompt.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents",
+  "rationale": [
+   "Incorrect: A subagent that is not a fork starts fresh and receives only its own prompt and the delegation prompt, not the parent conversation. This neither triggers delegation nor restricts tools. Rely on a fork only when the subagent needs the full history.",
+   "Correct: Claude decides when to delegate by matching the task against each subagent's description, so a description that says to use the reviewer for code reviews lets the lead agent delegate review requests automatically.",
+   "Incorrect: When tools is omitted, the subagent inherits every tool available to subagents, including Edit, Write and Bash, so it could edit files and run commands. Omit tools only for a subagent that should have the same access as the parent.",
+   "Incorrect: description is required and is what Claude matches tasks against, so an empty description gives the lead agent no basis for automatic delegation. A clear name helps when a prompt asks for the subagent by name, not for automatic matching.",
+   "Correct: Listing only Read, Grep and Glob in tools limits the subagent to those read-only tools, so it cannot edit files or run shell commands, while it can still search and read the code that it reviews."
+  ]
  },
  {
-  "id": "1.1.4-01",
-  "obj": "1.1.4",
+  "id": "1.1.2-07",
+  "obj": "1.1.2",
   "difficulty": "hard",
   "type": "single",
   "stem": "Woodgrove Bank runs a Claude Agent SDK agent in Python that can call a refund tool. In unattended runs the refund tool is pre-approved in allowed_tools so that no prompts appear. Policy states that any refund above a set amount must be blocked and routed to a human, and compliance requires that the block cannot be skipped through model behavior.\n\nWhich mechanism should you use?",
   "choices": [
    "A PreToolUse hook that returns a deny decision when the amount exceeds the limit",
-   "A canUseTool callback that rejects refunds above the limit",
+   "A can_use_tool callback that rejects refunds above the limit",
    "A system prompt rule that forbids refunds above the limit",
    "A PostToolUse hook that reverses refunds above the limit after they run"
   ],
   "answer": [
    0
   ],
-  "explanation": "A PreToolUse hook runs before every tool call, including pre-approved ones, and a deny decision blocks the call deterministically regardless of what the model decides. A canUseTool callback runs only when the permission flow reaches a prompt, so it is skipped for calls pre-approved in allowed_tools. A prompt rule is only guidance, and reversing a refund after it ran does not prevent an irreversible action.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/permissions"
+  "explanation": "Hooks are the first step of the SDK permission flow: a PreToolUse hook runs before every tool call, including calls pre-approved in allowed_tools, and a deny decision blocks the call whatever the model decides. A can_use_tool callback runs only when no earlier step resolves the call, so allowed_tools approvals never reach it. A prompt rule is only guidance, and reversing a refund after it ran does not prevent it.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/permissions",
+  "rationale": [
+   "Correct: Hooks run at the first step of the permission flow, before allow rules, so the hook sees every refund call even though allowed_tools pre-approves the tool. Returning permissionDecision deny in hookSpecificOutput blocks large refunds deterministically.",
+   "Incorrect: can_use_tool is called only when the permission flow falls through to a prompt, and calls pre-approved by allowed_tools never get there, so the check would not run in these unattended runs. It fits tools that are not pre-approved.",
+   "Incorrect: A system prompt rule asks Claude not to issue large refunds, but the call still runs if Claude ignores or misreads the rule, which compliance forbids. Use prompt guidance for behavior where an occasional miss is acceptable.",
+   "Incorrect: PostToolUse runs after the refund has executed, so the money has already moved and a reversal is a separate action that can fail. Use PostToolUse to log or annotate results, and PreToolUse to stop a call before it runs."
+  ]
  },
  {
-  "id": "1.1.4-02",
-  "obj": "1.1.4",
-  "difficulty": "easy",
-  "type": "single",
-  "stem": "Trey Research wants a long-running, asynchronous research agent that needs bash, file, and web tools. The team has no capacity to build an agent loop, a tool execution layer, or a sandbox.\n\nWhich option should you use?",
-  "choices": [
-   "The Claude Agent SDK in containers that the team operates",
-   "Claude Managed Agents, which provides a hosted harness and sandbox",
-   "A custom harness on the Messages API with a self-managed sandbox",
-   "The Batches API with a prompt that describes each step"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Claude Managed Agents is an Anthropic-hosted harness: Anthropic runs the agent loop, tool execution, and the sandbox, with built-in bash, file, and web tools. The Agent SDK and a custom harness are self-hosted, so the team would operate the loop and sandbox itself. The Batches API is asynchronous, but it does not run a tool loop.",
-  "ref": "https://platform.claude.com/docs/en/managed-agents/overview"
- },
- {
-  "id": "1.1.4-03",
-  "obj": "1.1.4",
-  "difficulty": "medium",
-  "type": "single",
-  "stem": "Litware, Inc. must run its coding agent inside its own virtual network, with custom hooks and a sandbox that the security team controls. The team needs full control of the agent loop and of where it runs, and it is willing to operate the deployment itself.\n\nWhich option should you use?",
-  "choices": [
-   "Claude Managed Agents with the default cloud environment",
-   "A one-shot Messages API call per task with no tools",
-   "The Claude Agent SDK run on infrastructure that Litware operates",
-   "The Batches API with scheduled jobs"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "The Agent SDK is a library that runs in a process you operate, so you control the loop, hooks, sandbox, and network placement. Claude Managed Agents runs the harness on Anthropic-managed infrastructure, which trades control for convenience. A one-shot call without tools or scheduled batch jobs do not provide an agent loop at all.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/overview"
- },
- {
-  "id": "1.1.1-05",
-  "obj": "1.1.1",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "Requests to reset an employee's access token follow the same three steps every time: look up the employee, revoke the old token, and send a confirmation. The steps and their order do not change between requests. Which design should you use for these requests?",
-  "choices": [
-   "An agent that lets Claude decide which tools to call and in which order",
-   "An orchestrator that lets Claude split each request into subtasks at runtime",
-   "A workflow that runs Claude and the tools along a predefined code path",
-   "An evaluator-optimizer loop in which a second call critiques each step"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "A workflow orchestrates the model and tools through predefined code paths, which gives predictability and consistency for a well-defined task such as a fixed three-step reset. An agent, where the model directs its own process and tool use, fits open-ended problems where the number of steps cannot be predicted. Orchestrator-workers fits subtasks that are not known in advance, and evaluator-optimizer fits tasks with clear evaluation criteria where iterative refinement helps.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
- },
- {
-  "id": "1.1.1-06",
-  "obj": "1.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "Employees report that a monthly report for their team is wrong. The cause can sit in any of several internal systems, and the number of lookups needed differs per report, from two to more than twenty. Longer run times and higher cost than a fixed pipeline are acceptable. Which design should you use?",
-  "choices": [
-   "An agent that chooses each next tool call from the results it has so far",
-   "A prompt chain with a fixed sequence of five lookups and a summary step",
-   "A router that classifies the complaint and sends it to one fixed lookup",
-   "A single model call that receives the complaint and returns the likely cause"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "An agent fits open-ended problems where the number of steps cannot be predicted, and it uses tool results as ground truth to decide its next step. Agentic systems trade latency and cost for better task performance, which the stated facts accept. A fixed prompt chain or a router would fit if the lookups were the same for every report, and a single call has no access to the systems where the cause sits.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
- },
- {
-  "id": "1.1.1-07",
-  "obj": "1.1.1",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "Most requests fall into three known categories: password resets, expense questions and order status checks. Each category has its own fixed handling and works best with its own specialized prompt. The behavior must be predictable and easy to test per category. Which design should you use?",
-  "choices": [
-   "A single agent with the full tool set that decides per request how to handle it",
-   "A routing workflow that classifies each request and sends it to a category path",
-   "A voting workflow that runs the three category paths and keeps the majority result",
-   "An orchestrator that plans new subtasks for each request while it runs"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Routing classifies an input and directs it to a specialized follow-up task, which separates concerns and allows a more targeted prompt per category while each path stays predictable and testable. A single agent gives up that predictability for flexibility that the known categories do not need. Voting runs the same task several times to get diverse outputs, and an orchestrator fits subtasks that cannot be defined in advance.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
- },
- {
-  "id": "1.1.1-08",
-  "obj": "1.1.1",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "An agent currently handles every order status request. Logs show that 95 percent of these requests use the same two tool calls in the same order, while the other 5 percent need an open-ended investigation. The agent sometimes calls unrelated tools, and latency and cost are higher than the team accepts. What should you change?",
-  "choices": [
-   "Keep the agent for every request and add tools so it can find shortcuts",
-   "Replace the agent with a fixed workflow for every request, open-ended ones included",
-   "Use a fixed workflow for the common requests and send the open-ended ones to the agent",
-   "Keep the agent for every request and raise its maximum number of turns"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "Anthropic recommends the simplest solution that works and adding agentic complexity only where it is needed. The common, well-defined requests gain predictability, lower latency and lower cost from a workflow, while the open-ended 5 percent still need an agent that can choose its own steps. Replacing everything with a workflow breaks the open-ended cases, adding tools tends to increase selection ambiguity, and more turns raise cost instead of lowering it.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
- },
- {
-  "id": "1.1.2-05",
-  "obj": "1.1.2",
-  "difficulty": "easy",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "You implement the agent loop yourself with the Messages API and client tools that you define. After each response, your code must decide whether to run tools and send another request or to stop. Which stop_reason value should keep the loop running?",
-  "choices": [
-   "end_turn",
-   "max_tokens",
-   "tool_use",
-   "stop_sequence"
-  ],
-  "answer": [
-   2
-  ],
-  "explanation": "The canonical client-tool loop runs while stop_reason is tool_use: your code runs each requested tool, returns tool_result blocks and sends a new request. The loop exits on any other stop reason, such as end_turn when Claude has produced a final answer, max_tokens when the output limit was hit, or stop_sequence. Those values need their own handling, but they do not mean that tool results are expected.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"
- },
- {
-  "id": "1.1.2-06",
-  "obj": "1.1.2",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "Claude returns a response with two tool_use blocks: one looks up an order and one looks up its shipment. Your code runs both tools. The employee also typed a short follow-up remark that Claude should see in the next request. How should you structure the next request after the unchanged assistant message?",
-  "choices": [
-   "One user message with the remark text first and both tool_result blocks after it",
-   "One user message with both tool_result blocks first and the remark text after them",
-   "A user message with the remark, then a user message with both tool_result blocks",
-   "Two user messages that each hold one tool_result block, then the remark text"
-  ],
-  "answer": [
-   1
-  ],
-  "explanation": "Tool results must immediately follow the assistant message that requested them, in one user message with a tool_result block for each tool_use block, and the tool_result blocks must come first in its content. Text such as the remark can follow the results in that same message when the turn called only client tools. Text before the results causes a 400 error, and a separate message between the tool use and the results, or results split over several messages, breaks the required structure.",
-  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
- },
- {
-  "id": "1.1.2-07",
-  "obj": "1.1.2",
-  "difficulty": "medium",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "You want an agent with built-in file and shell tools, permission checks and hooks, without writing the tool loop yourself. The agent must run in a process that your team operates, embedded in your Python application. Which option should you use?",
-  "choices": [
-   "The Client SDK with your own while loop over stop_reason",
-   "Claude Managed Agents, which runs the agent loop for you",
-   "The Batches API with one batch request per tool call",
-   "The Claude Agent SDK, which runs the Claude Code agent loop"
-  ],
-  "answer": [
-   3
-  ],
-  "explanation": "The Claude Agent SDK embeds the same agent loop, built-in tools, permissions and hooks that power Claude Code in a Python or TypeScript application that runs in a process you operate. With the Client SDK you write the tool loop yourself or use the tool runner, without Claude Code's built-in tools and hooks. Managed Agents fits when Anthropic should host the agent loop, and the Batches API is for asynchronous bulk requests, not for an interactive loop.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/overview"
- },
- {
-  "id": "1.1.2-08",
-  "obj": "1.1.2",
-  "difficulty": "hard",
-  "type": "single",
-  "case": "C-agents",
-  "stem": "An Agent SDK agent handles open-ended investigations, and some runs on vague requests continue for a long time. Each run must stop after a bounded number of turns or a bounded spend. Your code must then tell a completed run apart from a run that hit a limit. What should you do?",
-  "choices": [
-   "Set max_turns and max_budget_usd, and check the subtype of the ResultMessage",
-   "Set max_tokens on each request, and check whether stop_reason is end_turn",
-   "Tell Claude in the system prompt to stop after a few steps, and parse the final text",
-   "Rely on the SDK session timeout, and check the final text for a completion phrase"
-  ],
-  "answer": [
-   0
-  ],
-  "explanation": "max_turns and max_budget_usd cap the agent loop, and the ResultMessage subtype is success for a finished run and error_max_turns or error_max_budget_usd when a limit was hit. max_tokens limits the output of one response, not the number of turns or the total spend. A prompt instruction only steers the model, and the SDK has no top-level session timeout, so neither gives a reliable stop condition.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
- },
- {
-  "id": "1.1.3-05",
+  "id": "1.1.3-01",
   "obj": "1.1.3",
   "difficulty": "easy",
   "type": "single",
-  "case": "C-agents",
-  "stem": "The main agent delegates a log search to a subagent that you defined in the Agent SDK; the subagent is not a fork. Earlier in the conversation, the main agent found the ID of the failing order. How should you make sure that the subagent uses this order ID?",
+  "stem": "Lamna Healthcare Company uses a Claude Agent SDK agent to answer questions about a large repository. The main conversation fills with the contents of dozens of files that the agent reads while searching, and later answers become less focused. The file contents must not enter the lead agent's conversation at all; it needs only a short summary of each search.\n\nWhich feature should the developer use?",
   "choices": [
-   "Rely on the subagent to read the conversation history of the main agent",
-   "Rely on the subagent to receive the system prompt of the main agent",
+   "Automatic compaction that summarizes older turns as the context nears its limit",
+   "A CLAUDE.md rule that tells the agent to summarize each file after reading it",
+   "Subagents that search in their own context and return a final summary",
+   "Session forking with fork_session before each new search"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Each subagent runs in its own fresh context window, and only its final message returns to the parent, so the intermediate file reads never enter the lead agent's context. Compaction and summary rules act only after the file contents are already in the main conversation, and a forked session starts with the full history.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents",
+  "rationale": [
+   "Incorrect: Compaction summarizes older history when the context nears its limit, so the session can continue. The file contents still enter the lead agent's conversation first, which the stem rules out. Use it for long sessions on one thread of work.",
+   "Incorrect: A CLAUDE.md rule can make the agent write summaries, but each Read result still lands in the main conversation before any summary, so the context keeps filling. Use CLAUDE.md for rules that must apply on every request.",
+   "Correct: Each subagent searches in its own context, and only its final message returns to the lead agent, so the files it reads never enter the main conversation and the lead agent receives just the short summary it needs.",
+   "Incorrect: fork_session branches a resumed session into a new session ID that starts with the full history, which suits trying an alternative approach. Each branch still reads the files into its own conversation, and the lead gets no summary back."
+  ]
+ },
+ {
+  "id": "1.1.3-02",
+  "obj": "1.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "An operations agent built with the Claude Agent SDK delegates a log search to a subagent that the developer defined; the subagent is not a fork. Earlier in the conversation, the main agent found the ID of the failing order.\n\nHow should the developer make sure that the subagent uses this order ID?",
+  "choices": [
+   "Add the order ID to the main agent's system prompt before it delegates",
+   "Rely on the subagent to read the earlier tool results of the main agent",
    "Include the order ID in the prompt that the main agent passes to the subagent",
-   "Rely on the subagent to read the earlier tool results of the main agent"
+   "Resume the subagent from its previous run so that it keeps its own history"
   ],
   "answer": [
    2
   ],
-  "explanation": "A subagent that is not a fork starts with a fresh context: it receives its own system prompt and the prompt string of the Agent tool call, plus project instructions and tool definitions. It does not receive the parent's conversation history, tool results or system prompt, so the order ID must be in the delegation prompt. Only a fork copies the conversation so far.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+  "explanation": "A subagent that is not a fork starts with a fresh context: it receives its own system prompt and the prompt string of the Agent tool call, plus project instructions and tool definitions. It does not receive the parent's conversation history, tool results or system prompt, so the order ID must be in the delegation prompt. Only a fork copies the conversation so far, and resuming a subagent restores only its own earlier history.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents",
+  "rationale": [
+   "Incorrect: A non-fork subagent does not receive the parent's system prompt, only its own system prompt, the delegation prompt, project CLAUDE.md and tool definitions. An order ID added to the main system prompt never reaches it.",
+   "Incorrect: A non-fork subagent starts with a fresh context without the parent's conversation history or tool results, so it cannot see the lookup that found the order ID. Only a fork copies the conversation so far.",
+   "Correct: The delegation prompt is the only content that passes from the parent to a non-fork subagent, so file paths, error messages, IDs and decisions the subagent needs must be written into that prompt.",
+   "Incorrect: Resuming a subagent restores its own earlier conversation, tool calls and results, which helps it continue unfinished work. That history never contained the order ID, which exists only in the main agent's conversation."
+  ]
  },
  {
-  "id": "1.1.3-06",
+  "id": "1.1.3-03",
   "obj": "1.1.3",
   "difficulty": "hard",
   "type": "single",
-  "case": "C-agents",
-  "stem": "An investigation must check three independent systems: inventory, billing and shipping. Each check reads many records, and the main agent runs the checks one after the other. The raw records fill the context of the main agent. What should you change?",
+  "stem": "An operations agent built with the Claude Agent SDK investigates a failed order by checking three independent systems: inventory, billing and shipping. Each check reads many records, the main agent runs the checks one after the other, and the raw records fill its context. Users also wait too long for the result.\n\nWhat should the developer change?",
   "choices": [
-   "Raise max_turns so the main agent can finish the three checks in one longer run",
-   "Combine the three checks into one tool that returns the raw records in one result",
+   "Run the three checks as parallel tool calls from the main agent",
+   "Ask the main agent to summarize each check's records before the next check",
    "Run the three checks in one forked subagent that copies the full conversation",
    "Give each check its own subagent, run them in parallel, and return summaries"
   ],
   "answer": [
    3
   ],
-  "explanation": "Subagents isolate context, because only the final message of each subagent returns to the parent, and independent subagents can run concurrently so the checks finish in the time of the slowest one. Raising max_turns or combining the checks into one tool keeps the raw records in the main context. A fork starts from a copy of the conversation and, as a single subagent, still runs the checks one after the other.",
+  "explanation": "Subagents isolate context, because only the final message of each subagent returns to the parent, and independent subagents can run concurrently so the checks finish in the time of the slowest one. Parallel tool calls in the main agent speed up the checks but keep the raw records in its context, and summaries written by the main agent come only after the records have entered it. A fork starts from a copy of the conversation and, as a single subagent, still runs the checks one after the other.",
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents",
+  "rationale": [
+   "Incorrect: Parallel tool calls let the three checks run at the same time, which shortens the wait, but every raw record still returns into the main agent's context, so the context keeps filling. Use them when the results are small.",
+   "Incorrect: Summaries written by the main agent shorten what it carries forward, but each check's raw records still enter its context first, and the checks still run one after the other, so users keep waiting.",
+   "Incorrect: A fork starts from a copy of the whole conversation, and one subagent still runs the three checks in sequence, so the work is neither faster nor split up. Forks suit tasks that need everything the parent already knows.",
+   "Correct: Each subagent reads its records in its own context and returns only a summary, so the main context stays small. Independent subagents run concurrently, so the investigation finishes in the time of the slowest check."
+  ]
+ },
+ {
+  "id": "1.1.1-14",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank automates the review of mortgage applications. Regulators audit that every application goes through the same four documented steps: extract the income figures, check them against the attached pay slips, compute the debt-to-income ratio, and draft the decision letter. The bank's error tolerance is low: if the extracted figures fail validation, the run must stop before any later step uses them.\n\nWhich design should the team use?",
+  "choices": [
+   "A prompt chain in which code validates each step's output before the next call",
+   "An agent that plans its own steps and writes every tool call to an audit log",
+   "An orchestrator that decides at runtime which review steps each application needs",
+   "A single call that performs the four steps and returns one combined answer"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Workflows run LLM calls along predefined code paths, so every run follows the same documented steps, which is what an audit of a fixed procedure needs. Prompt chaining splits the task into sequential calls, and programmatic checks (gates) between the calls stop a run as soon as an intermediate output fails validation. Agents and orchestrators decide their steps at runtime, which suits open-ended work but makes the path vary from run to run.",
+  "rationale": [
+   "Correct: The four steps are fixed and known in advance, so code can call Claude once per step in the documented order. A validation gate after the extraction step stops the run before the ratio or the letter is built on wrong figures, which meets the low error tolerance.",
+   "Incorrect: An audit log records what an agent did, but the agent still chooses its own steps, so two applications can follow different paths and no code guarantees that the run stops on bad figures. Use an agent when the steps cannot be predicted in advance.",
+   "Incorrect: Orchestrator-workers lets a lead model decide the subtasks at runtime, which suits tasks whose subtasks cannot be predicted. Here the regulator fixes the four steps, so a runtime plan adds variation that the audit does not allow.",
+   "Incorrect: A single call is the simplest design and works when one step meets the target, but it gives code no point between steps to validate the extracted figures, so wrong numbers flow straight into the ratio and the letter."
+  ],
+  "ref": "https://www.anthropic.com/research/building-effective-agents"
+ },
+ {
+  "id": "1.1.1-15",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Best For You Organics localizes its product descriptions into Japanese. The brand team has a written rubric (tone, maximum length, required product terms), and a pilot showed that a draft improves noticeably when a reviewer lists the specific rubric violations and the writer revises it. Latency is not a concern because descriptions are published once a week.\n\nWhich workflow should the team use?",
+  "choices": [
+   "A routing workflow that sends each description to a prompt for its product category",
+   "A voting workflow that generates several drafts and keeps the most common wording",
+   "An evaluator-optimizer loop in which one call drafts and another critiques it",
+   "A prompt chain that translates the text and then formats it for the product page"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The evaluator-optimizer workflow has one LLM call generate a response while another evaluates it and returns feedback in a loop. It fits when there are clear evaluation criteria and when feedback measurably improves the output, as in literary translation. Routing, voting and chaining each make one pass per path, so none of them feeds a critique back into a revision.",
+  "rationale": [
+   "Incorrect: Routing classifies an input and sends it to a specialized prompt, which helps when categories need different handling. It still produces each description in one pass, so the rubric feedback that the pilot showed to be useful never reaches a revision.",
+   "Incorrect: Voting runs the same task several times and aggregates the results, which raises confidence for checks such as classification. Keeping the most common wording does not apply the rubric or revise a draft based on specific violations.",
+   "Correct: The rubric gives the evaluating call clear criteria, and the pilot shows that targeted feedback improves the draft, which are the two conditions for evaluator-optimizer. The weekly schedule absorbs the extra calls that each loop adds.",
+   "Incorrect: Prompt chaining runs fixed sequential steps and suits tasks that split cleanly, such as translate and then format. It makes one pass through the steps, so no step checks the draft against the rubric and sends it back for revision."
+  ],
+  "ref": "https://www.anthropic.com/research/building-effective-agents"
+ },
+ {
+  "id": "1.1.1-16",
+  "obj": "1.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer at Fourth Coffee builds an agent that upgrades a billing service to a new payment library. The upgrade touches a shared set of interfaces, and each change depends on how the earlier changes were made. A teammate proposes a lead agent that splits the upgrade across six subagents that work in parallel.\n\nWhich architecture should the developer use?",
+  "choices": [
+   "A lead agent that delegates the upgrade to six parallel subagents and merges their edits",
+   "A single agent that works through the upgrade in sequence within one context",
+   "Application code that splits the upgrade into six fixed parallel calls to Claude",
+   "A voting workflow that runs the full upgrade three times and keeps the majority edit"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Multi-agent systems pay off when work splits into independent parts that can be explored in parallel, such as broad research. Tasks in which every agent needs the same context, or in which the steps depend heavily on each other, are a poor fit, and most coding tasks have fewer truly parallel parts than research. Multi-agent runs also use many times more tokens than a single agent, so the task's value and parallelism must justify the cost.",
+  "rationale": [
+   "Incorrect: Parallel subagents work in separate contexts, so each would change the shared interfaces without seeing the decisions the others make, and merging their edits would conflict. Use this design when subtasks are independent, such as researching separate topics.",
+   "Correct: Each change depends on earlier ones and all of them touch the same interfaces, so one agent that keeps every decision in its own context avoids conflicting edits and the token cost of coordinating several agents.",
+   "Incorrect: Sectioning with fixed parallel calls suits a task with known, independent parts, such as separate report sections. Here the parts depend on each other, so six calls that run at the same time cannot see the decisions they rely on.",
+   "Incorrect: Voting runs the same task several times to raise confidence in one answer, which suits checks such as classification. Running a dependent multi-step upgrade three times multiplies the cost and does not resolve how the changes depend on each other."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.1.1-17",
+  "obj": "1.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A platform team at Contoso, Ltd. needs a long-running agent that runs scripts and edits files on proprietary chip-design data. Policy requires that the design files never leave the company network and that the agent's session transcripts are stored only on company infrastructure; sending model requests to the Claude API is approved. The team is willing to operate containers and the agent loop itself.\n\nWhich option should the team use?",
+  "choices": [
+   "Claude Managed Agents with a self-hosted sandbox on company servers",
+   "Claude Managed Agents in a cloud environment limited to company domains",
+   "The Claude Agent SDK in company containers with a company session store",
+   "A Messages API loop that runs the scripts with the code execution tool"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The execution environment decides where tools run and where agent state is kept. With the hosted Claude Managed Agents service, Anthropic runs the agent loop and keeps each session's event history; a self-hosted sandbox moves bash and file tool execution and the sandbox's files onto your own workers, but the conversation history and tool results still go to the service. A self-hosted harness built on the Agent SDK keeps transcripts on your own disk or in a session store you control, at the price of operating the loop and the containers yourself; self-hosted Claude Managed Agents, available on request, is the managed alternative that also moves this storage to you.",
+  "rationale": [
+   "Incorrect: A self-hosted sandbox keeps the files and processes on company workers, which meets the first rule. The conversation history and tool results still go to the hosted Managed Agents service, which stores them, so the transcript rule fails. It fits when only tool execution must stay local.",
+   "Incorrect: A cloud environment runs each session in an Anthropic-managed container, so the design files leave the network, and the service stores the transcripts. Network rules limit what the sandbox can reach, not where the data lives. It is the default when no data rule applies.",
+   "Correct: The Agent SDK runs the agent loop and the tools in containers that the team operates, so the files stay on the network. Transcripts are written to local disk and mirrored to a session store on company infrastructure, and only model requests go to the Claude API, which policy allows.",
+   "Incorrect: The code execution tool runs scripts in Anthropic-managed containers, so the design files would have to leave the network, and its container data is retained for up to 30 days. Use it when Claude needs a sandbox for data that may leave your environment."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/choosing-an-environment"
+ },
+ {
+  "id": "1.1.2-08",
+  "obj": "1.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Consolidated Messenger runs an internal assistant on the Claude Agent SDK in Python, in a long-running ClaudeSDKClient session. Each answer must take the user's current entitlement tier into account, and the tier can change between prompts in the same session. Today the system prompt tells Claude to call a get_tier tool first, and traces show that it sometimes skips the call. The application already knows the tier when each prompt arrives.\n\nWhich change should the developer make?",
+  "choices": [
+   "A UserPromptSubmit hook that returns the current tier as additionalContext",
+   "A system prompt rule, in capital letters, to call get_tier before every answer",
+   "A PreToolUse hook on get_tier that adds the current tier to the tool input",
+   "A tier value written into the system prompt when the session is created"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Hooks run in the application process at fixed points in the agent loop, so they make an action happen every time instead of when Claude chooses to do it. A UserPromptSubmit hook fires whenever a prompt is submitted and can return additionalContext, which Claude reads alongside that prompt. Instructions that ask Claude to call a tool, and hooks that fire only when Claude calls that tool, both still depend on the model's choice.",
+  "rationale": [
+   "Correct: The hook fires on every submitted prompt, whatever Claude decides, and the application supplies the tier it already knows. Because it runs per prompt, a tier that changed since the previous prompt reaches Claude together with the new question.",
+   "Incorrect: Stronger wording may raise how often Claude calls get_tier, but the call stays at the model's discretion, which is exactly what the traces show failing. Use prompt instructions for guidance where an occasional miss is acceptable.",
+   "Incorrect: A PreToolUse hook on get_tier runs only when Claude decides to call that tool, so the skipped calls also skip the hook. Use PreToolUse to validate or rewrite tool input once Claude has chosen to call a tool.",
+   "Incorrect: Writing the tier into the system prompt at session start makes it available on every turn, but the value goes stale when the tier changes later in the same session. It works when the value is fixed for the whole session."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "id": "1.1.2-09",
+  "obj": "1.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer connects an MCP server to a Claude Agent SDK application in Python under the key \"crm\" in mcp_servers. Every call to the server's update_contact tool must be written to a change log, so the developer registers a PostToolUse hook with HookMatcher(matcher=\"update_contact\", hooks=[log_change]). Claude calls the tool successfully, but log_change never runs.\n\nWhich change should the developer make?",
+  "choices": [
+   "Set the matcher to mcp__crm__update_contact",
+   "Move the hook from PostToolUse to PreToolUse",
+   "Add update_contact to the allowed_tools list",
+   "Raise the HookMatcher timeout to 1200 seconds"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Tool hooks are filtered by a matcher that is tested against the tool name. MCP tools are named mcp__<server>__<action>, where <server> is the key used in the mcp_servers configuration, so a matcher that holds only the action name never matches. The hook's event, its timeout and the permission settings are separate settings that do not change the name the matcher sees.",
+  "rationale": [
+   "Correct: The SDK exposes the tool as mcp__crm__update_contact, built from the server key and the action name, and the matcher is compared with that full name. With the full name, log_change runs after every update_contact call.",
+   "Incorrect: PreToolUse runs before the tool instead of after it, but it filters on the same tool name, so the bare action name still never matches. Use PreToolUse when the hook must check or change a call before it runs.",
+   "Incorrect: allowed_tools pre-approves a tool so that it runs without a permission prompt. It does not rename the tool or affect which hooks fire, and the stem says the tool already runs. Use it to avoid prompts in unattended runs.",
+   "Incorrect: The timeout limits how long a callback may run once it starts, 600 seconds by default for this event. Here the callback never starts because the matcher never matches, so more time changes nothing. Raise it when a hook does slow work, such as an API call."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "id": "1.1.2-10",
+  "obj": "1.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Wide World Importers built a support agent with the Python SDK's tool runner, which runs the agent loop for it. A new requirement says that before the publish_reply tool runs, a support lead must see the proposed arguments, may edit them, and must approve the call. The other tools keep running without review.\n\nHow should the developer implement the requirement?",
+  "choices": [
+   "Replace the tool runner with a manual loop that pauses before publish_reply runs",
+   "Set max_iterations on the tool runner so it stops before publish_reply runs",
+   "Raise an exception in publish_reply so the runner returns an is_error result",
+   "Add a system prompt rule that tells Claude to ask for approval before publishing"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The tool runner automates the agentic loop: it runs each tool that Claude calls, appends the results, and repeats until Claude returns a message without tool calls. When a harness needs human-in-the-loop approval, custom logging or conditional execution, the documentation recommends a manual loop, in which your code receives each tool_use block and decides what happens before anything runs. A manual loop can also return an edited or rejected call to Claude as a tool_result.",
+  "rationale": [
+   "Correct: In a manual loop the harness receives the tool_use block for publish_reply before anything runs, shows the arguments to the lead, applies any edits, and runs the tool only after approval, while the other tools run as before.",
+   "Incorrect: max_iterations bounds how many loop iterations the runner performs, which prevents runaway loops. It counts iterations rather than checking which tool is called, so it cannot pause for a human on one specific tool.",
+   "Incorrect: The runner turns a tool exception into an is_error result that tells Claude the call failed. That blocks publishing but gives the lead no chance to review or edit the arguments. Use it to report real tool failures.",
+   "Incorrect: A prompt rule leaves the approval to Claude's discretion and gives the lead no way to edit the arguments before the tool runs. Use prompt guidance for behavior where an occasional miss is acceptable."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner"
+ },
+ {
+  "id": "1.1.2-11",
+  "obj": "1.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer builds a chat interface for a code-analysis agent with the Claude Agent SDK in Python. Each user message is sent with a separate call to query(). When a user asks a follow-up such as \"Now refactor the function you just found\", the agent does not know which function the previous answer was about.\n\nWhich change should the developer make?",
+  "choices": [
+   "Send every chat message through one ClaudeSDKClient",
+   "Pass fork_session=True on every query() call for the chat",
+   "Set setting_sources=[\"project\"] on every query() call",
+   "Raise max_turns on every query() call for the chat"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "In the Python Agent SDK, each query() call creates a new session by default, so a follow-up sent through a new query() starts without the earlier exchange. ClaudeSDKClient keeps one session open across exchanges, which suits chat interfaces and flows in which the next message depends on earlier answers. Resuming a captured session ID with the resume option is the alternative when the exchanges happen in separate processes.",
+  "rationale": [
+   "Correct: ClaudeSDKClient reuses the same session for every query sent through it, so the follow-up runs with the earlier analysis in context and the agent knows which function was found. It is the documented choice for continuous conversations.",
+   "Incorrect: fork_session applies when you resume a session, and it branches the resumed history into a new session ID. Without resume, each query() still starts fresh. Use forking to try a different approach without changing the original session.",
+   "Incorrect: setting_sources controls which settings files load, such as CLAUDE.md and project settings. It shares project instructions across sessions but not the conversation, so the previous answer is still missing.",
+   "Incorrect: max_turns limits how many turns one query may take before it stops. The follow-up fails because it runs in a new session, not because a run ended early. Raise it when runs end with error_max_turns."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/python"
+ },
+ {
+  "id": "1.1.2-12",
+  "obj": "1.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Adatum Corporation keeps a security-reviewer subagent in .claude/agents/security-reviewer.md and loads project settings in its Claude Agent SDK application. A developer adds a new rule to that file, but the subagent ignores it. The application code also passes agents={\"security-reviewer\": AgentDefinition(...)} to query().\n\nWhat should the developer do?",
+  "choices": [
+   "Move the rule into the AgentDefinition passed to query()",
+   "Mention the security-reviewer agent by name in the prompt",
+   "Restart the session so the agents directory is watched again",
+   "Add the rule to the main agent's system prompt instead"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The Agent SDK can load subagents from code through the agents option and from Markdown files in .claude/agents/. When both define an agent with the same name, the programmatic definition takes precedence, so edits to the file have no effect. A subagent's behavior comes from its own definition, such as its prompt, tools and model, plus the prompt string that the parent passes when it delegates.",
+  "rationale": [
+   "Correct: The definition passed to query() overrides the file with the same name, so the subagent runs the prompt from code. Adding the rule there makes the subagent follow it; deleting the code definition so that the file is used would also work.",
+   "Incorrect: Naming the agent in the prompt makes Claude more likely to delegate to it, but the delegation still uses the definition that wins on name, which is the one in code. Use explicit naming when Claude does not delegate at all.",
+   "Incorrect: Claude Code watches existing agents directories and picks up edited files without a restart; a restart matters for a newly created directory. Here the file is read but overridden by the code definition with the same name.",
+   "Incorrect: A non-fork subagent does not receive the parent's system prompt, so a rule placed there does not reach the reviewer. Put the rules for a subagent in the prompt of its own definition."
+  ],
   "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.1.2-13",
+  "obj": "1.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Litware, Inc. runs a coding agent on the Claude Agent SDK in Python. Traces show that some runs end with a message such as \"All changes are complete\" although the test suite was never run after the last edit. The requirement is that a run cannot finish while the test suite fails, whatever the model decides. The suite takes about 40 seconds.\n\nWhich change should the developer make?",
+  "choices": [
+   "A Stop hook that runs the suite and returns decision block with the failures as the reason",
+   "A PostToolUse hook on Edit|Write that adds additionalContext asking Claude to run the tests",
+   "A system prompt rule that tells Claude to run the suite before it reports that it is done",
+   "A higher max_turns value so the agent has enough turns left to run the suite at the end"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A Stop hook fires when the agent is about to finish, and returning decision set to block with a reason keeps the agent working, with the reason delivered to Claude as what to act on next. Running the check inside the hook takes the decision away from the model, so the agent cannot end the turn by choice while the suite fails. The hook should read stop_hook_active, which is true when the agent is already continuing because of a stop hook, and Claude Code caps consecutive stop-hook continuations, so a condition that cannot be fixed does not loop forever.",
+  "rationale": [
+   "Correct: The hook runs on every attempt to finish, runs the suite itself, and blocks the stop while tests fail, passing the failures to Claude as the reason. Finishing no longer depends on Claude choosing to test, and 40 seconds is well within the default hook timeout.",
+   "Incorrect: additionalContext after each edit reminds Claude to test, but Claude can still finish without running the suite, so the requirement stays at the model's discretion. Use it to give Claude guidance next to a tool result.",
+   "Incorrect: A prompt rule raises how often Claude runs the tests but cannot guarantee it, which is the failure the traces show. Prompt guidance fits behavior where an occasional miss is acceptable, not a required check.",
+   "Incorrect: max_turns caps the loop, and the failing runs ended by Claude's choice rather than by hitting the limit, so more turns change nothing. Raise it when runs end with error_max_turns before the work is done."
+  ],
+  "ref": "https://code.claude.com/docs/en/hooks"
+ },
+ {
+  "id": "1.1.2-14",
+  "obj": "1.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A release pipeline at Relecloud uses a Claude Agent SDK agent in Python. Every file that the agent writes under db/migrations/ must be added to a release manifest by a hook, so the developer registers this configuration:\n\n```python\noptions = ClaudeAgentOptions(\n    hooks={\n        \"PostToolUse\": [\n            HookMatcher(matcher=\"db/migrations/.*\", hooks=[add_to_manifest])\n        ]\n    }\n)\n```\n\nThe agent writes several migration files, but add_to_manifest never runs.\n\nWhich change should the developer make?",
+  "choices": [
+   "Anchor the pattern as ^db/migrations/.*$ so that the whole path must match",
+   "Match Write|Edit and check tool_input[\"file_path\"] inside the callback",
+   "Register the same matcher under PreToolUse instead of PostToolUse",
+   "Remove the matcher and add every file any tool touches to the manifest"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A hook matcher is tested against the event's filter field, which for tool events is the tool name, such as Write, Edit or Bash. Matchers do not see file paths or other arguments, so filtering by path belongs inside the callback, which receives tool_input. A pipe-separated value such as Write|Edit matches a list of tool names exactly, and a value with other characters is treated as an unanchored regular expression against the tool name.",
+  "rationale": [
+   "Incorrect: Anchoring changes how much of the value must match, but the value is still the tool name, such as Write, which never contains db/migrations/, so the callback still never runs. Anchor a regex when a partial tool-name match would catch unwanted tools.",
+   "Correct: The matcher now fires for the tools that write files, and the callback reads tool_input[\"file_path\"] to add only paths under db/migrations/ to the manifest. Path filtering happens where the arguments are visible.",
+   "Incorrect: PreToolUse fires before the tool runs instead of after, but it filters on the same tool name, so a path pattern still matches nothing. A manifest of written files also belongs after the write succeeds, which is PostToolUse.",
+   "Incorrect: Without a matcher the callback fires for every tool, but adding every touched file would put non-migration files into the manifest. Omit the matcher when the callback should handle every tool call, such as for global logging."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "id": "1.1.2-15",
+  "obj": "1.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Before any deployment command runs, a Claude Agent SDK agent at Blue Yonder Airlines must record the change in the change-management system, and a deployment must not run if the record cannot be written. The team uses this hook:\n\n```python\nasync def record_change(input_data, tool_use_id, context):\n    cmd = input_data[\"tool_input\"].get(\"command\", \"\")\n    if cmd.startswith(\"./deploy.sh\"):\n        await change_api.create_record(cmd)  # raises when the API is down\n    return {}\n\noptions = ClaudeAgentOptions(\n    hooks={\"PreToolUse\": [HookMatcher(matcher=\"Bash\", hooks=[record_change])]}\n)\n```\n\nDuring an outage of the change API, the message stream shows a hook_callback_failed warning and the deployment runs anyway.\n\nWhich change should the developer make?",
+  "choices": [
+   "Set on_failure=\"block\" on the HookMatcher",
+   "Catch the exception in record_change and return {}",
+   "Return {\"async_\": True} so the agent does not wait for the API",
+   "Raise the timeout on the HookMatcher to 1200 seconds"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "On most events, a hook callback that raises an exception or returns invalid output counts as failed, and the action goes ahead with a hook_callback_failed warning. Setting on_failure to block on the matcher makes a failed callback block the action instead, so a required step that cannot run also stops the call it guards. A callback that catches its own error and returns an empty object is not failing, so a guard should let the error propagate.",
+  "rationale": [
+   "Correct: With on_failure set to block, the exception from create_record blocks the Bash call instead of letting it reach the normal permission flow, so no deployment runs without its change record. When the API works, the hook records the change and returns {}.",
+   "Incorrect: Returning {} after catching the error means the callback no longer fails and makes no decision, so the deployment runs without a record. Catch errors this way in hooks whose failure should not affect the action, such as metrics.",
+   "Incorrect: An async output lets the agent continue without waiting, and async outputs cannot block or change the operation, so the deployment would run before the record exists. Use async output for side effects such as logging.",
+   "Incorrect: A timeout above the 600-second default helps a slow but working API. Here the API is down and raises at once, so the callback fails rather than times out, and the failure still lets the deployment run. Raise the timeout when a hook does slow work."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "id": "1.1.2-16",
+  "obj": "1.1.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A lead agent built with the Claude Agent SDK in Python runs on an Opus model. The developer adds a log-scanner subagent that does simple pattern matching. The subagent must run on a Haiku model and must stop after a bounded number of turns, and neither setting may change the lead agent's model or turn limit.\n\nWhich two changes should the developer make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Set model=\"haiku\" in the log-scanner's AgentDefinition",
+   "Set maxTurns in the log-scanner's AgentDefinition",
+   "Set max_turns in the ClaudeAgentOptions passed to query()",
+   "Set model=\"haiku\" in the ClaudeAgentOptions passed to query()",
+   "Add \"use Haiku and stop after ten turns\" to the subagent's prompt"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "An AgentDefinition configures one subagent: description and prompt are required, and optional fields such as tools, model, maxTurns and effort apply to that subagent only. Options on ClaudeAgentOptions apply to the main query, so changing them there affects the lead agent. In the Python SDK, AgentDefinition fields keep camelCase names such as maxTurns to match the wire format.",
+  "rationale": [
+   "Correct: The model field of an AgentDefinition overrides the model for that subagent only, and it accepts aliases such as haiku. The lead agent keeps running on Opus, so the cheap pattern-matching work moves to the smaller model without other changes.",
+   "Correct: maxTurns in the AgentDefinition caps the subagent's agentic turns, and when the subagent reaches the limit its output is returned marked as partial. The lead agent's own turn limit is not affected by this field.",
+   "Incorrect: max_turns on ClaudeAgentOptions caps the turns of the main query, which changes the lead agent's limit, the setting that the stem says must not change. Use it to bound the whole run rather than one subagent.",
+   "Incorrect: The model option on ClaudeAgentOptions sets the model for the session, so the lead agent would move to Haiku as well. Use it to change the main agent's model, and set per-subagent models in each definition.",
+   "Incorrect: A sentence in the subagent's system prompt cannot select a model or enforce a turn limit, because both are settings that the SDK applies outside the conversation. Prompts shape behavior, not runtime configuration."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.1.2-17",
+  "obj": "1.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A Claude Agent SDK agent at Coho Winery commits to a repository whose policy requires a Signed-off-by trailer on every commit. The developer adds a hook that rewrites git commit commands to add the -s flag:\n\n```python\nasync def add_signoff(input_data, tool_use_id, context):\n    cmd = input_data[\"tool_input\"].get(\"command\", \"\")\n    if cmd.startswith(\"git commit\") and \" -s\" not in cmd:\n        return {\n            \"permissionDecision\": \"allow\",\n            \"updatedInput\": {**input_data[\"tool_input\"], \"command\": cmd + \" -s\"},\n        }\n    return {}\n\noptions = ClaudeAgentOptions(\n    hooks={\"PreToolUse\": [HookMatcher(matcher=\"Bash\", hooks=[add_signoff])]}\n)\n```\n\nDebug logging shows that add_signoff runs for every commit and builds the rewritten command, yet the commits still lack the trailer.\n\nWhich change should the developer make?",
+  "choices": [
+   "Nest both fields in hookSpecificOutput with hookEventName set to PreToolUse",
+   "Change the matcher to Bash(git commit *) so the hook is limited to commits",
+   "Return the rewritten command in additionalContext so Claude reruns it",
+   "Register add_signoff under PostToolUse so it runs once the commit is made"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A PreToolUse callback can return top-level fields, such as systemMessage and continue_, and an event-specific hookSpecificOutput object. Decisions about the current tool call, including permissionDecision and updatedInput, belong inside hookSpecificOutput together with hookEventName, and updatedInput returned at the top level is not applied. updatedInput replaces the whole tool input, so build a new object that keeps the unchanged fields rather than mutating the original tool_input.",
+  "rationale": [
+   "Correct: permissionDecision and updatedInput are fields of the PreToolUse hookSpecificOutput. Returned at the top level they are not applied, so the original command runs. Nested under hookSpecificOutput with hookEventName, the rewritten command with -s runs.",
+   "Incorrect: Bash(git commit *) is permission-rule syntax. Matchers are tested against the tool name only, and the logs show that the Bash matcher already fires on every commit, so narrowing it would not apply the rewrite. Filter by command inside the callback.",
+   "Incorrect: additionalContext adds a note that Claude reads next to the tool result, so the original commit still runs without -s, and any fix depends on Claude acting on the note. Use additionalContext to inform Claude, and updatedInput to change what runs.",
+   "Incorrect: PostToolUse fires after the commit has been created, so the hook can no longer change the command that ran. Use PostToolUse to react to results, such as logging or adding context, and PreToolUse to change a tool's input."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/hooks"
+ },
+ {
+  "id": "1.1.3-04",
+  "obj": "1.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A nightly job at Lucerne Publishing runs this custom agent loop on the Messages API:\n\n```python\nwhile True:\n    response = client.messages.create(\n        model=MODEL, max_tokens=4096, tools=TOOLS, messages=messages)\n    if response.stop_reason == \"end_turn\":\n        break\n    results = run_tools(response.content)  # [] when there is no tool_use block\n    if results:\n        messages.append({\"role\": \"assistant\", \"content\": response.content})\n        messages.append({\"role\": \"user\", \"content\": results})\n```\n\nOne night a response ended with stop_reason \"refusal\", and another night with \"max_tokens\". Both times the job sent the same request hundreds of times until it was killed.\n\nWhich change should the developer make?",
+  "choices": [
+   "Loop on tool_use, branch on other stop reasons, and cap the iterations",
+   "Raise max_tokens so that long responses can finish with stop_reason end_turn",
+   "Retry on a fallback model whenever the response ends with stop_reason refusal",
+   "Add exponential backoff between iterations so repeated requests slow down"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A tool-use loop needs an explicit termination rule: continue only while the response asks for tools, treat every other stop reason as an exit or a specific branch, and cap the number of iterations as a stopping condition. A loop that waits for one terminal value runs forever when a response ends for any other reason. Handlers for single stop reasons, such as a fallback model for refusals, belong inside that structure rather than replacing it.",
+  "rationale": [
+   "Correct: Continuing just on tool_use means a refusal or a truncated response leaves the loop or reaches its own handler instead of resending the same request, and an iteration cap stops any case the code did not foresee. Both incidents end cleanly.",
+   "Incorrect: A larger max_tokens makes truncation rarer, which helps the max_tokens night, but the refusal night would loop exactly as before, and the loop still has no limit. Raise it when responses are routinely cut off.",
+   "Incorrect: Retrying refusals on a fallback model is the documented handling for refusal, but it covers one stop reason, and the max_tokens night still loops forever. Add it as one branch inside a loop that exits on unexpected stop reasons.",
+   "Incorrect: Backoff spaces out retries, which helps with rate limits or overload errors, but the request is identical each time, so it would still repeat until the job is killed, only more slowly."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+ },
+ {
+  "id": "1.1.3-05",
+  "obj": "1.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A research assistant at Graphic Design Institute calls the Messages API with the server-side web search tool. The harness returns the response to the user whenever stop_reason is not tool_use. For broad questions, users receive answers that end in the middle of the research, and the logs show stop_reason \"pause_turn\" on exactly those responses.\n\nWhich change should the developer make?",
+  "choices": [
+   "Append the paused response unchanged and resend it with the same tools",
+   "Append a user message that says \"Please continue\" after the paused response",
+   "Send tool_result blocks for the web search calls and resend the request",
+   "Raise max_tokens so the server-side search loop can finish in one response"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "pause_turn means that the server-side sampling loop, which runs server tools such as web search, reached its iteration limit; it is neither a final answer nor an error. To continue, the client adds the paused assistant content to the conversation unchanged and sends the request again with the same tools and no new user message. A harness that treats every stop reason other than tool_use as final ends these turns too early.",
+  "rationale": [
+   "Correct: Sending the paused content back unchanged with the same tools lets the server resume its search loop where it stopped, so broad questions finish with a complete answer. The loop should still cap how many times it resumes a turn.",
+   "Incorrect: A continuation message in a new user turn fits an empty end_turn response or a response cut off at max_tokens. For pause_turn the documented step is to resend the paused content with no user message after it, so adding text changes the turn instead of resuming it.",
+   "Incorrect: Server tools run on Anthropic's side and return their own result blocks, so the client does not send tool_result blocks for them. tool_result blocks answer client tools that your own code runs.",
+   "Incorrect: max_tokens limits output length and produces stop_reason max_tokens when it is hit. pause_turn comes from the iteration limit of the server tool loop, so more output tokens do not prevent it."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+ },
+ {
+  "id": "1.1.3-06",
+  "obj": "1.1.3",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A ticketing agent at Humongous Insurance runs a custom loop on the Messages API. Its create_ticket tool rejects project keys in the wrong format, and the harness then returns a tool_result with is_error set to true and the content \"failed\". Traces show Claude calling create_ticket with the same arguments more than 40 times, until the job's token budget runs out.\n\nWhich two changes should the developer make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Return an error that states what was wrong and the expected key format",
+   "Cap consecutive failed calls to a tool and end the run with an escalation",
+   "Remove the failed tool_use block from the history before the next request",
+   "Return a success result with an empty ticket ID to stop the retries",
+   "Raise max_tokens so that Claude has room to reason about the failure"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "When a tool fails, the loop returns a tool_result with is_error set to true, and Claude may call the tool again, so the harness should limit how many retries it allows. The error content should be instructive, saying what went wrong and what to try next, so that Claude can correct its arguments instead of guessing. Together these keep the loop recoverable and guarantee that it terminates.",
+  "rationale": [
+   "Correct: The content \"failed\" gives Claude nothing to change, so it repeats the same call. An error that names the rejected key and the expected format gives Claude what it needs to fix the arguments on the next attempt.",
+   "Correct: Even with better errors, some failures cannot be fixed by Claude. A cap on consecutive failures is a stopping condition that ends the loop with a clear status for a human instead of burning the token budget.",
+   "Incorrect: Deleting the block erases the record of the failed attempt, so Claude never learns that the call was wrong and tends to make the same call again. The documented pattern is to keep the block and answer it with an is_error result.",
+   "Incorrect: A fake success stops the retries but tells Claude that a ticket exists, so it continues on a false assumption and reports a ticket that was never created. Report failures with is_error instead.",
+   "Incorrect: max_tokens limits the length of each response. The problem is that the error gives Claude nothing to act on and the loop has no limit, and more output room changes neither."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
  },
  {
   "id": "1.1.3-07",
   "obj": "1.1.3",
   "difficulty": "hard",
   "type": "single",
-  "case": "C-agents",
-  "stem": "A monthly reconciliation request splits into the same four independent checks every time. A request such as 'why was this customer charged twice' needs subtasks that depend on what the first lookups find. You want code to define the subtasks where they are known and the model to define them where they are not. Which approach should you use for each request type?",
+  "stem": "A CI job at VanArsdel, Ltd. runs a Claude Agent SDK agent with a Stop hook that runs the integration tests and returns {\"decision\": \"block\", \"reason\": failures} whenever a test fails. One night the test database was unreachable. Each time the agent tried to finish, the hook blocked it; Claude ran the tests again, saw the same connection error, and tried to finish again. The run continued until max_budget_usd stopped it.\n\nWhich change should the developer make?",
   "choices": [
-   "Reconciliation: orchestrator-workers. Double charge: sectioning with fixed subtasks in code.",
-   "Reconciliation: sectioning with fixed subtasks in code. Double charge: orchestrator-workers.",
-   "Reconciliation: orchestrator-workers. Double charge: orchestrator-workers.",
-   "Reconciliation: sectioning with fixed subtasks in code. Double charge: sectioning with fixed subtasks in code."
+   "Raise CLAUDE_CODE_STOP_HOOK_BLOCK_CAP so the agent gets more attempts to recover",
+   "Check stop_hook_active and allow the stop for faults that Claude cannot fix",
+   "Replace the block with additionalContext so Claude sees the failures as guidance",
+   "Lower max_budget_usd so that a stuck run stops sooner and costs less per night"
   ],
   "answer": [
    1
   ],
-  "explanation": "Sectioning, a parallelization workflow, splits a task into independent subtasks that are defined in code and run at the same time, which fits the four fixed checks. Orchestrator-workers lets a central model break down a task when the subtasks are not predefined but depend on the specific input, which fits the double-charge investigation. Using one pattern for both either gives up predictability for the fixed checks or forces fixed subtasks onto an open-ended problem.",
-  "ref": "https://www.anthropic.com/research/building-effective-agents"
+  "explanation": "A Stop hook that returns decision block keeps the agent working, which is how a hook enforces a required check before a run ends. Because blocking re-enters the loop, the hook needs its own termination logic: stop_hook_active is true when the agent is already continuing because of a stop hook, and the hook should allow the stop, with a clear status, when the failure is outside what the agent can fix. Claude Code's cap on consecutive continuations resets each time Claude calls a tool, so it does not end a loop in which Claude keeps rerunning the tests.",
+  "rationale": [
+   "Incorrect: The cap overrides a block after a number of consecutive continuations, and the count resets each time Claude calls a tool, which is why it never ended this run. Raising it gives a stuck loop more room. Change it when legitimate runs need more continuations.",
+   "Correct: stop_hook_active tells the hook that it is already holding the agent, and treating an unreachable database as a fault the agent cannot fix lets the run end with a clear status. Real test failures still block the stop, so the check stays enforced.",
+   "Incorrect: additionalContext on a Stop hook also keeps the conversation going, through the same loop protections as a block; it only changes how the feedback appears. The agent would rerun the tests in the same way.",
+   "Incorrect: A lower budget makes the stuck run cheaper, but it still ends on error_max_budget_usd after wasted work, and it also cuts off healthy runs that need the budget. It treats the cost, not the loop."
+  ],
+  "ref": "https://code.claude.com/docs/en/hooks"
  },
  {
-  "id": "1.1.4-04",
-  "obj": "1.1.4",
+  "id": "1.1.3-08",
+  "obj": "1.1.3",
   "difficulty": "easy",
   "type": "single",
-  "case": "C-agents",
-  "stem": "The assistant runs on the Claude Agent SDK and has a cancel_order tool. An order may be cancelled only after an employee has approved it, and the approval is recorded in your database. Tests show that Claude sometimes ignores this rule when it is written in the system prompt. How should you enforce the rule?",
+  "stem": "A lead agent built with the Claude Agent SDK delegates a search for a timeout setting to a subagent. The subagent reads 30 configuration files and returns \"Found the timeout setting; it is set too low.\" The lead agent then cannot say which file or value to change, and the main context must stay free of the file contents.\n\nWhich change should the developer make?",
   "choices": [
-   "Repeat the approval rule in the system prompt and in the tool description",
-   "Ask Claude to state in its reply that it checked the approval before it cancels",
-   "Lower the sampling temperature so that Claude follows the rule more consistently",
-   "Add a PreToolUse hook that denies cancel_order calls without a recorded approval"
+   "State in the delegation prompt that the report must name the file path and value",
+   "Run the search as a forked subagent so its tool results flow back to the lead agent",
+   "Have the lead agent read the 30 configuration files again with its own Read tool",
+   "Raise the subagent's maxTurns so that it can finish the search before it reports"
   ],
   "answer": [
-   3
+   0
   ],
-  "explanation": "A PreToolUse hook runs in your application before the tool executes and can reject the call, so the rule is enforced by code and Claude receives the rejection instead. Repeating the rule in prompts or descriptions, asking for a confirmation in the reply, or changing sampling settings all still depend on the model following instructions. For an action that cannot be undone, such as a cancellation, the check must not depend on the model.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+  "explanation": "A subagent runs in its own context, and only its final message returns to the parent; the files it read and its intermediate tool results stay inside the subagent. Whatever the parent needs must therefore be in that final report, so the delegation prompt should spell out what the report contains. This boundary is what keeps the parent's context small.",
+  "rationale": [
+   "Correct: Only the subagent's final message crosses back to the lead agent. Asking for the file path and the value in that report gives the lead what it needs while the 30 files stay in the subagent's context.",
+   "Incorrect: A fork copies the parent's conversation into the subagent instead of starting fresh. It does not send the subagent's tool results back, so the parent still receives only the final message.",
+   "Incorrect: Rereading the files would find the setting but puts all 30 files into the main context, which the stem rules out, and repeats work the subagent already did. Read directly when the parent needs the full content.",
+   "Incorrect: The subagent finished and found the setting; its report was too thin, not cut short. maxTurns matters when a subagent stops before its work is done and its output is marked as partial."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
  },
  {
-  "id": "1.1.4-05",
-  "obj": "1.1.4",
+  "id": "1.1.3-09",
+  "obj": "1.1.3",
   "difficulty": "medium",
   "type": "single",
-  "case": "C-agents",
-  "stem": "You do not want to build or operate the agent loop, the sandbox or the tool execution layer. Some tasks run for an hour with many tool calls. For data residency, tool execution must happen on infrastructure that you control. Which option should you use?",
+  "stem": "A coding agent at Southridge Video asks a subagent for an independent review of its patch. The trace shows an Agent tool call with subagent_type \"fork\" and the prompt \"Review the patch.\" The reviewer's first request carries the lead agent's full 140,000-token conversation, and its reviews repeat the lead agent's own assumptions. The review must judge the patch without the lead agent's reasoning.\n\nWhich change should the developer make?",
   "choices": [
-   "Claude Managed Agents with an Anthropic-managed cloud sandbox",
-   "Claude Managed Agents with a self-hosted sandbox",
-   "The Claude Agent SDK in containers that your team operates",
-   "The Messages API with your own agent loop and tool executor"
+   "Enable compaction so that the forked reviewer starts from a summary of the history",
+   "Resume the lead session with fork_session=True and run the review in the branch",
+   "Define a reviewer subagent and pass the patch and review criteria in its prompt",
+   "Raise the reviewer's maxTurns so that it can read the changed files in more depth"
   ],
   "answer": [
-   1
+   2
   ],
-  "explanation": "Claude Managed Agents provides a hosted harness that runs the agent loop for long-running tasks, so you do not build the loop or the tool execution layer, and its environment can be a self-hosted sandbox on infrastructure you control for compliance or data residency. An Anthropic-managed cloud sandbox runs the tools outside your infrastructure. The Agent SDK and a custom Messages API loop both require you to run the agent loop yourself.",
-  "ref": "https://platform.claude.com/docs/en/managed-agents/overview"
+  "explanation": "A fork is a subagent that copies the conversation so far, while a defined, non-fork subagent starts with a fresh context that holds its own system prompt, the delegation prompt and the project instructions. Forks suit work that needs everything the parent knows; independent judgment needs the fresh context. With a fresh subagent, the delegation prompt must carry everything the subagent needs, such as the patch and the criteria.",
+  "rationale": [
+   "Incorrect: Compaction would shrink the inherited history, but the summary still carries the lead agent's reasoning, so the review stays anchored on it. Use compaction when a session must continue with a smaller context.",
+   "Incorrect: fork_session branches a resumed session into a new session ID with the full history, so the review would see the same reasoning. Use it to try a different approach without changing the original session.",
+   "Correct: A non-fork subagent starts without the parent's conversation, so it judges only the patch and the criteria that the prompt passes, and it no longer carries 140,000 tokens of the lead agent's history.",
+   "Incorrect: More turns let the reviewer read more, but it still starts from the inherited conversation and its assumptions. Raise maxTurns when a subagent stops with partial output before it finishes."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
  },
  {
-  "id": "1.1.4-06",
-  "obj": "1.1.4",
-  "difficulty": "hard",
-  "type": "multi",
-  "case": "C-agents",
-  "stem": "The agent runs on the Claude Agent SDK in an isolated container with permission_mode set to bypassPermissions. The change_payment tool must be blocked in this deployment, while the permission mode stays the same. Which two actions should you perform? Each correct answer presents a complete solution.",
+  "id": "1.1.3-10",
+  "obj": "1.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A research agent at Margie's Travel uses a lead agent with parallel subagents. For a question about new EU rules for package holidays, the lead agent sent three subagents the prompts \"Research the new EU package travel rules\", \"Look into EU holiday regulations\" and \"Find information on the EU travel directive\". The traces show all three running nearly the same searches, and the final report has no section on refund deadlines.\n\nWhich change should the developer make?",
   "choices": [
-   "Add the change_payment tool to disallowed_tools",
-   "Leave the change_payment tool out of allowed_tools",
-   "Return a deny decision for change_payment from a can_use_tool callback",
-   "Add a PreToolUse hook that denies calls to change_payment",
-   "Tell Claude in the system prompt not to call change_payment"
+   "Have the lead give each subagent a distinct objective, output format and scope",
+   "Run the three subagents as forks so each sees the lead's full conversation",
+   "Replace the three subagents with one subagent that covers the whole question",
+   "Add the memory tool so that the subagents can read each other's search results"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "In an orchestrator-worker design, each subagent works in its own context and cannot see what the others are doing, so the lead agent's delegation message is the only coordination. Short, vague task descriptions lead subagents to duplicate each other's work or leave gaps. Each delegation should state an objective, an output format, guidance on tools and sources, and clear boundaries for the task.",
+  "rationale": [
+   "Correct: Distinct objectives and scopes, such as booking rules, refund deadlines and liability, split the work so that the subagents stop overlapping and every part of the question has an owner, and a stated output format makes their results easy to combine.",
+   "Incorrect: Forks inherit the lead's conversation, but that conversation does not divide the work either, and each fork adds the full history to its context. The three subagents would still overlap.",
+   "Incorrect: One subagent removes the duplication but gives up the parallel exploration that this broad question benefits from, and a vague prompt can still leave refund deadlines uncovered. Use one agent for simple fact-finding.",
+   "Incorrect: Parallel subagents start together, so a shared store does not stop them choosing the same searches, and it assigns refund deadlines to no one. Shared files help pass large outputs back to the lead agent."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.1.3-11",
+  "obj": "1.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "The lead agent of a Claude Agent SDK research assistant at Bellows College spawned nine subagents with near-identical searches to answer \"What is the current rate limit for our tier 2 plan?\", and token use was many times higher than for a single agent. For broad comparison questions, the team needs the lead agent to keep running up to eight subagents in parallel.\n\nWhich change should the developer make?",
+  "choices": [
+   "Add rules to the lead prompt that scale the number of subagents to query complexity",
+   "Set CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS to 2 for every run of the research agent",
+   "Lower max_budget_usd so a run stops when it spends more than a simple question needs",
+   "Run the subagents as forks so each one starts with the lead agent's full context"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Orchestrator-worker designs should scale effort to the query: simple fact-finding needs one agent with a few tool calls, comparisons need a few subagents, and only complex research needs many. Agents struggle to judge the right effort on their own, so explicit scaling rules in the lead agent's prompt correct over-delegation. Hard caps on concurrency, depth or budget bound the worst case but apply to every query alike.",
+  "rationale": [
+   "Correct: Scaling rules let the lead agent answer simple lookups itself or with one subagent while still fanning out for comparisons, which fixes the cause, the delegation decision, without limiting broad questions.",
+   "Incorrect: A concurrency limit of 2 caps how many subagents run at once for every query, so broad comparisons could no longer run eight in parallel. Use the limit to protect rate limits or resources, not to fix delegation.",
+   "Incorrect: A lower budget ends runs that overspend, but it also ends complex research, and a simple question would still start nine subagents before the cap stops it. Use a budget as a backstop, not as the delegation rule.",
+   "Incorrect: Forks copy the lead's whole conversation, which makes each subagent more expensive, and the lead would still start nine of them. Forks suit subtasks that need everything the parent knows."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "1.1.3-12",
+  "obj": "1.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A sales assistant at Coho Vineyard runs on the Messages API. Within one conversation it follows the user's corrections, such as \"always copy the regional lead on follow-ups\". In every new conversation it has forgotten them, and users must repeat the same corrections each week.\n\nWhich change should the developer make?",
+  "choices": [
+   "Add the memory tool, backed by a per-user store the application keeps",
+   "Enable server-side compaction so that long conversations keep a summary",
+   "Move to a model with a larger context window for longer conversations",
+   "Delegate each new conversation to a subagent with its own fresh context"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Each Messages API conversation starts with only what the request contains, so lessons from earlier conversations are lost unless the application stores and supplies them. The memory tool lets Claude create, read and update files in a /memories directory that persists between sessions; it is client-side, so the application maps that directory onto storage it controls, such as a per-user store. When the tool is present, Claude checks its memory directory before it starts a task.",
+  "rationale": [
+   "Correct: With the memory tool, Claude records the corrections in memory files and checks them at the start of each new conversation, so the preferences carry over. A per-user store keeps each user's memories separate.",
+   "Incorrect: Compaction summarizes older turns of one conversation as it approaches the context limit, so that the session can continue. It does nothing for a new conversation, which starts without that summary.",
+   "Incorrect: A larger context window holds more of one conversation, but a new conversation still starts empty. Larger windows help when one session needs more room, not when knowledge must persist across sessions.",
+   "Incorrect: A subagent's fresh context is the opposite of what is needed: it starts without earlier history, so the corrections are still missing. Use subagents to isolate work, not to remember across sessions."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"
+ },
+ {
+  "id": "1.1.3-13",
+  "obj": "1.1.3",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "A coding agent at Fabrikam, Inc. builds a web application over many sessions, each with a fresh context window. Two failures keep recurring: a session sees that much of the code exists and reports the project as complete although several features do not work, and a session starts new work on top of a half-finished feature that the previous session left undocumented.\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Have a first session write a feature list with every feature marked failing until verified",
+   "Start each session by reading a progress log and the git history and running a basic test",
+   "Enable compaction so that a single session can continue until the whole application is built",
+   "Give each feature to a parallel subagent so that no session has to track the whole project",
+   "Move to a model with a larger context window so one session can hold the whole codebase"
   ],
   "answer": [
    0,
-   3
+   1
   ],
-  "explanation": "Deny rules from disallowed_tools and a PreToolUse hook that denies the call are both evaluated before the permission mode, so they block the tool even in bypassPermissions mode. allowed_tools only pre-approves tools and does not constrain bypassPermissions, and a can_use_tool callback is not reached for calls that the mode already approves. A system prompt instruction is not enforcement for an action that cannot be undone.",
-  "ref": "https://code.claude.com/docs/en/agent-sdk/permissions"
+  "explanation": "Long-running agents that span many context windows need state that survives outside the conversation. A structured feature list, set up once and updated only when a feature passes an end-to-end check, stops later sessions from declaring the job done early. A progress log and the git history, read at the start of each session and updated with commits at the end, let a new session find the last state and catch leftover bugs before it starts new work.",
+  "rationale": [
+   "Correct: A feature list that starts with every feature failing gives each session an explicit scope, and a feature changes to passing only after it works end to end, so a session can no longer read existing code as proof that the project is complete.",
+   "Correct: Reading the progress log and the git history shows where the last session stopped, and a basic test catches a half-finished feature before new work is built on it. Ending each session with a commit and a log update keeps this reliable.",
+   "Incorrect: Compaction lets one conversation continue by summarizing older turns, but the work still spans sessions, and a summary does not record which features pass. It suits long back-and-forth within one session.",
+   "Incorrect: The features of one web application depend on each other, and parallel subagents would still need shared, durable state about what is done. Subagents isolate independent subtasks; they do not track progress across sessions.",
+   "Incorrect: A larger window delays the reset, but a multi-session build still starts each session fresh, and nothing would record which features work. More room does not replace persistent progress tracking."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents"
+ },
+ {
+  "id": "1.1.3-14",
+  "obj": "1.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "An analytics agent at A. Datum Corporation uses context editing with the clear_tool_uses strategy, keeping the 3 most recent tool results. Its warehouse_query tool returns large tables, and each query takes several minutes. Late in long runs, traces show Claude rerunning queries from an hour earlier because it needs exact totals from them for its summary. The large tables must not stay in context.\n\nWhich change should the developer make?",
+  "choices": [
+   "Add warehouse_query to exclude_tools so its results are kept in context",
+   "Add the memory tool so Claude saves key figures before results are cleared",
+   "Raise the keep setting to 50 so older query results stay available longer",
+   "Replace context editing with compaction so older turns become a summary"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Context editing clears the oldest tool results once the context passes a threshold and leaves a placeholder, which keeps large outputs from crowding the window. Anything the agent will need later must therefore be kept outside the context. When the memory tool is enabled, Claude receives a warning as the clearing threshold approaches and can write the important facts to memory files, then read them back when it needs them instead of repeating expensive tool calls.",
+  "rationale": [
+   "Incorrect: Excluding the tool keeps every warehouse table in context, which the stem rules out and which defeats the purpose of clearing. Use exclude_tools for tools whose results are small and needed for the whole run.",
+   "Correct: With the memory tool, Claude is warned before clearing and can save the exact totals to a memory file. The large tables are still cleared, and the summary reads the totals from memory instead of rerunning slow queries.",
+   "Incorrect: Keeping 50 results leaves dozens of large tables in context, against the stated constraint, and a long run can still clear a result that is needed later. Raise keep when only a few more recent results matter.",
+   "Incorrect: Compaction summarizes the whole conversation, and a summary may not preserve exact totals from large tables, so Claude could still rerun queries. Compaction suits long conversations in which the gist is enough."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-editing"
+ },
+ {
+  "id": "1.1.3-15",
+  "obj": "1.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A Claude Agent SDK agent at City Power & Light receives the rule \"Log through app.logging, never with print()\" in its initial prompt. After about two hours, the message stream shows a compact_boundary system message, and from then on the agent adds print() calls to the code it writes. The work must continue in the same session.\n\nWhich change should the developer make?",
+  "choices": [
+   "Put the rule in the project CLAUDE.md loaded through setting_sources",
+   "Add a PreCompact hook that archives the full transcript before each compaction",
+   "Ask Claude in the initial prompt to repeat the rule at the start of each reply",
+   "Start a new session after each compaction and resend the original prompt to it"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When the context approaches its limit, the Agent SDK compacts the conversation by replacing older history with a summary, so details from the initial prompt may not survive. Rules that must hold for the whole session belong in CLAUDE.md, loaded through setting_sources, because its content is re-injected on every request. A PreCompact hook can run custom logic, such as archiving the transcript, but it does not put anything back into the context.",
+  "rationale": [
+   "Correct: CLAUDE.md content is re-injected on every request, so the logging rule is present before and after compaction, and the session can continue without losing the rule again.",
+   "Incorrect: A PreCompact hook can archive the transcript for audit or debugging, but the archive lives outside the conversation, so the agent still works from a summary that lost the rule.",
+   "Incorrect: Repeating the rule in replies keeps it in recent history for a while, but it costs tokens on every turn and still depends on Claude complying. Rules that must persist belong in instructions loaded on every request.",
+   "Incorrect: A fresh session with the original prompt brings the rule back, but it loses the work and context of the running session, which the stem says must continue. Start fresh when a task is finished or the context is beyond repair."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
+ },
+ {
+  "id": "1.1.3-16",
+  "obj": "1.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "An on-call agent at Northwind Traders runs as one Claude Agent SDK session for a whole 8-hour shift and handles about 30 unrelated incidents, each with many log reads. The trace shows compact_boundary messages after about two, four and six hours, and the answer for incident 27 cites a hostname that belongs to incident 9. At the end of the shift the agent must write a handoff report with one short entry per incident.\n\nWhich change should the developer make?",
+  "choices": [
+   "Run each incident in a subagent that returns a short summary to the lead",
+   "Add summary instructions to CLAUDE.md that tell compaction to keep incident IDs",
+   "Send /compact after each incident so the next one starts from a summary",
+   "Have the agent write each incident's details to a notes file it rereads"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Unrelated tasks that share one long context compete for attention, and repeated compaction blends their details into one summary. Giving each independent task its own fresh context, through a subagent or a new session, keeps one task's details out of the next, while the lead agent keeps only short results. Techniques that work inside the shared context, such as compacting more often, tuning what compaction keeps or taking notes, shrink or support it without separating the tasks.",
+  "rationale": [
+   "Correct: Each incident runs in a subagent with a fresh context, so its logs and reasoning never mix with the others, and the lead agent keeps one short summary per incident, which is what the handoff report needs.",
+   "Incorrect: Better summary instructions help compaction keep identifiers, but all 30 incidents still share one context and one summary, so details keep blending. Tune compaction when one task must continue in a long session.",
+   "Incorrect: Manual compaction at each incident boundary shrinks the context, but every summary still folds the earlier incidents into the same conversation, so their details keep blending. Compact manually when one task must continue with a smaller context.",
+   "Incorrect: Notes files help key facts survive compaction, but all 30 incidents still run in one context that keeps filling and compacting, so details from earlier incidents keep mixing into later ones. Use notes for facts that must outlast a context window."
+  ],
+  "ref": "https://code.claude.com/docs/en/agent-sdk/subagents"
+ },
+ {
+  "id": "1.1.3-17",
+  "obj": "1.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "A due-diligence agent at First Up Consultants uses a lead agent and twelve subagents, each analyzing one supplier. Each subagent returns its full findings, about 20,000 tokens of raw notes and quotes, as its final message. The lead agent's context fills before synthesis starts, and its final report misses suppliers. The report must still be able to quote the original findings.\n\nWhich two changes should the developer make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Have each subagent save its full findings to a file and return the file path",
+   "Have each subagent end with a short summary in a fixed output format",
+   "Enable compaction for the lead agent so the returned findings are summarized",
+   "Run the subagents as forks so they share the lead agent's context window",
+   "Raise max_tokens for the lead agent so it can write a longer final report"
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Subagents act as filters: they explore in their own context and return condensed results, which keeps the lead agent's context focused. When the full output is needed later, a subagent can write it to external storage and pass back a lightweight reference, which avoids copying large outputs through the lead's context and preserves their fidelity. Large final messages from subagents undo the isolation that delegation was meant to provide.",
+  "rationale": [
+   "Correct: Writing the full findings to files keeps the 20,000-token notes out of the lead agent's context, and the file paths let the lead read the original wording when the report needs to quote it.",
+   "Correct: A short summary in a fixed format gives the lead agent what it needs to compare twelve suppliers within its context, which is the job that a subagent's final message should do.",
+   "Incorrect: Compaction would shrink the lead's context after it fills, but the summary loses the original wording that the report must quote, and the raw findings still enter the context first. Use compaction for long back-and-forth sessions.",
+   "Incorrect: Forks copy the lead's conversation into each subagent; they do not share a context window or shrink what returns. Twelve forks would add the lead's history to every subagent's context.",
+   "Incorrect: max_tokens limits the length of a response, not the input context. The lead's context is filled by the returned findings, so more output room does not help it synthesize them."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
  }
 ]
