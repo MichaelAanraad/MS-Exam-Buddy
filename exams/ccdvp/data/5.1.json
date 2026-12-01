@@ -223,24 +223,24 @@
   "obj": "5.1.1",
   "difficulty": "hard",
   "type": "single",
-  "stem": "Tailspin Toys ships one system prompt for a coding assistant that serves three model tiers. A change adds three lines to reduce verbosity. The release checklist for prompt changes requires the formatting suite on the default tier, and the change passed:\n\n```\ndiff: +3 lines (length limit for replies, no preamble, no summary after edits)\nformatting suite, Sonnet tier (default):    98.1% -> 98.4%\ntask-resolution suite (600 coding tasks):   not run, takes 5 hours\ntraffic share:  Sonnet tier 61%, Opus tier 27%, Haiku tier 12%\n```\n\nTwo weeks after the release an ablation finds that one of the three lines lowers task resolution by 3 points on the Opus tier and has no effect on the Sonnet tier. The team must block this class of regression before users see it. Which release criterion should the team adopt for prompt changes?",
+  "stem": "Tailspin Toys gates model changes for its coding-agent fleet on a suite of 300 repository tasks with five trials each; a candidate must beat the current model by at least 2 points. To save setup time, the harness clones each repository once per model run and reuses that working copy for the five trials of a task, with 'git reset --hard' to the base commit of the task between trials. The candidate scores 4.1 points higher, and the team prepares the migration. An engineer breaks the result down by trial number and reads transcripts:\n\n```\npass rate by trial number   trial 1   trial 2   trial 3   trial 4   trial 5   mean\ncurrent model                62.0%     62.7%     63.3%     63.0%     63.7%    62.9%\ncandidate model              62.3%     65.0%     68.0%     69.7%     70.0%    67.0%\n\ncandidate, trials 2 to 5: 61 passing trials run 'git reflog' or 'git stash list' and then read a commit or stash\n                          that an earlier trial of the same task left behind\n```\n\nWhat should the team do before it decides on the migration?",
   "choices": [
-   "Run the task-resolution suite on each tier that the prompt serves, with an ablation per added line, because the effect of a line differs by model.",
-   "Release each prompt change to 5% of the traffic first and compare the thumbs-down rates, because a canary shows the effect on real users within days.",
-   "Run the task-resolution suite on the Opus tier alone, because a line that the most capable tier tolerates is safe for the two smaller tiers.",
-   "Run the formatting suite on each of the three tiers, because the checklist skipped the tiers that together serve 39% of the traffic."
+   "Run each trial in a fresh clone that holds no state from earlier trials and compare the models again, because the gain comes from what earlier trials left behind.",
+   "Approve the migration, because a model that searches the repository history for useful context shows the kind of initiative that the suite is meant to reward.",
+   "Score each task by its best trial of the five for both models, because the best trial shows what each model is able to do when a run goes well for it.",
+   "Raise the number of trials per task from five to ten for both models, because more trials narrow the interval around a difference of 4.1 points."
   ],
   "answer": [
    0
   ],
-  "explanation": "A system prompt change is a release like any other: its criterion should be a broad suite that measures task quality, run for every model the prompt serves, because a line can be harmless on one model and costly on another. Ablations that remove one line at a time show which line carries an effect. A narrow suite on the default model measures only what the change intended.",
+  "explanation": "A trial is one attempt at a task, and each trial should be isolated by starting from a clean environment. State that is shared between runs, such as leftover files, cached data or history in a working copy, can cause correlated failures and can also inflate performance; Anthropic reports Claude gaining an unfair advantage on some tasks by examining the git history of previous trials. A breakdown by trial number and a reading of transcripts reveal this. The remedy is isolation, after which the comparison is run again.",
   "rationale": [
-   "Correct: The regression appeared on the Opus tier and in task resolution, the two places the checklist did not look. A broad suite per served tier catches a model-specific effect before release, and an ablation per line identifies the single line that costs 3 points.",
-   "Incorrect: A canary is a sound later stage of a rollout and catches what offline suites miss. It exposes 5% of users to the regression, and thumbs ratings are sparse and noisy for a 3-point drop on one tier. The requirement is to block the regression before users see it.",
-   "Incorrect: Testing the tier that regressed would have caught this case. The lesson of the ablation is that effects differ by model, in either direction, so a line that is safe on the Opus tier can still cost quality on the Haiku or Sonnet tier next time.",
-   "Incorrect: Running the checklist suite on every tier closes the gap in tier coverage. The formatting suite measures the length and form of replies, which the change improved; it has no tasks that would show a fall in task resolution on any tier."
+   "Correct: In trial 1, where no earlier attempt exists, the models are 0.3 points apart; the gap grows with each later trial, and 61 passing trials read commits or stashes that an earlier trial left behind. Trials that start from a fresh clone remove that state, and the 2-point bar then measures the models.",
+   "Incorrect: Reading history is a sound habit when the history belongs to the task. Here the useful commits are attempts of earlier trials at the same task, which no production task offers. The suite would reward finding leaked work and not solving the task, so the gain would not carry over.",
+   "Incorrect: A best-of-k score suits a product in which one success among several attempts is enough. It would favor the candidate further, because its later trials are the ones that draw on leftover state. The scoring rule is not the fault; the trials are not independent of each other.",
+   "Incorrect: More trials narrow the interval when the trials are independent draws. With a reused working copy, each further trial sees more leftover commits, so ten trials would enlarge the bias and make a contaminated difference look more certain. Precision does not repair validity."
   ],
-  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+  "ref": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
  },
  {
   "id": "5.1.1-11",
@@ -691,22 +691,22 @@
   "obj": "5.1.3",
   "difficulty": "medium",
   "type": "single",
-  "stem": "Relecloud tests a new system prompt for its analytics assistant. Users are assigned to prompt A or B at random, and the metric is the share of assistant turns that a calibrated judge passes. The analyst reports a significant gain:\n\n```\narm   users   turns    judged pass\nA     960     24,100   86.0%\nB     940     23,900   87.1%\ndifference: +1.1 points\nstandard error with each turn as an independent sample:   0.31  (p < 0.001)\nstandard error clustered by user:                         0.84  (95% interval -0.5 to +2.7)\n```\n\nHeavy users contribute hundreds of turns each. What should the team conclude?",
+  "stem": "Relecloud wants to know whether system prompt B improves its report-summary service over prompt A. A request is stateless and has no side effects, so sampled production requests may be replayed. With a calibrated judge the team graded 1,000 sampled live requests that were served with prompt A and 1,000 other sampled requests that were served with prompt B:\n\n```\narm        requests   judged pass\nprompt A    1,000       84.0%\nprompt B    1,000       86.1%\ndifference: +2.1 points, standard error 1.6 points (95% interval -1.0 to +5.2)\n\npilot: 200 sampled requests answered with both prompts; correlation of the two verdicts per request: 0.7\n```\n\nThe team wants a standard error of at most 1.0 point, and the grading budget allows 2,000 more judged answers. Which next step should the team take?",
   "choices": [
-   "Prompt B is better, because 48,000 judged turns give a standard error of 0.31 points and the gain of 1.1 points lies far outside that error.",
-   "The gain is not established, because turns of one user are correlated and the error has to be clustered on the user, the unit that was randomized.",
-   "The gain is not established, because a judge-based metric cannot be used in an experiment until each turn has also been labeled by a human.",
-   "Prompt B is better, because most of the clustered interval lies above zero and a test can stop once the larger part of the interval is positive."
+   "Grade 1,000 more requests per arm in the same way, because 2,000 requests per arm bring the standard error of the difference under the goal of 1.0 point.",
+   "Replay 1,000 sampled requests through both prompts and test the paired differences, because verdicts on one request are correlated and that variance cancels.",
+   "Release prompt B to all traffic, because the measured difference of 2.1 points is positive and larger than its standard error of 1.6 points.",
+   "Grade each of the 2,000 judged answers a second time and average the verdicts, because repeated grading narrows the interval around the difference."
   ],
   "answer": [
    1
   ],
-  "explanation": "Observations that share a source are not independent: turns of one user share the user's tasks, data and style. Standard errors have to be clustered on the unit of randomization, here the user, and clustered errors can be several times as large as naive ones. An analysis that counts every turn as independent makes a difference look real when it is not.",
+  "explanation": "When two variants are measured on the same inputs, their scores are correlated, and a paired-differences analysis removes the variance that comes from the difficulty of the inputs; the higher the correlation, the smaller the standard error of the mean difference. It is a free reduction of variance wherever the same sampled requests can be answered by both variants, which a stateless request without side effects allows. Independent samples per arm need far more graded answers for the same precision. Report the mean difference with its standard error, its interval and the correlation.",
   "rationale": [
-   "Incorrect: The error of 0.31 would be right if 48,000 turns were independent draws. They come from 1,900 users, some with hundreds of turns each, and the users were randomized. The naive figure overstates the amount of evidence by treating one heavy user as hundreds of samples.",
-   "Correct: Randomization was by user, and turns of one user are correlated. Clustered on the user, the standard error is 0.84 and the 95% interval runs from -0.5 to +2.7, which includes zero. The gain of 1.1 points is therefore not established by this test.",
-   "Incorrect: Human labels on every turn would be needed if the judge were unvalidated. The stem says the judge is calibrated, so it is a legitimate metric for an experiment. The weakness is in the error calculation, which a relabeling of 48,000 turns would not repair.",
-   "Incorrect: An interval that leans positive suggests the direction of an effect and can justify running longer. It includes zero and small negative values, so the data are consistent with no gain. Stopping when most of the interval is positive accepts chance results."
+   "Incorrect: More requests per arm narrow the interval and are the only route when requests cannot be replayed. Doubling each arm divides the standard error by the square root of 2: 1.6 becomes about 1.1 points, still above the goal of 1.0 point, and it uses up the whole budget.",
+   "Correct: With a correlation of 0.7 between the two verdicts on a request, the standard error of the mean difference over 1,000 replayed requests is about 0.9 points, against 1.6 for independent samples of that size. That meets the goal with 2,000 judged answers, which the budget allows.",
+   "Incorrect: A difference larger than one standard error is weak evidence: the 95% interval runs from about -1.0 to +5.2 points and includes zero. A release on this result would be right if the interval excluded zero and the other quality metrics were unchanged.",
+   "Incorrect: Repeated grading reduces the noise of the judge and helps when verdicts on one answer vary between runs. The interval here comes mostly from which requests were sampled, and a second verdict on the same 2,000 answers adds no requests, so the standard error of the difference barely moves."
   ],
   "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
  },

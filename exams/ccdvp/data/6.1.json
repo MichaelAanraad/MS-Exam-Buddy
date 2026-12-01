@@ -472,24 +472,24 @@
   "obj": "6.1.2",
   "difficulty": "medium",
   "type": "single",
-  "stem": "Woodgrove Bank generates credit memos of about 6,000 output tokens with the Sonnet tier. An analyst waits in the review tool until the complete memo is ready. The service calls the API without streaming, through a corporate proxy that closes a connection after 60 seconds without traffic; the network team will not change that setting. Last week:\n\n```\ngeneration time per memo                 median 52 s, p90 88 s\nrequests cut by the proxy at 60.0 s      31%\nhandling of a cut request                retry from the start, up to 3 times\nmemos that still fail after the retries  12%\n```\n\nShorter memos are not acceptable to the credit committee. Which change should the team make?",
+  "stem": "Woodgrove Bank runs a drafting assistant for credit memos on the Sonnet tier. The model delivers each memo as the content parameter of a client tool named save_memo, and the review tool builds a live preview from the tool input as it streams. Analysts see an empty preview for about half a minute and then the complete memo at once; the target is a first preview text within 3 seconds. Thinking is off. Median timings of a streamed request:\n\n```\n 0.0 s   request sent, stream enabled\n 0.9 s   content_block_start   tool_use save_memo, input {}\n26.3 s   content_block_delta   input_json_delta, 8,200 characters in one fragment\n26.4 s   content_block_stop\noutput   about 2,000 tokens, all of them in the content parameter\n```\n\nThe memo has to arrive through save_memo, because the review tool stores the tool input as the record. Which change should the team make?",
   "choices": [
-   "Raise the client timeout to 300 seconds and the number of retries to 6, because long memos need more time and more attempts to complete.",
-   "Set max_tokens to 3,500, because generation then ends before the 60-second limit and a request no longer has to start again from the beginning.",
-   "Stream the response and assemble the memo in the service, because events then arrive during generation and not as one response at the end.",
-   "Submit the memos through the Message Batches API, because asynchronous processing has no open connection that the proxy can close."
+   "Place a cache breakpoint at the end of the system prompt, because a cached prefix shortens the input processing that precedes the first fragment of the memo.",
+   "Enable fast mode for the drafting requests, because an output speed that is up to 2.5 times higher brings the first fragment of the memo inside the target.",
+   "Set eager_input_streaming to true on save_memo and guard the parse of the input, because the API otherwise buffers a parameter value until it is complete.",
+   "Lower max_tokens from 4,000 to 1,000 for the drafting requests, because a tighter output limit makes the first fragment of the tool input arrive much earlier."
   ],
   "answer": [
    2
   ],
-  "explanation": "Streaming is not only for interfaces that show text as it arrives. A long generation without streaming holds a connection open with no data until the whole response is ready, which invites idle timeouts and makes each failure cost a full retry. With streaming, events arrive throughout generation, and the SDKs can stream internally and still return the complete message, which is especially useful for requests with large max_tokens values, where it avoids HTTP timeouts.",
+  "explanation": "With streaming, a tool input arrives as input_json_delta events. By default the API buffers and validates each parameter value before it streams it, so a large parameter shows nothing until Claude has finished generating it. Fine-grained tool streaming, set per tool with eager_input_streaming, sends the fragments as they are generated, which shortens the time to the first fragment of a large parameter. The API then does not validate the input, so the client accumulates the fragments, guards the parse and checks for a max_tokens stop.",
   "rationale": [
-   "Incorrect: A longer client timeout helps when the client gives up too early. The connection is closed by the proxy after 60 seconds without traffic, which the client cannot extend, and each retry repeats a generation that again takes more than 60 seconds for long memos.",
-   "Incorrect: max_tokens is a hard cut-off that suits answers whose useful part comes first. A limit of 3,500 tokens ends generation in time by cutting a 6,000-token memo short, and shorter memos are not acceptable to the credit committee.",
-   "Correct: Without streaming the connection carries no data until the memo is complete, so each memo that takes longer than 60 seconds is cut and restarted. A streamed request delivers events while the memo is generated, and the service can assemble the complete memo from them.",
-   "Incorrect: Batch processing suits work where nobody waits: it is asynchronous, most batches finish within an hour and a batch can take up to 24 hours. Here an analyst waits in the review tool for each memo, so asynchronous delivery does not fit."
+   "Incorrect: A cached prefix shortens input processing and helps when the time to the first event is long. The tool_use block starts after 0.9 seconds, so input processing is not the delay. The 25 seconds that follow are the generation of a parameter value that the API holds back until it is complete.",
+   "Incorrect: A higher output speed shortens generation where a model supports it. A buffered parameter would still arrive as one fragment at the end: 25.4 seconds of generation divided by 2.5 is about 10 seconds, so the first preview text would appear after roughly 11 seconds, not within 3.",
+   "Correct: The trace shows one fragment of 8,200 characters at 26.3 seconds, which is the default buffered behavior for a large parameter. With eager_input_streaming on save_memo the fragments arrive as they are generated, from about 0.9 seconds. They are not validated, so the parse needs a guard.",
+   "Incorrect: A lower max_tokens bounds the length of the output and suits responses that run too long. The memo needs about 2,000 tokens, so a limit of 1,000 would cut it off, and the limit does nothing about the buffering: the value would still be held back while it is generated."
   ],
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming"
  },
  {
   "id": "6.1.2-09",

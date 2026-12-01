@@ -28,24 +28,24 @@
   "obj": "4.1.1",
   "difficulty": "easy",
   "type": "single",
-  "stem": "Lamna Healthcare Company summarizes laboratory protocol documents overnight with the Message Batches API. The pipeline writes the first text block of each succeeded result to the records system and alerts on errored results. No alert fired, but reviewers found 1,012 blank summaries. The results of the nightly run:\n\n```\nresult.type   stop_reason   count\nsucceeded     end_turn      47,163\nsucceeded     refusal        1,012   (stop_details.category = bio)\nsucceeded     max_tokens        25\nerrored       -                  0\n```\n\nWhat should the engineer conclude and change?",
+  "stem": "Lamna Healthcare Company runs a guideline-research assistant with a custom loop on the Messages API and the web search server tool. About 6% of answers end in the middle of the research: the user sees a sentence such as 'Let me check two more sources.' and nothing after it. The affected questions are the ones that need the most searches. The harness log of one such response:\n\n```\nHTTP 200\nstop_reason      pause_turn\ncontent          text, 10 x server_tool_use (web_search), 10 x web_search_tool_result,\n                 text \"Let me check two more sources.\"\nharness action   stop_reason is not tool_use -> returned the last text block to the user as the final answer\n```\n\nWhich change should the team make?",
   "choices": [
-   "The blank rows are classifier refusals that arrive as succeeded results, so the pipeline should branch on stop_reason and resubmit them on a fallback model.",
-   "The blank rows are transient failures of the batch service, so the pipeline should resubmit them to the same model in the next nightly run.",
-   "The blank rows are truncated outputs, so the pipeline should raise max_tokens for each document whose result came back with no text block.",
-   "The blank rows are inputs that failed validation, so the pipeline should re-extract the source documents and submit them to the same model again."
+   "Add the response unchanged as an assistant message and send the request again on pause_turn, because the server-side tool loop reached its iteration limit.",
+   "Add an instruction to the system prompt to finish the research before answering, because the model ends its turn too early when a task needs many searches.",
+   "Raise max_tokens for the research requests, because the answer is cut off when the output limit is reached while the model is still searching.",
+   "Run the outstanding searches in the harness and return them as tool_result blocks, because a turn that stops during tool use waits for results from the client."
   ],
   "answer": [
    0
   ],
-  "explanation": "A model refusal is its own failure class: the request succeeds at the HTTP and batch level and carries stop_reason refusal with a category in stop_details. Error-based alerting never sees it, so the pipeline has to branch on stop_reason. Benign life sciences work can trigger the bio category, and the documented recovery is a retry on another model.",
+  "explanation": "Stop reasons tell a harness why a response ended. pause_turn is returned when the server-side sampling loop reaches its iteration limit while it runs server tools such as web search; the turn is paused, not finished. To let Claude complete it, the harness adds the content of the response unchanged as an assistant message, including a server tool call that has no result yet, and sends the request again with the same tools. A loop that treats every stop reason other than tool_use as final cuts such turns off, which is a fault of the harness and not of the model.",
   "rationale": [
-   "Correct: A refused batch request comes back as a succeeded result with stop_reason refusal, which is why no alert fired and the text block is missing. The documented recovery is to detect these rows by stop_reason and resubmit them on a fallback model, not on the model that refused.",
-   "Incorrect: A transient service failure would appear as an errored result, and the run has none. These 1,012 rows carry stop_reason refusal, and sending a refused request to the same model usually ends in another refusal. Resubmitting unchanged is right for expired items and for server errors.",
-   "Incorrect: Truncation shows as stop_reason max_tokens, which accounts for 25 other rows and leaves partial text. The blank rows have stop_reason refusal and a category of bio, so more output budget changes nothing. Raising max_tokens is the fix for those 25 rows.",
-   "Incorrect: Input that fails validation is rejected with an error and would be counted as errored, not succeeded. The stop_details category shows a safety classifier declined the content, so extracting the documents again and sending them to the same model repeats the refusal."
+   "Correct: The log shows HTTP 200 with stop_reason pause_turn after ten server-side searches, and the harness returned the interim text as the final answer. Continuing with the response appended unchanged lets Claude finish the turn. The origin of the failure is the harness loop, not the model.",
+   "Incorrect: A prompt instruction suits a model that stops by its own choice, which would show as end_turn. Here the stop reason is pause_turn: the platform paused the turn at the iteration limit of the server-side loop, and the model says in its last text that it intends to go on.",
+   "Incorrect: A higher max_tokens fixes truncated output, which is reported as stop_reason max_tokens. This response ended with pause_turn after ten web searches, and its last text block is complete. More room for output does not continue a turn that the harness has ended.",
+   "Incorrect: Returning tool_result blocks is the handling for stop_reason tool_use, where Claude calls a tool that the client runs. Web search is a server tool: the platform ran the ten searches, and their results are in the response. This turn is paused, and it continues when the response is sent back as it is."
   ],
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
  },
  {
   "id": "4.1.1-03",

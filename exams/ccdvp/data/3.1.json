@@ -469,27 +469,27 @@
   "obj": "3.1.2",
   "difficulty": "medium",
   "type": "multi",
-  "stem": "Wide World Importers runs a contract-summary agent on the Messages API. A prompt change in week 15 went unnoticed for nine days. The service alerts on the HTTP 5xx rate and on the p95 latency. Figures from before and after the change:\n\n```\n                               week 14   week 15 (prompt v19)\nHTTP 5xx rate                  0.2%      0.2%\np95 latency                    9.1 s     9.4 s    (normal weekly range 8.6 s to 9.8 s)\nstop_reason max_tokens         0.6%      7.9%\ntool calls per task (median)   3         7\nthumbs-down rate               1.1%      1.3%     (2% of sessions leave feedback)\n```\n\nWhich two signals should the team alert on, per prompt version? Each correct answer presents part of the solution.",
+  "stem": "Wide World Importers runs a customs assistant on the Messages API with a cached reference manual in each request. Its only capacity alert fires when the HTTP 429 rate exceeds 1%, and that rate has stayed at 0%. The team wants a warning before any request is rejected. Peak-hour figures of the last three months for the model in use, from the usage charts and the request log:\n\n```\n                                                   month 1   month 2   month 3\nrequests per minute                                 1,100     1,250     1,400\nall input tokens per minute, including cache reads  4.40 M    5.00 M    5.60 M\ncache-read share of input tokens                     85%       76%       68%     (fell after prompt releases v14 and v17)\nuncached input tokens per minute                    0.66 M    1.20 M    1.79 M   (input-token limit: 2.00 M)\noutput tokens per minute                            88,000   100,000   112,000   (output-token limit: 400,000)\nHTTP 429 rate                                         0%        0%        0%\n```\n\nWhich two signals should the team alert on? Each correct answer presents part of the solution.",
   "choices": [
-   "The distribution of stop reasons, because a response that ends at the output limit is a successful HTTP response that the error rate does not count.",
-   "The number of tool calls per task, because a change in how the agent uses its tools is visible in the call pattern while requests still succeed.",
-   "The HTTP 5xx rate with a threshold of 0.1%, because a tighter threshold on server errors catches a regression earlier than the present one does.",
-   "The thumbs-down rate with a page on any rise, because feedback from users is the direct measure of whether the summaries have become worse.",
-   "The p95 latency with a threshold of 9.2 s, because a tighter threshold catches the extra model requests that a longer tool loop causes."
+   "Peak uncached input tokens per minute as a share of the input-token limit, because it shows the remaining headroom before the first request is rejected.",
+   "The cache-read share of input tokens per prompt version, because cache reads do not count toward the limit and a falling share uses up headroom.",
+   "The HTTP 429 rate with a threshold of 0.1% in place of 1%, because a tighter threshold on rejected requests gives the earliest sign of a capacity problem.",
+   "All input tokens per minute including cache reads against the input-token limit, because the limit caps the tokens that the service sends in a minute.",
+   "Peak output tokens per minute with a page at 25% of the output-token limit, because output grows with traffic and is the limit that binds first here."
   ],
   "answer": [
    0,
    1
   ],
-  "explanation": "A stop reason is part of a successful response: it says why generation ended, and it is not an HTTP error. A response that ends with max_tokens is truncated, yet it counts as a success for an error-rate alert. For agents, the pattern of tool calls is a second behavioral signal that changes while requests still succeed. Both should be tracked per prompt and model version, next to error rate and latency.",
+  "explanation": "The input-token rate limit counts uncached input tokens and tokens written to the cache; tokens read from the cache do not count. Headroom is therefore the peak of uncached input tokens per minute against the limit, which the usage charts in the Claude Console and the rate limit response headers expose, and the cache-read share is a leading indicator: when it falls, the same traffic consumes more of the limit and costs more. A 429 alert reports the problem after users are affected. Track both signals per model and per prompt version.",
   "rationale": [
-   "Correct: The share of responses that stop at max_tokens rose from 0.6% to 7.9% while the 5xx rate stayed at 0.2%. A stop reason belongs to a successful response body, so error-rate alerts cannot see truncation. Its distribution per prompt version shows the change in the first hours.",
-   "Correct: The median number of tool calls per task went from 3 to 7 with prompt v19 while requests kept succeeding. The call pattern is a direct measure of how the agent behaves, and a shift per prompt version is visible without waiting for errors or complaints.",
-   "Incorrect: The 5xx rate was 0.2% in both weeks, so no threshold on it would have reacted to this change. Server errors measure failed requests, and the truncated summaries were successful requests. A tighter threshold fits a service whose error budget is too loose.",
-   "Incorrect: Feedback surfaces problems that nobody anticipated, but 2% of sessions leave any, and the rate moved from 1.1% to 1.3%. A page on any rise would fire on noise and still lag by days. Feedback suits a dashboard and a weekly review.",
-   "Incorrect: The p95 moved from 9.1 s to 9.4 s, inside its normal weekly range of 8.6 s to 9.8 s. A threshold of 9.2 s would page in ordinary weeks and says nothing about truncation. Latency alerts suit regressions that slow users down."
+   "Correct: Uncached input at peak rose from 0.66 M to 1.79 M tokens per minute, from 33% to 90% of the 2.00 M limit, while the 429 rate stayed at 0%. An alert on this share, for example at 80%, warns while requests still succeed, which is what the team asks for.",
+   "Correct: Traffic grew by 27% over the three months, yet uncached input grew by 171%, because the cache-read share fell from 85% to 68%. Cache reads do not count toward the limit, so a drop of this share after a prompt release is the earliest sign that headroom is being used up.",
+   "Incorrect: A tighter threshold makes the 429 alert more sensitive and suits a service that already sees some rejections. It still fires only once requests are rejected, and the rate has been 0% for three months while headroom shrank to 10%, so it cannot give a warning in advance.",
+   "Incorrect: Total input including cache reads is useful for cost. It is not what the limit counts: the total has been 4.4 M to 5.6 M tokens per minute against a limit of 2.0 M without a single 429. An alert on this figure would have fired every day for no reason.",
+   "Incorrect: Output headroom deserves a chart. At peak the output is 112,000 of 400,000 tokens per minute, 28%, and it grows only with traffic, so a page at 25% would fire all the time without any risk. The input side, at 90% of its limit, is the one that binds first."
   ],
-  "ref": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
  },
  {
   "id": "3.1.2-09",
@@ -718,24 +718,24 @@
   "obj": "3.1.3",
   "difficulty": "medium",
   "type": "single",
-  "stem": "Coho Winery runs an order assistant that handles 1.2 million sessions per week. Customers must be notified when a defect affects more than 5% of sessions. For a suspected wrong-currency defect, reviewers labeled a uniform random sample of the sessions of last week:\n\n```\nsessions labeled            400\nsessions with the defect     28   (7.0%)\nstandard error              1.3 percentage points\n```\n\nA manager wants to announce that 7% of sessions are affected and to start the notification. What should the analyst report?",
+  "stem": "Coho Winery runs an order-research agent that completes a task in 15 to 40 tool calls. Last week 4,200 of 60,000 runs failed. The failure dashboard groups failed runs by the error of their last step, and the team has scheduled work on the report writer. An analyst adds a second aggregation over the same traces, by the first step of each run that returned an error or an empty result:\n\n```\nfailed runs by last step                           failed runs by first anomalous step\nreport_writer: schema validation failed   2,940    search_catalog: timeout, empty result (steps 2-4)   2,730\nsearch_catalog: timeout                     420    report_writer: schema validation failed               610\nother                                       840    other                                                 860\ntotal                                     4,200    total                                               4,200\n\nruns with an empty search_catalog result at steps 2-4: 3,150, of which 2,730 failed (87%)\nfailure rate of all other runs: 2.6%\n```\n\nWhich conclusion should the analyst report?",
   "choices": [
-   "About 7%, with a 95% interval from about 4.5% to 9.5%, and label more sessions, because the interval still includes the 5% line.",
-   "Exactly 7%, or 84,000 sessions per week, because a uniform random sample gives the true share and the notification rule is met.",
-   "At least 28 sessions, because the labeled defects are the confirmed cases and a share cannot be stated for sessions that nobody reviewed.",
-   "About 7%, and label the thumbs-down sessions next, because sessions with negative feedback contain more defects per hour of review."
+   "Most failures start at an empty search result early in the run, so fix the search timeout first, because an early fault sends the later steps down a failing path.",
+   "Most failures are schema errors of the report writer, so fix the writer first, because the last error of a run is the one that ends it and that the user sees.",
+   "The two tables disagree, so read a random sample of 20 failed runs first, because aggregates that conflict cannot be trusted until single traces confirm them.",
+   "The failures are spread over many causes, so add a retry of the whole run first, because a second attempt succeeds for most faults that are transient."
   ],
   "answer": [
    0
   ],
-  "explanation": "A rate that is measured on a sample is an estimate with uncertainty. Report it with its standard error and a 95% confidence interval, the estimate plus and minus 1.96 standard errors, and compare the interval, not the point estimate, with a decision threshold. When the interval includes the threshold, the sample is too small for that decision and more observations are needed; the sample must stay random for the interval to mean anything.",
+  "explanation": "Agents keep state across many tool calls, so errors compound: one step that fails can send the agent down a different trajectory, and the error that finally ends the run is often a consequence, not the cause. Aggregating failed traces by their first anomalous step, and comparing the failure rate of runs with and without that anomaly, separates the origin from the symptom and quantifies it. Tracing of every step is what makes this aggregation possible; a view of final errors alone points at the wrong component.",
   "rationale": [
-   "Correct: 28 of 400 is 7.0% with a standard error of 1.3 points, so the 95% interval is 7.0 plus and minus 1.96 x 1.3, about 4.5% to 9.5%. The 5% line lies inside it. Labeling more sessions from the same random sample narrows the interval.",
-   "Incorrect: A uniform random sample gives an unbiased estimate, not the true share. With 400 sessions the plausible range runs from about 54,000 to 114,000 sessions per week, and its lower end is under the notification line. Stating exactly 7% hides that.",
-   "Incorrect: The purpose of a random sample is to state a share for sessions that nobody reviewed, with a quantified uncertainty. Reporting 28 confirmed cases discards that inference and understates a defect that plausibly affects tens of thousands of sessions.",
-   "Incorrect: Thumbs-down sessions yield more defects per hour and are useful for studying the defect. They are selected by outcome, so they cannot be pooled with the random sample to estimate the share of sessions affected; the estimate would be inflated."
+   "Correct: 2,730 of the 4,200 failed runs, 65%, had an empty search result at steps 2 to 4, and 87% of the runs with that anomaly failed against 2.6% of the others. The writer errors mostly follow from missing search data, so the search timeout is the origin to fix first.",
+   "Incorrect: Grouping by the last error shows where runs end and suits a system of independent steps. In an agent run the last error is often a consequence: only 610 runs have the writer as their first anomaly, while 2,730 began with an empty search result that left the writer without data.",
+   "Incorrect: Reading traces is the right way to confirm a pattern, and a sample helps when no aggregate explains the failures. The tables do not conflict; they attribute the same 4,200 runs by last and by first anomaly, and 87% against 2.6% already quantifies the link, which 20 traces cannot.",
+   "Incorrect: A retry of the whole run suits rare transient faults in cheap tasks. Here 65% of the failures share one early cause, a run takes 15 to 40 tool calls, and a retry would repeat that cost without removing the timeout. It treats the symptom after the origin has been located."
   ],
-  "ref": "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
  },
  {
   "id": "3.1.3-07",
