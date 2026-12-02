@@ -21,7 +21,7 @@ partial = "--partial" in sys.argv  # preview with whatever groups exist so far
 CATEGORY_STYLE = {
     "Anthropic": ("#c2410c", "#f59e6c",
                   "Unofficial practice questions. Anthropic's certification exams are built differently from the "
-                  "Microsoft exams (their own scenario formats, and Anthropic does not publish a free study guide), "
+                  "Microsoft exams (their own scenario formats), "
                   "so these questions are less realistic than the Microsoft ones. Use them to learn the concepts, "
                   "not to predict the exam."),
 }

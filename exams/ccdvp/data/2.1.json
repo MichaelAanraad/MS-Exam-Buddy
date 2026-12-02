@@ -1,0 +1,1481 @@
+[
+ {
+  "id": "2.1.1-01",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Humongous Insurance runs a claims-summary service on the Claude API. On the 27th of the month every request starts to fail. The worker pool keeps retrying each job with exponential backoff, and the job queue has grown to 48,000 entries. Every failed attempt looks like this:\n\n```\nHTTP 429\nerror.type = rate_limit_error\nerror.details.error_code = enforced_spend_limit_reached\nretry-after: (header not present)\n```\n\nWhat should the team change in the retry handler?",
+  "choices": [
+   "Stop retrying when this error code appears, park the queued jobs and alert the account owner, because this 429 persists until access resumes or the limit is raised.",
+   "Raise the backoff ceiling from 8 to 120 seconds and keep retrying each job, because a 429 clears as soon as the token bucket of the organization has refilled.",
+   "Send the queued jobs to a smaller model in the same organization, because each model class has its own rate limits and the smaller model still has unused capacity.",
+   "Read the time to wait from the reset headers of the last successful response, because those headers state the moment at which the limit is fully replenished."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A 429 has several causes: a per-minute rate limit, a ramp limit and the monthly spend cap of the usage tier. The spend-cap response carries the error code enforced_spend_limit_reached and no retry-after header, and it keeps failing until access resumes or a higher limit is granted. A retry handler should test the error code before its generic 429 branch and stop retrying for this cause.",
+  "rationale": [
+   "Correct: The error code identifies the monthly spend cap of the usage tier, and the response has no retry-after header. Such a 429 keeps failing until access resumes or a higher limit is granted, so the handler should check the code before its generic 429 branch, stop retrying and escalate.",
+   "Incorrect: Backoff suits a per-minute rate limit, whose capacity is replenished continuously. The error code enforced_spend_limit_reached and the missing retry-after header show a monthly spend cap, which no wait of seconds or minutes clears. Longer backoff only keeps 48,000 jobs retrying.",
+   "Incorrect: Routing to another model helps when one model class has reached its own per-minute limit. The spend cap applies to the API usage of the whole organization, so requests to any model in it are paused in the same way until access resumes.",
+   "Incorrect: The reset headers report when a per-minute request or token limit is replenished and are useful for pacing against those limits. They say nothing about the monthly spend cap that the error code names here, so the computed wait would be far too short."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "2.1.1-02",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Trey Research generates overnight literature reviews with the Messages API of the Claude API from a field station that reaches the internet over a satellite link. Each review is one streaming request that generates for about 14 minutes, and nobody reads a review before the next morning. The run log for last night:\n\n```\nrequests started                    180\nended with a dropped connection      41  (23%), each while events were still arriving\nclient timeouts                       0\nHTTP 429 / 529 responses              0\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Raise the client timeout from 10 to 30 minutes for these requests, because a longer timeout keeps the SDK from ending a request that is still generating.",
+   "Set a TCP keep-alive option on the socket of the HTTP client, because keep-alive probes stop a network from closing a connection that looks idle.",
+   "Submit the reviews through the Message Batches API and poll for the results, because a batch does not need one connection that stays open during generation.",
+   "Raise max_retries from 2 to 6 for these requests, because each further attempt gives a review one more chance to arrive before the morning."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Long-running requests depend on a connection that stays open, and networks differ in reliability. The documentation advises streaming or the Message Batches API for long requests, especially above 10 minutes. A batch lets the client poll for results, so it removes the dependency on an uninterrupted connection when nobody needs the answer in real time.",
+  "rationale": [
+   "Incorrect: A longer timeout helps when the client itself gives up on a slow request. The log shows no client timeouts: the satellite link dropped 41 connections while events were arriving, and a timeout setting has no effect on a connection that the network closes.",
+   "Incorrect: Keep-alive reduces the impact of idle-connection timeouts in a direct integration, and the SDK already sets it. These connections were not idle: they dropped while events were arriving, so probes would not have prevented the 41 failures on the satellite link.",
+   "Correct: Nobody waits for a review, and each one needs about 14 minutes of generation over an unreliable link. A batch is processed on the server and the client polls for results, so a dropped connection costs one poll and not a review. This is the documented option for long requests on unreliable networks.",
+   "Incorrect: SDK retries cover failures before a response starts, and the SDK does not retry a stream that fails after it has started, so max_retries leaves these 41 cases untouched. A restart by the application would repeat a 14-minute generation over a link that drops 23% of connections."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "2.1.1-03",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Wide World Importers calls the Messages API from a customs-declaration service through its own HTTP client, without an Anthropic SDK. The client retries every 5xx response five times with exponential backoff. The trace of one failed declaration:\n\n```\nattempt 1   HTTP 500  api_error  x-should-retry: false   0.4 s\nattempt 2   HTTP 500  api_error  x-should-retry: false   0.4 s   (after a wait of 1 s)\nattempts 3 to 6: the same response, after waits of 2, 4, 8 and 16 s\ntime until the user sees an error: 33.4 s\n```\n\nWhat should the team change in the client?",
+  "choices": [
+   "Raise the retry count from five to eight attempts, because a 500 error is transient and more attempts give the API more time to recover.",
+   "Follow the x-should-retry header and return the error after the first attempt, because the server states that a repeat of this request will fail.",
+   "Treat the response as an overload and place the request in a queue, because a 500 error means that the API has no capacity at the moment.",
+   "Send the next attempt to a second region after two failures, because a 500 error points to a fault in the region that served the request."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The API tells a client whether a retry makes sense. The SDK follows the x-should-retry header when it is present and waits as long as retry-after says; otherwise it retries connection errors, timeouts and the statuses 408, 409, 429 and 5xx with backoff. A client that does not use the SDK should apply the same rules, with backoff and a retry limit.",
+  "rationale": [
+   "Incorrect: More attempts help with transient faults that the server marks as retryable. Every response in the trace says x-should-retry: false, so further attempts repeat the same failure and lengthen the 33.4 seconds that the user already waits for an error.",
+   "Correct: The header x-should-retry: false is the server's instruction not to send the request again. A client without the SDK should follow x-should-retry and retry-after and keep a retry limit. The user then sees the error after 0.4 seconds and the service can take its degraded path.",
+   "Incorrect: Queueing fits an overloaded_error (529) or a rate limit, where capacity returns after a wait. This response is a 500 api_error with x-should-retry: false, which says that waiting and resending will not change the outcome. A queue only delays the failure.",
+   "Incorrect: A regional fallback helps when one region or endpoint is unhealthy. Nothing in the trace points to a region, and the server explicitly marks the request as not retryable. The first step is to honor that header; rerouting repeats a request that the server asked not to repeat."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "2.1.1-04",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Relecloud streams the answers of a customer-facing billing assistant from a Sonnet model on the Claude API. Its gateway uses the Python SDK with default retry settings. For capacity faults the gateway has a fallback route to the same model on a second cloud platform, which it activates when a response arrives with an HTTP 5xx status. During a 20-minute episode customers saw answers that stopped in the middle of a sentence, and the fallback route stayed idle. The product requires that text appears while it is generated. Gateway figures for the episode:\n\n```\nstreams opened                               6,200   (HTTP 200 on every one)\nstreams that ended with message_stop         5,518\nstreams that ended with an error event         682   (11%)  error.type = overloaded_error\nfallback activations                             0\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Raise max_tokens on the assistant requests, because an answer that stops in the middle of a sentence has reached its output limit.",
+   "Switch the assistant to non-streaming requests, because an overload then arrives as an HTTP 529 status that the fallback rule matches.",
+   "Raise max_retries in the SDK from 2 to 5 for the assistant, because the SDK then sends an interrupted stream again until it completes.",
+   "Treat an error event inside a stream as a failed attempt and use the fallback route, because an overload can follow an HTTP 200 status."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "In a streaming request the HTTP status is sent before generation ends, so an error can arrive after a 200 response as an error event in the stream; an overloaded_error event corresponds to an HTTP 529 in a non-streaming request. The SDK ends the stream and raises an error, and it does not retry it. Fallback and retry logic for streaming traffic therefore has to read the error type inside the stream and not only the status code.",
+  "rationale": [
+   "Incorrect: A higher max_tokens is the remedy for a response that ends with stop_reason max_tokens. These 682 streams ended with an error event of type overloaded_error and never reached a stop reason, so a larger output allowance would not complete a single one of them.",
+   "Incorrect: In a non-streaming request an overload does arrive as HTTP 529, which the current rule would catch. The product requires that text appears while it is generated, so this gives up a stated requirement in order to keep a rule that reads only the status code.",
+   "Incorrect: SDK retries cover failures before a response starts, such as connection errors and retryable statuses. The SDK does not retry an error in a stream: it ends the stream and raises an error to the code that reads it. A higher retry count would not touch these 682 cases.",
+   "Correct: All 6,200 streams returned HTTP 200, and 682 then ended with an overloaded_error event, which corresponds to an HTTP 529 in a non-streaming request. A rule that reads only the status never fires, so the gateway has to classify the error type inside the stream and fall back on it."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "id": "2.1.1-05",
+  "obj": "2.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fabrikam, Inc. serves a multilingual product assistant to customers worldwide through Claude in Amazon Bedrock. No data-residency rule applies. The service calls a regional endpoint in us-east-1, and a hand-built health check moves traffic to a regional endpoint in us-west-2 when errors rise. The last capacity event:\n\n```\n14:02  throttling errors in us-east-1 rise to 38%\n14:11  health check moves traffic to us-west-2   (9 minutes of degraded service)\n15:40  traffic moved back by hand\n```\n\nThe team wants the highest availability at the lowest price. Which change should the team make?",
+  "choices": [
+   "Call the US inference profile, because it routes requests across several regions and keeps the processing inside one geography.",
+   "Add a third regional endpoint and shorten the interval of the health check, because faster detection shortens each period of degraded service.",
+   "Call the global endpoint, because it routes each request dynamically across the available regions and has no pricing premium.",
+   "Keep us-east-1 and retry throttled requests with a longer backoff, because throttling in one region clears once the burst of traffic has passed."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "On Claude in Amazon Bedrock the endpoint type decides where a request can run. The global endpoint routes across the available regions for maximum availability without a premium; a regional endpoint pins one region for data residency at a 10 percent premium, and an inference profile routes within one geography. Choose the narrowest scope that residency requires, and no narrower.",
+  "rationale": [
+   "Incorrect: An inference profile routes across the regions of one geography and is the choice when data must stay in that geography. No residency rule applies here, and a profile draws on fewer regions than the global endpoint, so it is not the highest availability on offer.",
+   "Incorrect: Faster health checks shorten an outage when regional endpoints are required, for example for single-region residency. Here they keep a hand-built failover that still reacts after errors rise, and regional endpoints carry a pricing premium over the global endpoint.",
+   "Correct: The global endpoint routes dynamically across the available regions for maximum availability and has no pricing premium, while regional endpoints cost 10 percent more. With no residency rule, it replaces the nine-minute hand-built failover with routing that the platform performs for each request.",
+   "Incorrect: Backoff rides out a short burst against your own quota. Here 38% of requests were throttled for at least the nine minutes before the failover, so retries would have kept users waiting while capacity in other regions stayed unused. The endpoint choice is what limits availability here."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "id": "2.1.1-06",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. runs a long-running contract-review agent with its own loop on the Messages API. When a run cannot continue on the primary platform, the harness sends the same request to the same model on a second cloud platform. Since the reviews grew longer, 6% of runs end like this after about 3.5 hours:\n\n```\nrun 8841, turn 212\nprimary    HTTP 200  stop_reason = model_context_window_exceeded   input 987,400 tokens\nfallback   HTTP 200  stop_reason = model_context_window_exceeded   input 987,400 tokens\nresult     run marked as failed\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Handle this stop reason as truncation, compact the earlier turns and continue the run, because the conversation has filled the window on either platform.",
+   "Add a third platform with the same model to the chain, because a stop on two platforms suggests that both were short of capacity at the time.",
+   "Raise max_tokens for the late turns of a run, because the response stopped before the model had finished and needs more room for its output.",
+   "Retry the turn on the primary with exponential backoff, because a response that ends early is transient and tends to succeed on a later attempt."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A fallback chain should react to why a response ended, because a stop reason arrives in a successful response and is not an error. model_context_window_exceeded means that generation reached the context window of the model, so the response is truncated and the same request stops in the same way on any route with that model. The remedy is context management, with server-side compaction as the primary strategy for long-running conversations.",
+  "rationale": [
+   "Correct: Both platforms return HTTP 200 with the same stop reason at 987,400 input tokens: the conversation has reached the context window of the model. That is truncation, not a platform fault. Compacting earlier turns frees the window so that the run can continue.",
+   "Incorrect: A further platform helps when the cause is capacity, which shows as 429 or 529 errors. These are successful responses whose stop reason reports a full context window. The same model has the same window on a third platform, so the request would stop there as well.",
+   "Incorrect: A higher max_tokens fixes a response that ends with stop_reason max_tokens. Here the context window of the model is the limit that was reached, with 987,400 tokens of input, and a larger output allowance cannot create room inside a window that is already full.",
+   "Incorrect: Backoff suits transient conditions such as overload. This stop is deterministic: the same 987,400-token request produced the same stop reason on two platforms. A retry sends the same full context again and adds cost without changing the outcome."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+ },
+ {
+  "id": "2.1.1-07",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lamna Healthcare Company runs a patient-portal assistant on the Claude API with the Python SDK and its default retry settings. The product has a fallback screen that offers a callback from a nurse, and the SLO says that a patient sees an answer or that screen within 8 seconds. During a 12-minute episode yesterday:\n\n```\nHTTP 529 overloaded_error on first attempts      35%\nHTTP 429 responses                                0\nrequests that failed after the SDK attempts      11%\np95 time until the patient saw anything          21 s   (normal: 4 s)\ninput tokens used                                31% of the ITPM limit\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Request a higher usage tier for the organization, because overload errors show that the organization has outgrown the capacity of its tier.",
+   "Raise max_retries from 2 to 5 for the assistant, because more attempts with backoff give each request a better chance during the episode.",
+   "Set inference_geo to us on each request during an episode, because requests that are pinned to one geography avoid the overloaded capacity.",
+   "Add a circuit breaker that opens on a sustained 529 rate and shows the callback screen at once, because retries during an overload outlast the SLO."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A 429 and a 529 call for different reactions. A 429 concerns the limits of your own organization and usually carries a retry-after value; a 529 means that the API is temporarily overloaded by traffic across its users. When a latency SLO is shorter than the retry sequence, a circuit breaker that fails fast to a degraded experience protects users better than further attempts.",
+  "rationale": [
+   "Incorrect: A higher tier raises the per-minute limits of the organization and is the answer to 429 errors. The episode had no 429 and used 31% of the ITPM limit. A 529 reports that the API is overloaded by traffic across its users, which a tier change does not address.",
+   "Incorrect: More retries raise the success rate of isolated transient errors when time is available. The default attempts already pushed the p95 wait to 21 seconds against an 8-second SLO, so more attempts lengthen the wait and add load while the overload lasts.",
+   "Incorrect: The us value exists for data residency and restricts inference to US infrastructure. The default global value lets inference run in any available geography for availability, so pinning narrows the capacity that can serve a request during an overload.",
+   "Correct: A 529 means that the API is temporarily overloaded by traffic across its users, which the client cannot fix, and the default retries pushed the p95 wait to 21 seconds against an 8-second SLO. A breaker that opens on a sustained 529 rate sends patients to the callback screen at once and lets a few probe requests detect recovery."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ },
+ {
+  "id": "2.1.1-08",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Woodgrove Bank streams long credit-memo drafts from a Sonnet model to analysts. The drafts are plain text without tool calls. About 3% of streams are cut off by network faults between the bank and the API. The application then discards the text and starts the request again, and analysts complain that they wait twice.\n\n```\ninterrupted streams last week             1,140\nshare of the draft received on average    72% at the moment of the interruption\ntime to generate a full draft             50 s on average\nerror events inside the stream            0   (the connections dropped)\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Switch the drafts to non-streaming requests with a longer client timeout, because one complete response cannot be cut off halfway through.",
+   "Keep the text that arrived and send a new request that asks the model to continue from that point, because received text can be resumed.",
+   "Raise max_retries in the SDK for the drafting requests, because the SDK retries a failed request and resumes the stream where it stopped.",
+   "Route the request to a second platform after an interruption, because a dropped connection shows that the first platform is unhealthy."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A stream that breaks is not a total loss. The recovery pattern is to save the content that was received and to build a continuation request, so that the model produces only the rest. Text blocks can be resumed in this way; tool use and thinking blocks cannot be partially recovered, and the SDK does not retry a stream that has already started.",
+  "rationale": [
+   "Incorrect: A non-streaming request suits short responses. A 50-second generation over the same network can still lose its connection, and then nothing at all has been received, so the analyst waits for a full repeat. Streaming is the recommended mode for long requests.",
+   "Correct: On average 72% of a draft has arrived when the stream breaks. The documented recovery is to capture the partial response and send a continuation request, so that only the remaining part is generated. Text blocks can be resumed, and these drafts contain no tool calls.",
+   "Incorrect: SDK retries cover failures before a response starts, such as connection errors, timeouts and retryable statuses. Once a stream has started the SDK does not resume it, so the application has to handle the interruption. A higher retry count changes nothing for these 1,140 cases.",
+   "Incorrect: A second platform helps when the first one returns overload or server errors. The streams carried no error events; the faults lie in the network between the bank and the API. A reroute also starts the draft from the beginning, which is the waiting that analysts complain about."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/streaming"
+ },
+ {
+  "id": "2.1.1-09",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A government tax agency runs a notice-drafting assistant. A residency rule requires that inference stays in the United States. The primary route is the Claude API with inference_geo set to us, in a workspace that allows no other geography. For an outage of the primary, the team is adding a second route through Claude Models on Google Cloud (Google managed). A drill of an interim idea on the primary route failed:\n\n```\ndrill 1   primary route, inference_geo = \"global\"   ->  HTTP 400 invalid_request_error on every request\n```\n\nThe team wants the highest availability that the rule allows on the second route. Which design should the team choose?",
+  "choices": [
+   "Use the global endpoint on the second route, because it sends a request to any region with capacity and is the recommended endpoint type.",
+   "Use one regional endpoint such as us-east5 on the second route, because a single named region gives the strictest control over the location.",
+   "Use the us multi-region endpoint on the second route, because it sends a request to any United States region and to no region outside it.",
+   "Add global to the allowed geographies of the workspace, because the primary route can then fail over to capacity outside the United States."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A cross-region fallback has to stay inside the residency boundary of the workload. On the Claude API, inference_geo and the allowed geographies of the workspace enforce it, and a request for a geography that is not allowed returns a 400. On Claude Models on Google Cloud (Google managed), the endpoint type decides: global for any region, multi-region for the United States or the European Union, regional for one named region.",
+  "rationale": [
+   "Incorrect: The global endpoint is the recommended type when data residency is flexible, because requests go to any region with available capacity. That includes regions outside the United States, so it breaks the residency rule that the agency has to meet on every route.",
+   "Incorrect: A regional endpoint sends requests to the one region that you name and fits a single-region residency mandate. The rule here asks for the United States as a whole, and a single region offers lower availability than the multi-region endpoint, which the team wants to maximize.",
+   "Correct: The us multi-region endpoint sends requests to any region in the United States. It is documented for data residency within a broad geography with higher availability than a single region, which is exactly the highest availability that the residency rule allows.",
+   "Incorrect: Allowing global in the workspace removes the 400 error of the drill and suits a workload without a residency requirement. Here it would let inference run in any geography, which is the outcome that the rule forbids. The 400 shows the workspace restriction working as designed."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed"
+ },
+ {
+  "id": "2.1.1-10",
+  "obj": "2.1.1",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "VanArsdel, Ltd. runs a multi-agent literature system for life-science teams on a Fable model through the Claude API. The main agent sets the fallbacks parameter on its requests, so a request that the safety classifiers decline is retried on another model. Users still see refusals. One week of refusals that reached a user, by the code path that made the model call:\n\n```\ncode path                                              refusals shown to users\nmain agent request (fallbacks set)                            12    (3%)\nsubagent call made inside a tool execution                   312   (78%)\nhandler that sends a request again after a 529 error          76   (19%)\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Retry a refused subagent call on the same model up to three times, because a second attempt with the same input often passes the classifiers.",
+   "Configure a fallback on the model calls that subagents make, because the fallbacks parameter of the main request does not carry over to them.",
+   "Raise the rate limit of the fallback model in the workspace, because a refusal is returned when the fallback model has no capacity left.",
+   "Set the fallback in the handler that sends a request again after an error, because a request that is resent without it loses the protection.",
+   "Turn the fallback on through one shared configuration flag for the service, because a single switch keeps each code path consistent."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Refusal fallback protects only the requests that carry it. The fallbacks parameter does not propagate to model calls that run inside tool execution, and retry handlers, error-recovery branches and background workers each need it as well. Because a refusal is an HTTP 200 response, count refusals and fallback-served responses per code path to find the paths that are unprotected.",
+  "rationale": [
+   "Incorrect: Repeating a call helps with transient errors such as overload. A refused request that is sent to the same model again usually earns another refusal, so three attempts mostly produce three refusals. The 312 subagent refusals need a route to a different model.",
+   "Correct: 78% of the refusals that reach users come from subagent calls made inside tool execution. The fallbacks parameter does not carry over to model calls made from inside a tool, so each subagent call needs its own fallback configuration.",
+   "Incorrect: Sizing the limits of the fallback model matters when a fallback attempt is skipped because that model is rate limited. The main path, which has the fallback, shows almost no refusals; 97% come from two paths that send requests without any fallback.",
+   "Correct: 19% of the refusals come from the handler that reissues a request after a 529. A retry or recovery path that sends the request without fallback drops the protection on exactly those requests, so fallback has to be configured on every request path.",
+   "Incorrect: A central switch looks tidy, but the documentation warns that a shared flag or global toggle can drift out of sync and silently leave a request unprotected. Fallback should be a property of each request, set explicitly on the subagent calls and in the handler."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "id": "2.1.1-11",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Adatum Corporation serves a research assistant through the Claude API and is adding Claude in Amazon Bedrock as the fallback platform for outages. In a failover drill, every request was sent to the fallback for ten minutes:\n\n```\nrequest class                                    share   result on the fallback\nA  PDF passed as a Files API file reference       22%    HTTP 400 on every request\nB  question that uses the web search server tool  15%    HTTP 400 on every request\nC  cached system prompt, citations, JSON schema   63%    HTTP 200; cache_read_input_tokens = 0 on the\n                                                         first request of each prompt, above 0 afterwards\n```\n\nWhich two changes should the team make before it relies on this fallback? Each correct answer presents part of the solution.",
+  "choices": [
+   "Send the PDF content inside the request body for class A on the fallback route, because the Files API is not supported on that platform.",
+   "Remove the cache breakpoints for class C on the fallback route, because the zero cache reads show that prompt caching is not supported there.",
+   "Serve class B without the web search server tool on the fallback route, for example with a client tool, because server-side tools are not supported there.",
+   "Replace the JSON schema for class C with prompt instructions on the fallback route, because structured outputs are not supported on that platform.",
+   "Set the fallbacks parameter for classes A and B on the fallback route, because the platform then retries a failed request on a model that supports the feature."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "A cross-platform fallback serves only the requests whose features exist on the target. Claude in Amazon Bedrock supports the Messages API, prompt caching, citations, structured outputs and client tools, but not the Files API, server-side tools, the Message Batches API or server-side fallback. Test each request class in a drill and give every unsupported dependency an alternative or a degraded path before an outage.",
+  "rationale": [
+   "Correct: Class A fails on every request because Claude in Amazon Bedrock does not support the Files API. Sending the document content in the request itself removes the dependency, so the 22% of traffic that passes PDF files can be served on the fallback route.",
+   "Incorrect: Prompt caching is supported on Claude in Amazon Bedrock. A zero on the first request of each prompt is a cold cache on a route that had no traffic, and the later requests read from it. Removing the breakpoints would raise cost and uncached input for no gain.",
+   "Correct: Class B fails because server-side tools such as web search are not supported on that platform. The route needs a version of the request that does not depend on the server tool, such as a client tool for search or a degraded answer without live search.",
+   "Incorrect: Dropping a feature on the fallback route is right when the platform lacks it. Structured outputs and citations are among the supported features there, and class C returned HTTP 200 in the drill, so this change would lower output reliability without a reason.",
+   "Incorrect: The fallbacks parameter retries a request that the safety classifiers declined on another model. It does not react to a 400 for an unsupported feature, and server-side fallback is itself not supported on Claude in Amazon Bedrock."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "id": "2.1.1-12",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Contoso, Ltd. runs a code-security assistant on a Fable model through the Claude API at a steady 2,000 requests per minute. Each request names one qualified Opus model in its fallbacks list; compliance allows no other fallback model. To protect the budget, the workspace limit of that Opus model was set to 20 requests per minute. Figures for last week:\n\n```\ndeclined by the classifiers on the Fable model         60 per minute  (3% of requests)\nanswered by the fallback model                         20 per minute\nrefusals returned to users                             40 per minute  (2% of requests)\nreturned refusals with stop_details.recommended_model set:  100%\n```\n\nAn engineer reads the 2% as classifiers that are too strict and wants to rewrite the prompts. What should the team do?",
+  "choices": [
+   "Rewrite the system prompt so that fewer requests are declined, because the 2% of refusals that reach users come from wording that trips the classifiers.",
+   "Raise the workspace limit of the fallback model to cover about 60 requests per minute, because a rate-limited fallback returns the refusal unanswered.",
+   "Add a second and a third model after the Opus model in the list, because the API moves on to the next entry when an entry cannot serve the request.",
+   "Retry each returned refusal on the Fable model with backoff, because the fallback model has free capacity again a few seconds after the refusal."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A fallback model needs capacity for the traffic that falls back to it. Every attempt counts against the rate limits of its own model, and when a fallback model is rate limited or overloaded the API returns the preceding refusal with stop_details.recommended_model set and tries no later entries. Multiply the expected refusal rate by the request rate to size the limits of the fallback model.",
+  "rationale": [
+   "Incorrect: Prompt changes can lower the decline rate when wording causes it, and that may be worth a later look. The table shows a different cause for what users see: 60 requests per minute are declined, the fallback serves 20, and the other 40 come back with recommended_model set.",
+   "Correct: A recommended_model on every returned refusal shows that the fallback attempt was skipped. When a fallback model is rate limited the API returns the preceding refusal, and a limit of 20 against 60 declines per minute explains the 40. Size the fallback limit for the refusals you expect.",
+   "Incorrect: A longer chain helps when a fallback model itself declines the request. When a fallback model is rate limited the API returns the preceding refusal and tries no later entries, and compliance allows only the one qualified model in any case.",
+   "Incorrect: Waiting helps when the retry reaches a model that can answer. A retry on the Fable model starts with the model that declined, and the 20-per-minute limit of the fallback is still exceeded by 60 declines per minute, so most retries end as refusals again."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback"
+ },
+ {
+  "id": "2.1.1-13",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Northwind Traders generates supplier-risk briefings with non-streaming Messages API requests through the Python SDK. To meet a responsiveness goal, a developer set the client timeout to 30 seconds two weeks ago; max_retries has its default value. Since then long briefings fail, and the number of requests sent for them has tripled. The on-call engineer suspects an overloaded API. Client log for a long briefing:\n\n```\nattempt 1   30.0 s   APITimeoutError\nattempt 2   30.0 s   APITimeoutError\nattempt 3   30.0 s   APITimeoutError   -> job failed\nHTTP 429 / 529 responses in the same period: 0\ngeneration time of long briefings before the change: p50 44 s, p95 71 s\n```\n\nReaders need the complete briefing, and the service must still notice a stalled request within 30 seconds. Which change should the team make?",
+  "choices": [
+   "Raise max_retries from 2 to 5 for the briefing requests, because more attempts give each briefing a better chance while the API is slow to respond.",
+   "Set max_retries to 0 for the briefing requests, because the repeated attempts are the reason that the request volume for long briefings has tripled.",
+   "Lower max_tokens until a briefing is generated within 30 seconds, because a shorter response is complete before the client timeout is reached.",
+   "Stream these requests and time out on silence between events and not on total duration, because the SDK now abandons requests that would have finished."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A client timeout that is shorter than the expected generation time makes the client end the connection and retry without ever receiving a response. The Python SDK times out after 10 minutes by default, retries timed-out requests twice, and accepts a granular timeout with separate connect and read values. For long generations, stream the response and bound the wait for the next event instead of the total duration.",
+  "rationale": [
+   "Incorrect: More attempts help when failures are transient. Each attempt here is cut off by the client at 30 seconds while a long briefing needs 44 to 71 seconds, so every further attempt fails in the same way and the request volume grows from three to six times.",
+   "Incorrect: Turning retries off stops the tripled volume, since the SDK retries a timed-out request twice by default. The single remaining attempt still ends at 30 seconds, before a long briefing is complete, so readers would still receive no briefing.",
+   "Incorrect: A lower max_tokens shortens generation and suits output that may be cut. Readers need the complete briefing, and a response that stops at max_tokens is truncated. The timeout was chosen for responsiveness, not because the briefings are too long.",
+   "Correct: The API returned no 429 or 529; the client ends each request at 30 seconds although generation takes 44 to 71 seconds, and the SDK retries timeouts twice. Streaming with a read timeout between events keeps the request alive while output arrives and still detects a stalled connection."
+  ],
+  "ref": "https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python"
+ },
+ {
+  "id": "2.1.1-14",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Tailspin Toys serves a support assistant through the Claude API. A gateway paces traffic from the anthropic-ratelimit response headers and sheds load when the remaining tokens reach zero. The team added Claude in Microsoft Foundry as the fallback platform, with a deployment named support-prod-sonnet. In the first failover drill no user request was answered:\n\n```\nphase 1   model = the model ID that is used on the Claude API\n          -> error: deployment not found\nphase 2   model corrected by hand; 40 responses with HTTP 200 and no anthropic-ratelimit headers\n          -> gateway reads the missing headers as 0 tokens remaining and sheds 100% of the traffic\n```\n\nWhich two changes should the team make to the Foundry route? Each correct answer presents part of the solution.",
+  "choices": [
+   "Request a higher quota for the deployment in the Azure portal, because the gateway measured that no tokens remained after the first 40 requests.",
+   "Pass the deployment name in the model parameter on this route, because Foundry addresses a deployment and its name can differ from the model ID.",
+   "Set the fallbacks parameter on this route to the Claude API model, because Foundry then hands a request back when the deployment cannot serve it.",
+   "Send inference_geo with each request on this route, because Foundry needs the geography of a request in order to select the matching deployment.",
+   "Pace this route from 429 responses and Azure monitoring, because Foundry does not return the Anthropic rate limit headers that the gateway reads."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "A fallback platform can differ in request addressing and in the signals it returns, not only in features. In Claude in Microsoft Foundry the model parameter is a deployment name, responses do not carry the Anthropic rate limit headers, and rate limiting is managed through Azure. A gateway that fails over has to translate model names for each route and must not depend on headers that the target does not send.",
+  "rationale": [
+   "Incorrect: A quota increase is the answer to real 429 responses from the deployment. The 40 responses were HTTP 200; the zero is the gateway's reading of headers that Foundry does not send. More quota would leave the gateway shedding 100% of the traffic.",
+   "Correct: On Foundry the model parameter carries the deployment name, which defaults to the model ID but can be customized and cannot be changed later. The deployment is named support-prod-sonnet, so the route has to map the model to that name instead of forwarding the Claude API model ID.",
+   "Incorrect: The fallbacks parameter asks the API to retry a classifier refusal on another model. It does not route between platforms, and server-side fallback is not supported for Claude in Microsoft Foundry, where the client-side pattern is used instead.",
+   "Incorrect: The inference_geo parameter controls where inference runs on the Claude API. It is not applicable on Foundry, where the deployment type, such as Global Standard or US Data Zone Standard, decides the location. It would not fix either phase of the drill.",
+   "Correct: Foundry does not include Anthropic's standard rate limit headers in its responses and points to Azure's monitoring tools and to backoff on 429 instead. The gateway must not treat missing headers as zero remaining tokens; on this route it needs a different pacing signal."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry"
+ },
+ {
+  "id": "2.1.1-15",
+  "obj": "2.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Litware, Inc. serves the same Sonnet model to a contract assistant through two cloud platforms in an active-active setup with equal traffic. Each route has a circuit breaker that opens on HTTP error rate and on latency. Lawyers have reported odd answers for six days. The numbers for each route:\n\n```\nroute        HTTP 5xx   p95 latency   daily graded sample, pass rate\n                                      day 1    day 3    day 6\nplatform A     0.2%       3.1 s        91%      88%      84%\nplatform B     0.2%       3.0 s        91%      91%      90%\n```\n\nPrompt, model ID and request parameters are identical on both routes, and the team deployed nothing in this period. Which change should the team make to the failover design?",
+  "choices": [
+   "Add a per-route quality signal from continuous evaluations to the routing decision and shift traffic to platform B, because a fault can lower quality without errors.",
+   "Tighten the latency and error thresholds of both circuit breakers, because a more sensitive breaker opens earlier on a route whose answers are getting worse.",
+   "Strengthen the system prompt with stricter instructions on both routes, because a falling pass rate shows that the model follows the current prompt less well.",
+   "Pin both routes to the previous model version, because a drop on one route shows that the current model version behaves differently on each cloud platform."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Health checks for a multi-platform setup should cover answer quality, not only availability. Anthropic's postmortem of three infrastructure bugs shows that output quality can degrade on one platform at a different rate than on another while standard checks stay green, and that continuous quality evaluations on production systems are the detection method. A per-route quality signal lets routing move traffic away from a degraded platform.",
+  "rationale": [
+   "Correct: With identical prompt and model, the pass rate fell from 91% to 84% on platform A alone while errors and latency stayed equal. Anthropic's postmortem describes infrastructure bugs that degraded response quality at different rates on different platforms and names continuous quality evaluations on production systems as the remedy.",
+   "Incorrect: Tighter thresholds help when a failing route shows more errors or slower responses. Both routes report 0.2% 5xx and about 3 seconds at p95, so no threshold on these signals separates them. The breaker needs a signal that moves with answer quality.",
+   "Incorrect: Prompt work is the answer when quality falls on every route that uses the prompt. Platform B holds 90% to 91% with the same prompt and model, so the prompt is not what changed. A prompt edit would also blur the comparison between the two routes.",
+   "Incorrect: A rollback is a sound mitigation when a model change caused a regression. No model change took place, and platform B serves the same model at a stable pass rate. Moving both routes to another version would add a migration without removing the fault on platform A."
+  ],
+  "ref": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues"
+ },
+ {
+  "id": "2.1.2-01",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "First Up Consultants generates long market reports on an Opus model through the Claude API. At peak hours some requests fail with HTTP 429. The team plans to add prompt caching to the shared style guide to gain headroom. Headers of the last successful response before a failure:\n\n```\nanthropic-ratelimit-requests-remaining:         3,620        (limit 4,000)\nanthropic-ratelimit-input-tokens-remaining:     1,480,000    (limit 2,000,000)\nanthropic-ratelimit-output-tokens-remaining:    0            (limit 400,000)\n```\n\nWhat should the team do?",
+  "choices": [
+   "Add prompt caching to the shared style guide as planned, because tokens that are read from the cache do not count toward the token limits.",
+   "Pace the report jobs by the output tokens that they generate per minute, because the output-token limit is the limit that is exhausted here.",
+   "Lower max_tokens on the report requests to the typical report length, because the limit reserves the requested maximum for each request.",
+   "Merge several reports into one request to send fewer requests per minute, because the request limit is the first limit that a burst reaches."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The Messages API enforces requests, input tokens and output tokens per minute separately for each model class, and a 429 names the limit that was exceeded. The rate limit headers show the remaining allowance for each one. Find the limit that is exhausted before choosing a remedy: caching relieves ITPM only, and max_tokens has no effect on OTPM, which counts tokens that are generated.",
+  "rationale": [
+   "Incorrect: Caching raises throughput when the input-token limit binds, because cache reads are excluded from ITPM. The headers show 1,480,000 of 2,000,000 input tokens still available and no output tokens left. Caching does not reduce the output tokens that the reports generate.",
+   "Correct: Requests and input tokens have ample room, while the output-token allowance is at zero. Long reports are output-heavy, so the service has to schedule them against the output tokens generated per minute, or ask for a higher OTPM limit if that pace is too low.",
+   "Incorrect: This would matter if the limit counted the requested maximum. OTPM is evaluated as output tokens are produced and counts only the tokens that are generated; max_tokens does not factor into it. A lower value changes nothing unless it truncates the reports.",
+   "Incorrect: Fewer, larger requests help when requests per minute is the limit that binds. The headers show 3,620 of 4,000 requests remaining. Merged requests generate the same number of output tokens, so the exhausted limit is reached just as quickly."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "2.1.2-02",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "City Power & Light runs a tariff-question assistant on the Claude API. Every request starts with the same 60,000-token tariff manual, followed by a question of about 500 tokens. At 120 requests per minute the service receives HTTP 429 errors that name the input-token limit of 2,000,000 tokens per minute. The usage block of a typical response:\n\n```\ninput_tokens:                  60,500\ncache_creation_input_tokens:        0\ncache_read_input_tokens:            0\noutput_tokens:                    310\n```\n\nWhich change should the team make to serve this traffic within the limit?",
+  "choices": [
+   "Lower max_tokens from 4,096 to 512 on each request, because the limit counts the requested output together with the input of a request.",
+   "Spread the 120 requests evenly over each minute, because the limit is enforced over short intervals and bursts trigger the errors.",
+   "Send the requests with inference_geo set to us and to global in turn, because each geography has its own pool of input tokens per minute.",
+   "Mark the tariff manual as a cacheable prefix, because tokens that are read from the cache do not count toward the input-token limit."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The input-token limit is cache-aware: input_tokens and cache_creation_input_tokens count toward ITPM, and cache_read_input_tokens do not. Caching a large shared prefix therefore raises the effective throughput without a higher limit. Check the usage block first: when cache reads are zero on a prompt with a long repeated prefix, the whole prefix is being counted on every request.",
+  "rationale": [
+   "Incorrect: This would help if the input-token limit included the output allowance. ITPM counts uncached input tokens and tokens written to the cache, and max_tokens plays no part in it. The 60,500 input tokens of each request stay the same.",
+   "Incorrect: Even pacing removes errors when the average load fits the limit and only bursts exceed it. Here 120 requests of 60,500 tokens need 7,260,000 input tokens per minute against a limit of 2,000,000, so the load is too high at any pacing.",
+   "Incorrect: Splitting traffic would help if each geography had a separate allowance. Rate limits are shared across inference_geo values: requests for us and for global draw from the same pool, so the 7,260,000 tokens per minute still meet one limit of 2,000,000.",
+   "Correct: The usage block shows that the 60,000-token manual is sent uncached on every request. Once it is read from the cache, it no longer counts toward ITPM; the 500-token questions add up to about 60,000 tokens per minute, far below the limit of 2,000,000."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "2.1.2-03",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fourth Coffee runs a menu-translation job on a Haiku model through the Claude API. A scheduler releases 600 short requests at second 0 of every minute. The request limit of the organization for this model is 1,000 per minute, yet about 40% of the requests in each release fail:\n\n```\nrequests released per minute         600   (within the first 2 seconds)\nHTTP 429 per release                 about 240; the message names the request limit\nerror.details.error_code             (none)\nrequests sent in seconds 3 to 59     0\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Release the requests at an even rate of about 10 per second, because the limit is enforced over short intervals and is refilled continuously.",
+   "Request a higher request limit for the organization, because 600 requests in one release are more than the current limit is able to absorb.",
+   "Hold the failed requests until second 0 of the next minute, because the request allowance of the organization is reset at each minute boundary.",
+   "Add prompt caching to the shared translation instructions, because tokens that are read from the cache leave more room for each release."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Rate limits use the token bucket algorithm: capacity is replenished continuously up to the maximum and is not reset at fixed intervals. A per-minute limit can therefore be enforced over shorter intervals, for example 60 requests per minute as one request per second, and a short burst can fail although the average rate is well below the limit. Spread scheduled work evenly across the minute.",
+  "rationale": [
+   "Correct: 600 requests per minute are below the limit of 1,000, but they arrive within two seconds. The API uses a token bucket, so a per-minute limit can be enforced over shorter intervals and short bursts trigger 429 errors. Ten requests per second keep the same volume without the burst.",
+   "Incorrect: A higher limit is the remedy when sustained demand exceeds the limit. The job needs 600 requests per minute against a limit of 1,000 and sends nothing for 57 seconds of each minute. The burst causes the errors, and a larger limit is not needed to remove it.",
+   "Incorrect: This assumes a fixed window that resets each minute. Capacity is replenished continuously up to the maximum, so a failed request can be retried after the retry-after delay. Holding 240 requests would add them to the next release and enlarge that burst.",
+   "Incorrect: Caching raises headroom when the input-token limit binds, because cache reads are excluded from ITPM. The error message names the request limit, which counts requests whatever their token content. The number of requests in each burst stays 600."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "2.1.2-04",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank re-scores about 150,000 loan files every night with synchronous Messages API requests, on the same Sonnet model and in the same organization as its fraud-desk assistant, which is staffed around the clock. The scores are used three days later. Each loan file is different, and the shared instruction is 300 tokens long. Between 01:00 and 05:00:\n\n```\ninput tokens used by the re-scoring job       92% of the ITPM limit\nHTTP 429 seen by the fraud-desk assistant     17% of its requests\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Start the re-scoring job at 22:00 and no longer at 01:00, because an earlier start moves the job away from the hours in which the assistant is used.",
+   "Add prompt caching to the re-scoring requests, because tokens that are read from the cache do not count toward the input-token limit.",
+   "Submit the re-scoring through the Message Batches API, because batch usage does not count against the rate limits of the Messages API.",
+   "Raise max_retries in the fraud-desk assistant from 2 to 6, because more attempts let a request wait until the job leaves some capacity free."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Work that needs no immediate response belongs in the Message Batches API. The Batches API has its own limits, and its usage does not affect the rate limits of the Messages API, so bulk jobs stop competing with interactive traffic on the same model. Most batches finish within an hour, and a batch has up to 24 hours before unprocessed requests expire.",
+  "rationale": [
+   "Incorrect: Moving a job to a quiet period works when the interactive service has quiet hours. The fraud desk is staffed around the clock, so a job that takes 92% of the ITPM limit for four hours starves the assistant at 22:00 just as it does at 01:00.",
+   "Incorrect: Caching frees ITPM when requests share a long prefix. Each loan file is different and the shared instruction is 300 tokens, so almost every input token of the job would still be uncached and would still count toward the limit.",
+   "Correct: The scores are used three days later, so nothing waits for an immediate response. Batch usage does not affect the rate limits of the Messages API, which removes the competition with the fraud-desk assistant, and most batches finish in less than an hour.",
+   "Incorrect: More retries ride out a short spike. The job holds 92% of the limit for four hours, so the assistant would wait through repeated attempts on 17% of its requests while fraud analysts are in a live case. The contention itself has to be removed."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "2.1.2-05",
+  "obj": "2.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. offers a document assistant to 40 enterprise tenants. Every tenant is served through one workspace of one Claude API organization, with a separate API key for each tenant. During an incident yesterday every tenant received HTTP 429 errors. The gateway logs for that hour:\n\n```\ntenant                                  share of the input tokens per minute at the peak\nT17 (bulk import by the customer)       81%\nother 39 tenants together               19%\n```\n\nThe team wants one tenant to be unable to starve the others. Which change should the team make?",
+  "choices": [
+   "Set a monthly spend limit for the API key of tenant T17, because a spend limit stops a tenant as soon as its usage for the month becomes too high.",
+   "Place the tenants in separate workspaces with rate limits below the organization limit, because a workspace limit caps what one tenant can consume.",
+   "Request a higher usage tier for the organization, because a higher input-token limit leaves enough room for a bulk import by one of the tenants.",
+   "Issue a second API key to each tenant and alternate between the two keys, because rate limits are counted for each key and the load is then spread."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Rate limits are enforced at the organization level, and each workspace can be given lower limits for requests, input tokens and output tokens per minute. A workspace is therefore the unit of throughput isolation: a tenant in its own workspace cannot consume more than the cap of that workspace. API keys inside one workspace share the limits of that workspace and of the organization.",
+  "rationale": [
+   "Incorrect: A spend limit caps the monthly cost of a workspace or an organization and suits budget control. It does not shape usage per minute: a bulk import can take 81% of the input tokens in one hour long before a monthly amount is reached, and it is not set per key.",
+   "Correct: Custom rate limits can be set for each workspace to protect the other workspaces from overuse. With T17 in its own workspace and a limit below the organization limit, its import is throttled at that cap and the capacity above it stays available to the other tenants.",
+   "Incorrect: A higher tier is right when the combined normal demand outgrows the limit. It gives no isolation: a larger import, or two imports at once, can again take most of the organization limit. The requirement is that one tenant cannot starve the others.",
+   "Incorrect: Separate keys help with attribution and rotation. Rate limits are enforced for the organization and, where configured, for a workspace, so the keys of one workspace draw on the same allowance. The import by T17 would still consume 81% of it."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "id": "2.1.2-06",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Relecloud runs four workspaces in one Claude API organization whose input-token limit for the Sonnet model class is 2,000,000 per minute: one workspace for premium customers and three for standard customers. To guarantee capacity, an engineer set the input-token limit of each workspace to 1,200,000. The premium workspace needs up to 800,000 tokens per minute. At the peak yesterday:\n\n```\nthree standard workspaces together     1,650,000 input tokens per minute\npremium workspace                        350,000 input tokens per minute, then HTTP 429\norganization total                     2,000,000 input tokens per minute\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Raise the limit of the premium workspace to 2,000,000, because a workspace that holds the full organization limit is served ahead of the other workspaces.",
+   "Set the premium limit to 3,000,000 through the Rate Limits API, because a value above the organization limit reserves the extra capacity for that workspace.",
+   "Move the premium customers to the default workspace, because the default workspace is exempt from the limits that are set on the other workspaces.",
+   "Lower the limits of the three standard workspaces so that together they stay within 1,200,000, because a workspace limit is a cap and not a reservation."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A workspace rate limit is an upper bound, and the organization limit applies on top of it even when the workspace limits add up to more. Capacity for one workspace is protected by capping the others, so that the sum of their caps leaves the room that the protected workspace needs. Compare the usage of the throttled workspace with its own cap, and the organization total with the organization limit, to see which of the two was reached.",
+  "rationale": [
+   "Incorrect: A higher workspace limit helps when a workspace is throttled by its own limit. The premium workspace was rejected at 350,000 tokens, far below its cap of 1,200,000, because 1,650,000 plus 350,000 used up the organization limit of 2,000,000. A workspace limit is a cap and gives no precedence.",
+   "Incorrect: The Rate Limits API is the right tool to manage workspace limits from code. It stores a value above the organization limit but still enforces the lower of the two, so 3,000,000 behaves like 2,000,000 and reserves nothing for the premium workspace.",
+   "Incorrect: Every organization has a default workspace, and it has no reserved share of the limits: a workspace without limits of its own inherits the organization limit, and that limit was the one exhausted by the standard workspaces.",
+   "Correct: Workspace limits can keep a workspace below the organization limit, and the organization limit applies even when workspace limits add up to more. Capping the standard workspaces at 1,200,000 in total leaves 800,000 of the 2,000,000 for the premium workspace."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "id": "2.1.2-07",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lamna Healthcare Company sends every Claude API call of its internal applications through one gateway. The gateway paces each workspace against an input-token budget that was copied from the Claude Console into a configuration file eight months ago. Since then the organization has moved to a higher usage tier, and an administrator has lowered the limit of the billing workspace so that its bulk jobs cannot crowd out the clinical workspace. Figures for the peak hour yesterday, in input tokens per minute:\n\n```\nworkspace   budget in the gateway file   limit in force   demand      result\nclinical    2,000,000                    5,000,000        3,100,000   held in the gateway queue for up to 40 s; no HTTP 429\nbilling     2,000,000                      800,000        1,900,000   HTTP 429 on 58% of requests\n```\n\nWhich change should the team make to the gateway?",
+  "choices": [
+   "Set both budgets in the configuration file to 5,000,000, because the organization now has the higher limits of its new usage tier.",
+   "Clear the limit of the billing workspace, because a workspace that inherits the organization limit is no longer rejected at 800,000.",
+   "Retry rejected billing requests in the gateway with exponential backoff, because a 429 clears once the workspace allowance is replenished.",
+   "Read the organization and workspace limits from the Rate Limits API at startup and on a schedule, because the copied budgets have drifted."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A gateway that paces traffic needs the limits that are in force, and those change: the usage tier moves, and administrators set workspace limits below the organization limit. The Rate Limits API gives programmatic access to the organization and workspace limits, and the documentation advises gateways and proxies to read them at startup and on a schedule instead of hardcoding values that drift. The lower of the workspace and the organization value is the one that is enforced.",
+  "rationale": [
+   "Incorrect: New fixed values help only until the limits change again. The clinical budget would match, but the billing workspace is capped at 800,000 by its own limit, and the lower of the workspace and organization values applies. A budget of 5,000,000 there would raise the share of 429 errors.",
+   "Incorrect: Clearing an override makes a workspace inherit the organization limit, which suits a cap that is no longer wanted. This cap was set on purpose so that bulk jobs cannot crowd out the clinical workspace. The gateway should pace billing at 800,000 and not send 1,900,000.",
+   "Incorrect: Backoff rides out a short burst above a limit. Billing demand of 1,900,000 tokens per minute stays above the limit of 800,000 for the whole peak, so retries add load without adding capacity. The clinical queue, caused by a budget that is too low, would also remain.",
+   "Correct: Both rows have one cause: budgets copied by hand no longer match the limits in force, too low for clinical and too high for billing. The Rate Limits API returns the configured organization and workspace limits, so a gateway can read them at startup and on a schedule and pace each workspace at its real limit."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/rate-limits-api"
+ },
+ {
+  "id": "2.1.2-08",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wingtip Toys runs a shopping assistant through Claude Models on Google Cloud (Google managed), on the global endpoint with pay-as-you-go traffic. No data-residency rule applies, and the model in use is offered on every endpoint type. For the holiday season the team wants committed capacity for a predictable baseline and the highest availability for the bursts above it. The forecast:\n\n```\nbaseline, 18 hours a day            1,400,000 input tokens per minute\nbursts above the baseline           up to 2,300,000 more, a few times a week\nquota errors last season            11% of requests in burst minutes\n```\n\nHow should the team plan the capacity?",
+  "choices": [
+   "Buy provisioned throughput for the baseline on the global endpoint and send the bursts there as well, because the global endpoint reaches every region that has capacity.",
+   "Buy provisioned throughput for the baseline on the us multi-region endpoint and send the bursts there as well, because that endpoint routes across several regions.",
+   "Buy provisioned throughput for the baseline on a regional endpoint and send the bursts as pay-as-you-go traffic to the global endpoint, because commitments are regional.",
+   "Buy provisioned throughput for the peak of 3,700,000 tokens per minute on one regional endpoint, because committed capacity for the peak removes the quota errors."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "On Claude Models on Google Cloud (Google managed), the endpoint type sets the reach and the purchase options. Global, multi-region and regional endpoints each take pay-as-you-go traffic, and provisioned throughput needs a regional endpoint. A capacity plan can therefore commit a steady baseline in one region and send the variable remainder as pay-as-you-go traffic to an endpoint with wider routing.",
+  "rationale": [
+   "Incorrect: The global endpoint is the recommended type for pay-as-you-go traffic when residency is flexible. Committed capacity cannot be placed there: the documentation states that provisioned throughput needs a regional endpoint, so this plan cannot be bought as described.",
+   "Incorrect: A multi-region endpoint serves pay-as-you-go traffic within the United States or the European Union and suits a residency need for a broad geography. Provisioned throughput needs a regional endpoint, and bursts would lose the wider reach of the global endpoint.",
+   "Correct: Provisioned throughput needs a regional endpoint, while every endpoint type takes pay-as-you-go traffic. The baseline of 1,400,000 tokens per minute is predictable enough to commit, and the global endpoint gives the occasional bursts the widest pool of regions.",
+   "Incorrect: Committing for the peak fits a load that stays near the peak. The extra 2,300,000 tokens per minute are needed a few times a week, so most of that commitment would sit idle, and every request would depend on one region instead of the highest availability for bursts."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed"
+ },
+ {
+  "id": "2.1.2-09",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Northwind Traders sends every call to a Sonnet model on the Claude API through one FIFO queue with 60 workers. Two request classes share the queue: interactive order questions, which users abandon after 30 seconds, and nightly digest generation, which is read the next morning. When the digests start at 20:00, a worker that receives HTTP 429 puts the request back at the end of the queue at once. Data for 20:00 to 21:00:\n\n```\nqueue depth                                14,200 requests   (normal: 300)\nmedian wait of an interactive request      95 s\nHTTP 429 (input-token limit)               44% of calls; retry-after is ignored\nshare of queue entries that are digests    88%\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Release requests from the queue at the pace that the retry-after value and the remaining-token headers allow, because the workers now resend at once.",
+   "Raise the number of workers from 60 to 240, because a queue of 14,200 requests shows that the worker pool drains the queue too slowly.",
+   "Raise the abandon time of the interactive users from 30 to 120 seconds, because a median wait of 95 seconds then falls within the allowed time.",
+   "Move the digest generation to the Message Batches API, because nothing waits for it and batch usage leaves the Messages API limits to the interactive class.",
+   "Lower max_tokens on the digest requests, because the input-token limit counts the output allowance that each request reserves in advance."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "Backpressure means that the queue follows the signals of the API instead of pushing against them. The retry-after header and the anthropic-ratelimit headers tell a dispatcher when and how much it can send, and an immediate resend after a 429 only consumes more of the allowance. Work that needs no immediate answer should leave the interactive path altogether, and the Message Batches API has separate limits for it.",
+  "rationale": [
+   "Correct: 44% of calls are rejected and resent immediately, which wastes the request allowance and keeps the queue circulating. The retry-after header states how long to wait, and the rate limit headers show the remaining tokens, so the queue can release work at the pace the API accepts.",
+   "Incorrect: More workers raise throughput when the client side is the bottleneck. Here the input-token limit of the API is the bottleneck: 44% of calls already return 429. Four times as many workers would send more calls into the same limit and raise the rejection rate.",
+   "Incorrect: A longer client timeout suits requests that are slow but useful when they arrive. Users abandon after 30 seconds by their own choice, and half of the interactive requests would still wait longer than 95 seconds behind the digest backlog.",
+   "Correct: Digests make up 88% of the queue and are read the next morning, so they need no immediate response. Batch usage does not affect the rate limits of the Messages API, which leaves the input-token limit to the interactive requests that users wait for.",
+   "Incorrect: This would help if the limit counted the requested output. The input-token limit counts uncached input and cache writes, and max_tokens does not factor into the rate limits. The digests would keep the same input volume and the same share of the queue."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "2.1.2-10",
+  "obj": "2.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lucerne Publishing tags its archive of 1,200,000 articles once a quarter through the Message Batches API; the results are needed within two weeks. A script creates batches of 100,000 requests one after another. The sixth create call is rejected, and the team lead concludes that the organization needs higher Messages API limits:\n\n```\nbatches created and still in progress              5   (500,000 requests)\nlimit: batch requests in the processing queue      500,000\ncreate call for batch 6                            rejected with a rate limit error\nMessages API input tokens used                     3% of the ITPM limit\n```\n\nWhat should the team do?",
+  "choices": [
+   "Request a higher input-token limit for the Messages API, because batch requests draw on the same per-minute limits as synchronous requests.",
+   "Create batches of 200,000 requests so that six batches cover the archive, because fewer batches keep the script below the limit on create calls.",
+   "Send the remaining 700,000 articles through the Messages API at once, because its input-token limit is unused and the tagging then finishes sooner.",
+   "Create the next batch once earlier batches have finished enough requests, because the processing-queue limit of the Batches API is the limit that binds."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The Message Batches API has its own rate limits: a limit on HTTP requests and a limit on the number of batch requests that are in the processing queue at the same time, counted per request and not per batch. A large job therefore needs backpressure on submission: track the request counts of running batches and submit the next wave as capacity in the queue is released.",
+  "rationale": [
+   "Incorrect: A higher ITPM limit helps a synchronous workload that reaches it. The Message Batches API has its own limits, shared across models, and the Messages API is at 3% of its input-token limit. The rejected call hit the limit on batch requests in the processing queue.",
+   "Incorrect: Fewer, larger batches help when the limit on HTTP requests to the Batches API binds. A batch is limited to 100,000 requests, and the processing-queue limit counts individual batch requests, so 1,200,000 requests exceed 500,000 however they are grouped.",
+   "Incorrect: The synchronous API is the right path for work that needs answers now. These results are due in two weeks, and 700,000 requests at once would meet the per-minute and ramp limits of the Messages API and compete with interactive traffic at standard prices.",
+   "Correct: Five batches hold 500,000 requests in the processing queue, which is exactly the limit, and a batch request stays in the queue until it has been processed. Gating each create call on the request counts of earlier batches keeps the queue full without exceeding it."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "2.1.2-11",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Boulder Innovations extracts clauses from contracts with a Sonnet model through the Claude API. A pool of 40 workers sends one request at a time each. The business needs 200 contracts per minute and each result within five minutes, but the pipeline completes 50 per minute. The team lead has drafted a request for a higher usage tier. Peak-hour data:\n\n```\nconcurrent requests (workers)        40\nrequest duration, mean               48 s   (2,400 output tokens)\ncontracts completed per minute       50\ninput tokens per minute              900,000   of a limit of 5,000,000\noutput tokens per minute             120,000   of a limit of 1,000,000\nHTTP 429 responses                   0\n```\n\nWhat should the team do?",
+  "choices": [
+   "Raise the worker pool step by step to about 160 concurrent requests, because throughput is bound by request duration and concurrency while the limits have headroom.",
+   "Submit the request for a higher usage tier as drafted, because 50 contracts per minute at 40 workers show that the organization has reached the limits of its tier.",
+   "Add prompt caching to the extraction instructions, because input tokens that are read from the cache free the capacity for 150 more contracts per minute.",
+   "Move the extraction to the Message Batches API, because batches raise throughput and take the pipeline out of the per-minute limits of the Messages API."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Throughput has a client-side bound as well as an API-side bound: completed requests per minute equal concurrency divided by request duration, and duration grows with the output tokens of each request. Compare measured usage with the configured limits before asking for more: when usage is far below each limit and no 429 occurs, the limits are not binding and added concurrency, raised gradually, lifts throughput.",
+  "rationale": [
+   "Correct: 40 workers at 48 seconds per request complete 50 contracts per minute, with no 429. At 200 per minute the pipeline would use about 3,600,000 input and 480,000 output tokens per minute, inside both limits. The pool size is the constraint, and about 160 workers reach the target.",
+   "Incorrect: A tier increase is right when usage reaches a limit and 429 errors appear. The pipeline uses 18% of its input limit and 12% of its output limit and has received no 429. Higher limits would leave throughput at 50 per minute, because each worker still needs 48 seconds.",
+   "Incorrect: Caching raises throughput when the input-token limit binds, since cache reads are excluded from ITPM. Input usage is 900,000 of 5,000,000, so no input capacity is missing. Caching would not make the 40 workers complete more than 50 requests per minute.",
+   "Incorrect: Batches suit large volumes without a deadline and do run outside the Messages API limits. Each result is needed within five minutes, while most batches finish within an hour and can take up to 24 hours. The per-minute limits are not what holds this pipeline back."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/rate-limits-api"
+ },
+ {
+  "id": "2.1.2-12",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Blue Yonder Airlines runs two workloads through the Claude API on one Opus model that supports fast mode: a rebooking assistant that gate agents use while a passenger waits, and a background job that writes shift summaries that are read hours later. At standard speed the assistant misses its latency target; a pilot with fast mode met it. Before the holiday peak the team plans to set speed to fast on every request. Both workloads keep a cached prefix of about 30,000 tokens per session. The capacity sheet for the forecast peak minute:\n\n```\nworkload              uncached input tokens/min   output tokens/min   p95 total standard / fast (pilot)   target\nrebooking assistant            300,000                 150,000              21 s / 9 s                     10 s\nshift summaries                900,000                 520,000              not measured                   none\ntotal                        1,200,000                 670,000\n\nlimits of this model in the Claude Console   input tokens/min   output tokens/min\nstandard speed                                   5,000,000          1,000,000\nfast mode                                        1,500,000            250,000\n```\n\nWhich capacity plan should the team adopt?",
+  "choices": [
+   "Set speed to fast on every request and resend at standard speed after a 429, because the fallback keeps each request served once the fast mode limit is reached.",
+   "Request a higher usage tier before the peak, because 670,000 output tokens per minute come close to the output limit that the model has at standard speed.",
+   "Set speed to fast on the assistant alone and keep the summaries at standard speed, because fast mode has its own limit and the assistant output fits within it.",
+   "Submit the summaries through the Message Batches API with speed set to fast, because batch usage is counted apart from the rate limits of the Messages API."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Fast mode raises output speed at premium pricing, and it has a dedicated rate limit that is separate from the standard limits of the model, plus ramp limits of its own. Capacity planning therefore checks each speed against its own limit: the binding constraint here is the fast mode output limit, not the standard one. Spend fast capacity on the path that has a latency target and leave work that nobody waits for at standard speed. A fallback from fast to standard speed is possible, but requests at different speeds do not share cached prefixes.",
+  "rationale": [
+   "Incorrect: The documented fallback suits an occasional 429. Here 670,000 output tokens per minute would compete for a fast limit of 250,000, so many assistant requests would run at standard speed and miss the 10-second target, and each change of speed is a cache miss on the 30,000-token prefix.",
+   "Incorrect: A tier increase helps when the standard limits bind. The forecast of 670,000 output tokens per minute is within the standard limit of 1,000,000; the plan fails on the fast mode limit of 250,000, and the summaries, which have no latency target, cause most of that demand.",
+   "Correct: The assistant needs 150,000 output and 300,000 uncached input tokens per minute, within the fast mode limits of 250,000 and 1,500,000. The summaries need 520,000 and 900,000, within the standard limits. Each workload fits its own limit, and the premium price is paid where latency matters.",
+   "Incorrect: Batch processing would suit the summaries, since nobody waits for them, and the Batches API has limits of its own. Fast mode is not available with the Batch API, so this plan cannot be carried out, and the summaries gain nothing from a higher output speed in the first place."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/fast-mode"
+ },
+ {
+  "id": "2.1.2-13",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Humongous Insurance codes 100,000 medical claim notes each night through the Message Batches API. The loader marks a note as done when its result type is succeeded and writes the results to the notes in the order of the submitted file. After a busy night an audit finds wrong and empty codes. Figures for that batch:\n\n```\nrequest_counts:                     succeeded 96,400    errored 1,100    expired 2,500\nsucceeded results by stop_reason:   end_turn 92,300     refusal 3,900    max_tokens 200\nfirst line of the results file:     custom_id = \"note-058113\"   (first submitted: \"note-000001\")\n```\n\nWhich three changes should the team make to the loader? Each correct answer presents part of the solution.",
+  "choices": [
+   "Match each result to its note by custom_id, because results can come back in a different order than the order in which the requests were submitted.",
+   "Add the fallbacks parameter to each request in the batch, because the batch then retries a refused note on another model without help from the loader.",
+   "Check the stop_reason of each succeeded result, because a refused or truncated response is also returned with the result type succeeded.",
+   "Submit the whole batch again when any request has expired, because the results of a batch are released once every request in it has succeeded.",
+   "Combine two nights into one batch of 200,000 notes, because a larger batch is given more processing capacity and its requests expire less often.",
+   "Submit the expired requests again in a new batch, because they were not sent to the model within 24 hours and were not billed."
+  ],
+  "answer": [
+   0,
+   2,
+   5
+  ],
+  "explanation": "Batch results need handling per request. Each result is succeeded, errored, canceled or expired; results can arrive in any order and are matched by custom_id; errored, canceled and expired requests are not billed. A succeeded result still carries a stop_reason, so a refusal or a max_tokens stop has to be detected inside it. The request_counts object gives the totals for reconciliation.",
+  "rationale": [
+   "Correct: The first result line belongs to note-058113, not to the first submitted note. Batch results can be returned in any order, so writing them back by position assigns codes to the wrong notes. The custom_id is the documented way to match a result to its request.",
+   "Incorrect: Server-side fallback retries a refused request within one synchronous call on supported platforms. The fallbacks parameter is not supported in batch requests, and an item that includes it comes back as an errored result, so this change would add failures.",
+   "Correct: A result of type succeeded means that a message was created, not that it is usable. The batch holds 3,900 refusals and 200 responses cut off at max_tokens among the succeeded results. The loader has to route those, for example to a fallback model or a larger max_tokens.",
+   "Incorrect: Resubmitting everything would suit a batch whose results cannot be used in part. Results are available when processing has ended, and the 92,300 good results are valid. A full resubmission would pay again for them in order to recover 2,500 expired requests.",
+   "Incorrect: Batch size is a tool for manageability, and very large datasets are better split into several batches. A batch is limited to 100,000 requests, so a batch of 200,000 cannot be created, and nothing ties a larger batch to fewer expirations.",
+   "Correct: A request expires when the batch reaches its 24-hour limit before the request could be sent to the model, and expired requests are not billed. The 2,500 notes have no result and have to be submitted again, identified by their custom_id values."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "2.1.2-14",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Consolidated Messenger extracts customs data from shipping documents. To relieve its Messages API limits, the team moved every document to the Message Batches API three weeks ago, in batches of 5,000 that are submitted every 10 minutes. About 30% of the documents carry a contractual deadline of four hours with a penalty for each late result; the rest have no deadline. Since the move:\n\n```\nbatch completion time                  p50 41 min    p90 3.1 h    p99 19 h\nrequests expired                       1.2%\nlate results with a penalty            8% of the deadline documents\nMessages API input tokens used         6% of the ITPM limit   (before the move: 96%)\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Submit batches of 500 documents every minute, because small batches are processed first and then finish inside the contractual deadline of four hours.",
+   "Send the deadline documents through the Messages API behind a paced queue and keep the rest in batches, because a batch can take up to 24 hours.",
+   "Request a higher limit for batch requests in the processing queue, because a longer queue lets the platform start each submitted batch earlier.",
+   "Submit a batch again when it has not ended after three hours, because a fresh batch is placed ahead of the older batches of the same workspace."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The Message Batches API trades latency for throughput: most batches finish in less than an hour, but processing can take up to 24 hours, depends on demand and volume, and requests can expire. Work with a deadline shorter than that window therefore belongs on the Messages API, paced within its rate limits, and batch remains the place for work without a deadline.",
+  "rationale": [
+   "Incorrect: Smaller batches are easier to manage, and batch size is one factor in processing time. Processing also depends on current demand and on request volume, and the documentation gives no completion time shorter than the 24-hour window, so a contractual four-hour deadline stays at risk.",
+   "Correct: Most batches finish within an hour, but a batch may take up to 24 hours and requests can expire, which the p99 of 19 hours and the 8% late results confirm. The 30% with a deadline need synchronous requests, and their share of the earlier load fits the ITPM limit.",
+   "Incorrect: A higher queue limit is the remedy when create calls are rejected because too many batch requests are waiting. Nothing here is rejected. The limit caps how many requests may wait; it does not make a batch finish sooner, so the late results would remain.",
+   "Incorrect: A second submission can serve as a last resort for work without a better path. Nothing in the documentation gives a new batch precedence, and the first batch keeps running, so documents are processed and billed twice while the deadline is still not assured."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "2.1.2-15",
+  "obj": "2.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Margie's Travel moved its 400 tenants from one shared workspace to one workspace for each tenant, so that 3 heavy tenants cannot starve the rest; no contract requires separate prompt caches. Every request starts with the same 30,000-token product manual, marked as a cacheable prefix with the default 5-minute cache lifetime. The heavy tenants send 100 requests per minute together. The 397 small tenants send about 50 requests per minute together, so each of them sends one request every 8 minutes. The organization limit cannot be raised this quarter. Peak data:\n\n```\n                                           before the move    after the move\ninput tokens counted toward the limit           240,000          1,725,000    (limit 1,500,000)\n  of which cache_creation_input_tokens           15,000          1,500,000\nmanual tokens read from the cache                 99.7%                67%\n```\n\nWhich two changes should the team make? Each correct answer presents a complete solution.",
+  "choices": [
+   "Raise the input-token limit of each tenant workspace to the limit of the organization, because the small workspaces are throttled by limits that were set too low.",
+   "Pool the small tenants in a few shared workspaces and keep separate workspaces for the heavy tenants, because prompt caches are isolated by workspace.",
+   "Move the manual behind the tenant question in each request, because a prefix that starts with tenant content is kept apart for each tenant in any case.",
+   "Lower max_tokens on the requests of the small tenants, because the output allowance of a request is counted toward the same limit as its input.",
+   "Use the 1-hour cache duration for the manual, because a tenant that sends a request every 8 minutes then reads the manual and does not write it again."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Workspaces isolate rate limits and also prompt caches. Splitting traffic over many workspaces therefore splits the cache: a prefix that was written once is now written in every workspace, and tokens written to the cache count toward the input-token limit while cache reads do not. Keep enough traffic in each workspace to hold the cache warm, or choose a cache duration that is longer than the gap between requests.",
+  "rationale": [
+   "Incorrect: Raising a workspace limit helps when a workspace reaches its own cap. The counted input of 1,725,000 tokens per minute exceeds the organization limit of 1,500,000, which applies whatever the workspace limits are. Higher workspace caps would also remove the isolation.",
+   "Correct: Caches are isolated by workspace, so each small tenant rewrites the 30,000-token manual when its cache has expired: 50 requests per minute write 1,500,000 tokens. In a shared workspace the manual stays warm and is read, while the heavy tenants remain capped in their own workspaces.",
+   "Incorrect: Ordering matters for caching: the shared, stable content has to come first so that it forms a common prefix. With the question in front, no request shares a prefix with another, so the manual would be uncached everywhere and the counted input would rise further.",
+   "Incorrect: This would help if the input-token limit included the requested output. ITPM counts uncached input and cache writes, and OTPM counts generated tokens; max_tokens does not factor into either. The 1,500,000 cache-creation tokens per minute would stay.",
+   "Correct: With a 5-minute lifetime, a tenant that sends a request every 8 minutes finds its cache expired and writes the manual again. With the 1-hour duration each of the 397 workspaces writes it at most about once an hour, at most roughly 200,000 tokens per minute, and the other requests read it."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/workspaces"
+ },
+ {
+  "id": "2.1.3-01",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Humongous Insurance runs a quote agent that calls a remote MCP server over Streamable HTTP. The server runs as four replicas behind a round-robin load balancer; replicas are replaced on every deploy and on scale-in. The tool start_quote keeps the draft quote in the memory of the replica that served the call, and add_coverage looks the draft up in local memory. Tool results of the last hour:\n\n```\ntool           calls   is_error results   typical error text\nstart_quote    2,140        9 (0.4%)      -\nadd_coverage   5,870    4,391 (74.8%)     no draft quote on this instance\n```\n\nThe availability target rules out running a single replica. Which change should the team make?",
+  "choices": [
+   "Enable session affinity on the load balancer by client address, because the requests of one agent then reach the replica that holds its draft quote.",
+   "Have the agent harness retry a failed add_coverage call up to four times, because one of the four replicas holds the draft and a retry can reach it.",
+   "Return a quote ID from start_quote, accept it as an argument of add_coverage and keep drafts in a shared store, because any replica can then serve it.",
+   "State in the add_coverage tool definition that start_quote must run first in the same turn, because the model then issues both calls without a gap."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The current MCP revision has no protocol-level session, so a server cannot rely on per-connection or per-instance state to relate one tool call to the next. A server that needs state across calls returns an explicit handle from a creation tool and accepts it as an argument on later calls. Stored under that handle where every instance can read it, the state survives load balancing, deploys and scale-in.",
+  "rationale": [
+   "Incorrect: Affinity keeps a client on one replica and suits state that may be lost. Replicas are replaced on every deploy and on scale-in, so drafts held in memory still vanish, and the protocol has no session for the balancer to key on. The state has to leave the replica.",
+   "Incorrect: Retries suit transient faults. Each retry has a one-in-four chance to reach the right replica, so calls multiply, and after a deploy or scale-in no replica holds the draft at all. The 74.8% error rate equals the share of calls that land on another replica.",
+   "Correct: Three of four add_coverage calls reach a replica that never saw the draft, which matches the 74.8% error rate. An explicit quote ID passed as a tool argument, with the draft stored outside the replica, lets every replica serve every call and survives replica replacement.",
+   "Incorrect: A clearer description helps when the model calls tools in the wrong order. The trace shows the right order; the calls fail because the load balancer sends them to different replicas. Two calls in one turn are still two requests that can land on two replicas."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "id": "2.1.3-02",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Relecloud operates a remote MCP server for contract data that the agents of four teams call over Streamable HTTP. Server release 6 adds an outputSchema to the tool get_contract_terms and returns the terms in structuredContent. A reporting service that validates results against that schema went live with the release, so release 6 has to stay. Since the release, the agents of two teams answer that a contract has no terms on record. A tool result of release 6 and the outcome per client:\n\n```\nresult of get_contract_terms (release 6)\n  content             []\n  structuredContent   {\"contract_id\": \"C-4471\", \"notice_days\": 60, \"renewal\": \"auto\"}\n  isError             false\n\nclient harness                  passes to the model         tasks that cite the contract terms\nteams A and B (current SDK)     structuredContent           97%\nteams C and D (older harness)   the content blocks alone     3%\n```\n\nThe harnesses of teams C and D are scheduled for an upgrade next quarter. Which change should the server team make?",
+  "choices": [
+   "Return the serialized JSON in a text content block next to structuredContent, because clients that read the content blocks alone then receive the terms again.",
+   "Remove the outputSchema from get_contract_terms and keep structuredContent, because clients that do not validate against a schema then accept the result again.",
+   "Send a tools list changed notification after each deploy, because the older harnesses then fetch the new definition and learn where the result is returned.",
+   "Return isError true with a hint to read structuredContent whenever content is empty, because the model then corrects itself and asks for the structured result."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "An MCP tool result can carry unstructured content blocks and a structuredContent value that conforms to the outputSchema of the tool. The specification says that, for backwards compatibility, a tool that returns structured content should also return the serialized JSON in a text content block. A server that moves a result to structuredContent alone breaks every client that passes only the content blocks to the model, while the call itself still succeeds. A change to the shape of a result has to stay readable for the clients that are deployed.",
+  "rationale": [
+   "Correct: The table shows that harnesses which forward the content blocks alone receive an empty list, so the model sees no terms although the call succeeded. A text block with the serialized JSON next to structuredContent, as the specification recommends, serves old and new clients and keeps the schema.",
+   "Incorrect: Dropping the schema would suit clients that reject results which fail validation. Teams C and D do not validate anything; they never read structuredContent, and the content list would stay empty. The reporting service that went live with release 6 also depends on the schema.",
+   "Incorrect: A list changed notification tells subscribed clients to fetch tools/list again, which helps when names or input schemas change. The older harnesses would learn about the outputSchema and still pass the content blocks alone to the model, and those blocks are empty in release 6.",
+   "Incorrect: isError marks a failed execution so that the model can adjust its arguments and try again. This call succeeded, and the model has no way to read a field that its harness does not forward, so a retry returns the same empty content and successful calls would be recorded as failures."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+ },
+ {
+  "id": "2.1.3-03",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Woodgrove Bank exposes a remote MCP server named ledger-mcp to its internal agents. The server reads the bearer token from each request, checks its signature against the keys of the corporate authorization server, and forwards the same token to the downstream ledger API. A security review captured these accepted requests:\n\n```\ncaller           token audience (aud)                     result at ledger-mcp   sent downstream\ntreasury agent   https://ledger-mcp.woodgrove.example           200              same token\nhr chatbot       https://hr-api.woodgrove.example               200              same token\nbuild pipeline   https://artifacts.woodgrove.example            200              same token\n```\n\nThe review raised two findings: tokens that were issued for other services are accepted, and the ledger API cannot tell that a request came through ledger-mcp. Which two changes should the team make to close these findings? Each correct answer presents part of the solution.",
+  "choices": [
+   "Require mutual TLS between the agent hosts and ledger-mcp, because a client certificate proves which workload opened the connection to the server.",
+   "Reject every token whose audience is not ledger-mcp itself, because a token that was issued for another service must not be accepted by the server.",
+   "Shorten the lifetime of access tokens to five minutes, because a token that was issued for another service then expires before it can be reused.",
+   "Call the ledger API with a token that ledger-mcp obtains for itself, because forwarding the client token hides the server and bypasses its controls.",
+   "Add a rate limit per caller identity at ledger-mcp, because a client that presents a token for another service then cannot send many requests."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "In MCP authorization the server is an OAuth resource server: it must validate that an access token was issued for it as the intended audience and must not accept or pass on any other token. Token passthrough, where the server forwards the client token to a downstream API, is an explicit anti-pattern: it bypasses controls that depend on the audience, blurs the audit trail and lets a stolen token use the server as a proxy. The server calls downstream services under its own identity.",
+  "rationale": [
+   "Incorrect: Mutual TLS authenticates the workload on the connection and suits network-level trust. The hr chatbot would hold a valid certificate and still present a token issued for the HR API. Neither finding is about who connects; both are about which token is accepted and sent on.",
+   "Correct: A valid signature only shows which authorization server issued the token. The table shows tokens for the HR API and the artifact store being accepted. Checking that the audience is ledger-mcp restores the boundary that a token is usable only at the service it was issued for.",
+   "Incorrect: Short lifetimes limit how long a stolen token is useful and suit theft scenarios. The tokens in the table are fresh and valid; they are simply issued for other services. A five-minute token for the HR API would still be accepted and forwarded within its lifetime.",
+   "Correct: Forwarding the client token makes the ledger API see the caller and no trace of ledger-mcp, and it lets clients bypass controls of the server. When ledger-mcp calls downstream with a token issued to itself, the ledger API can attribute and limit the traffic.",
+   "Incorrect: Rate limits bound the volume from one caller and suit abuse or cost control. A single request with a token for another service is already the violation, and the ledger API would still receive the client token with no sign that ledger-mcp was involved."
+  ],
+  "ref": "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices"
+ },
+ {
+  "id": "2.1.3-04",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Trey Research runs a lab-data agent whose harness acts as an MCP client for a remote records server. Server release 3.2 moved the tool export_dataset behind a new scope. Since the release every export fails, and the harness retries each call five times with backoff before it reports a tool failure. The response to each attempt:\n\n```\nHTTP/1.1 403 Forbidden\nWWW-Authenticate: Bearer error=\"insufficient_scope\",\n                  scope=\"datasets:export\",\n                  resource_metadata=\"https://records.treyresearch.example/.well-known/oauth-protected-resource\"\n```\n\nThe access token of the agent is valid for another 40 minutes and carries the scope datasets:read. Security policy forbids requesting a scope before a tool needs it. What should the team change in the harness?",
+  "choices": [
+   "Raise the retry limit and lengthen the backoff for this server, because a 403 during a release window clears once every replica runs the new version.",
+   "Refresh the access token with the refresh token before each export, because a token that is rejected by the server has expired or has been revoked.",
+   "Request every scope listed in the protected resource metadata at sign-in, because a token with the full scope set avoids challenges during a session.",
+   "Start a new authorization for datasets:read plus the challenged scope and retry a few times at most, because the token is valid but lacks that scope."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "MCP authorization separates two failures. An invalid or expired token gets HTTP 401; a valid token without the needed permission gets HTTP 403 with error=\"insufficient_scope\" and the scopes that the operation needs. The client answers a scope challenge with a step-up authorization: it requests a token for the union of its earlier scopes and the challenged ones, then retries the original request a bounded number of times.",
+  "rationale": [
+   "Incorrect: Backoff suits transient faults such as overload. The response is a deterministic scope challenge that names the missing scope, so the sixth attempt with the same token fails like the first. Five retries per export only add load and delay the tool failure.",
+   "Incorrect: A refresh suits a 401 for an expired or invalid token. This token is valid for 40 more minutes, and a refresh returns the same scopes, so the 403 stays. The header says insufficient_scope, which is a different failure from an invalid token.",
+   "Incorrect: Asking for all scopes up front avoids later challenges and suits clients that cannot run a step-up flow. It breaks the stated policy against scopes that no tool needs yet and widens what a leaked token can do. The challenge already names the single scope required.",
+   "Correct: The 403 carries error=\"insufficient_scope\" and scope=\"datasets:export\" while the token holds only datasets:read. A step-up authorization for the union of both scopes keeps the read permission, adds the one the tool needs now, and a bounded retry avoids loops when consent is refused."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization"
+ },
+ {
+  "id": "2.1.3-05",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Adatum Corporation runs claims agents whose sessions last up to six hours. The harness calls tools/list once when a session starts, validates every tool input against that cached schema and rejects parameters that the schema does not list. The claims MCP server declares listChanged and, at 13:00, added the required parameter region to get_claim. Results after the change:\n\n```\nsession started   get_claim calls   is_error results   error text\nbefore 13:00          3,412          3,412 (100%)      missing required parameter: region\nafter 13:00           1,958             11 (0.6%)      -\n```\n\nSessions must not be restarted, and the harness log shows that it never opened a subscription to the server. Which change should the team make?",
+  "choices": [
+   "Retry a failed get_claim call with exponential backoff, because a schema change on the server needs time to reach every replica behind the balancer.",
+   "Subscribe to tool list change notifications and fetch tools/list again when one arrives, because running sessions then work with the current schema.",
+   "Pin the tool list of each session to the definitions it read at the start, because a session then sees one tool schema for its whole lifetime.",
+   "Add a sentence to the system prompt that get_claim needs a region, because the model then supplies the parameter on calls in running sessions."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A tool list is not fixed for the life of a server. A server that declares listChanged sends notifications/tools/list_changed to clients that opened a subscription for it, and the client then fetches tools/list again. The time-to-live on a list result is only a freshness hint, and a client may also fetch the list again when a tool call fails in a way that suggests the definition changed. A long-running client that lists tools once will drift from the server.",
+  "rationale": [
+   "Incorrect: Backoff suits a change that is still propagating. Sessions that started after 13:00 succeed in 99.4% of calls, so the server is consistent. The old sessions send calls built from a schema without region, and a retry sends the same call again.",
+   "Correct: Every failing call comes from a session that listed the tools before 13:00 and never listed them again. The server declares listChanged, so a subscription tells the harness when to fetch tools/list again, and running sessions get the schema with region without a restart.",
+   "Incorrect: Pinning keeps what the model sees stable and suits a server that stays compatible with older definitions. Here the server requires region now, so calls built from the pinned schema fail for the rest of each six-hour session, which is the fault being reported.",
+   "Incorrect: A prompt hint can patch one known change when the harness passes extra parameters through. This harness rejects parameters that the cached schema does not list, so the call never reaches the server, and each later change of a tool would need another prompt edit."
+  ],
+  "ref": "https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions"
+ },
+ {
+  "id": "2.1.3-06",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Proseware, Inc. runs a document assistant on a current Sonnet model. The model ID in the configuration has no date suffix, and nothing in the application was deployed for three weeks. The weekly regression suite of 220 cases:\n\n```\nweek   passed      rate\n40     207/220    94.1%\n41     206/220    93.6%\n42     205/220    93.2%\nthree reruns of the week 40 build on one day:  205, 208 and 206 passed\n```\n\nAn engineer concludes that the ID is an alias that moved to a newer snapshot and proposes a change freeze until an ID with a date is configured. What should the team lead decide?",
+  "choices": [
+   "Keep the ID and treat the shift as run-to-run variation, because for this generation the dateless ID names one fixed snapshot and reruns differ as much.",
+   "Configure the same ID with a snapshot date appended and rerun the suite, because a dated ID is the form that stops the platform from moving the model.",
+   "Move the assistant to the previous Sonnet generation with a dated ID, because a model that carries a date in its ID cannot change behavior over time.",
+   "Open a support case and freeze prompt changes until it is answered, because a falling pass rate without any deployment proves a change of the weights."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "For current model generations the dateless model ID is the canonical ID of one fixed snapshot; it is not an alias that follows the newest version, and an updated model ships under a new ID. The weights behind an ID stay fixed, while serving infrastructure around the model can change and occasionally cause minor differences. Before a team acts on a small shift, it should compare the shift with the run-to-run spread of its own suite.",
+  "rationale": [
+   "Correct: The dateless ID of this generation is the snapshot itself, so no silent move to a newer model took place. The drop from 207 to 205 passed cases lies inside the 205 to 208 spread of three reruns on one day, so the data shows no change that would justify a freeze.",
+   "Incorrect: Pinning a dated snapshot is right for older generations, where a short alias pointed to the most recent dated snapshot. For this generation the dateless ID is the canonical ID of one fixed snapshot, so it is already pinned and a date suffix has nothing to add.",
+   "Incorrect: A dated ID fixes the weights exactly as the current dateless ID does, and serving infrastructure can still change for either. An older generation also reaches deprecation and retirement sooner, so the move adds a migration without removing any cause of variation.",
+   "Incorrect: A support case is reasonable once a shift exceeds the noise of the suite. Two fewer passed cases, with reruns spanning 205 to 208, prove nothing about the weights, which stay fixed for an ID. A freeze on this evidence stops work for a difference the suite cannot resolve."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+ },
+ {
+  "id": "2.1.3-07",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lamna Healthcare Company classifies referral letters into one of 14 specialties with a Sonnet model, max_tokens 300 and no thinking setting. The current model is deprecated and retires in seven weeks. The migration guide of the target Sonnet model states that a request without a thinking setting now runs with adaptive thinking. A 5% canary on the target model:\n\n```\ncohort           requests   HTTP 200   stop_reason=max_tokens   parser error (content[0] has no text)\ncurrent model     45,600     100%            0.2%                       0.0%\ntarget model       2,400     100%            9.5%                      58.0%\ntarget model, responses that the parser could read: label accuracy 97.1% (current model 96.4%)\n```\n\nAn engineer reads the table as a quality regression of the target model. What should the team do before it widens the canary?",
+  "choices": [
+   "Stop the migration and keep the current model ID, because a parser error rate of 58% shows that the target model cannot follow the output format.",
+   "Retry each response that stops at max_tokens with max_tokens doubled, because the target model writes longer answers for the same referral letters.",
+   "Read content blocks by type and size max_tokens for thinking plus the answer, because the target model thinks by default and thinking comes first.",
+   "Add an instruction to answer with the specialty name alone, because the target model follows instructions more literally and then writes less text."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A model migration can change the shape of responses without any error status. When a newer model thinks by default, a response can start with thinking blocks, so code that reads the first content block as text breaks, and max_tokens covers thinking plus text, so a response can stop at max_tokens before any text. Migration testing therefore replays real traffic against the breaking changes in the migration guide before the model ID is switched for everyone.",
+  "rationale": [
+   "Incorrect: Staying put is right when a target model fails on quality. Here the readable responses are 97.1% accurate against 96.4% today, every request returns HTTP 200, and the current model retires in seven weeks. The errors come from how the harness reads the response.",
+   "Incorrect: A larger limit on retry helps when answers are cut off by length. It doubles the cost of 9.5% of requests and leaves the 58% parser errors, because those responses are complete but start with a thinking block. The limit should be sized once, on the first request.",
+   "Correct: Both symptoms follow from thinking that now runs by default: the first block is often a thinking block, which the parser rejects, and thinking counts toward max_tokens 300, so some responses stop before any text. Reading blocks by type and resizing the limit fixes both.",
+   "Incorrect: A tighter instruction helps when the answer text itself is too long or badly formatted. Thinking is not answer text: it still precedes the label and still counts toward max_tokens, so both the parser errors and the max_tokens stops remain."
+  ],
+  "ref": "https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide"
+ },
+ {
+  "id": "2.1.3-08",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "It is 1 October. Northwind Traders serves its order assistant from the Claude API and fails over to Amazon Bedrock in one AWS region when the Claude API returns overload errors; about 0.4% of requests take that path. Both paths use the same deprecated Sonnet model. What the team has on file:\n\n```\nsource                                 content\nemail from Anthropic to the org owner  the model retires on the Claude API on 30 November\nBedrock model table                    same model, retirement date 14 October\nmigration plan                         move both paths to the new model in the week of 23 November\nfailover path                          last exercised in a test in June\n```\n\nWhich change should the team make to the plan?",
+  "choices": [
+   "Keep one date for both paths and rely on the 60-day email notice, because Anthropic announces every retirement to the owners of affected deployments.",
+   "Schedule each path against the retirement date of its own platform, because Bedrock sets its own schedule and the email covers the Claude API alone.",
+   "Audit the Claude Console usage export and migrate the API keys that still call the model first, because the export lists usage by API key and model.",
+   "Point the failover path at a model alias in place of a fixed ID, because an alias follows the newest model and removes the need to track end dates."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Retirement dates on the model deprecations page apply to Anthropic-operated platforms. Partner-operated platforms such as Amazon Bedrock set their own retirement schedules, so the status and dates of one model can differ per platform, and the retirement email goes to customers with active deployments on the Claude API. After retirement, requests to a model fail, so a rarely used failover path can break unnoticed unless each platform is tracked and tested on its own date.",
+  "rationale": [
+   "Incorrect: The email is a sound trigger for the Claude API path. It is sent for deployments on the Claude API, and Bedrock follows its own schedule: its table shows 14 October, six weeks before the planned migration. The failover path would fail from that day on.",
+   "Correct: The table shows two dates for one model: 30 November on the Claude API and 14 October on Bedrock. Requests to a retired model fail, so the failover path must be migrated and tested before 14 October, while the main path can follow the Claude API date.",
+   "Incorrect: The Console usage export is the documented audit of Claude API usage per API key and model, and it helps to find callers of a deprecated model. It does not show the Bedrock failover traffic and holds no retirement dates of another platform, so 14 October stays unaddressed.",
+   "Incorrect: Following an alias, where a platform offers one, moves traffic to a model the team has not tested at a moment it does not choose. That trades a known date for an unplanned migration of a path that was last exercised in June."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+ },
+ {
+  "id": "2.1.3-09",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fabrikam, Inc. runs a support agent on the Claude API. Each request lists the CRM MCP server in mcp_servers with a matching MCP toolset, so the platform connects to the server and runs the tool calls. A hospital customer requires that inference runs in its own AWS account on Claude in Amazon Bedrock. The first test of the unchanged request against the Bedrock endpoint:\n\n```\nPOST /anthropic/v1/messages   model: anthropic.<sonnet model>   mcp_servers: [crm-mcp]\n-> rejected with a client error\nsame request without mcp_servers and without the MCP toolset -> HTTP 200\n```\n\nThe CRM MCP server is reachable from the customer account. Which change should the team make for this deployment?",
+  "choices": [
+   "Move the request to the newest beta version of the MCP connector, because Bedrock accepts the current version of a beta feature and not older ones.",
+   "Route the Bedrock requests through an LLM gateway that forwards mcp_servers unchanged, because a pass-through gateway keeps both platforms equal.",
+   "Call the global Bedrock endpoint in place of the regional one, because the features that Bedrock offers depend on the endpoint type that is used.",
+   "Run an MCP client in the agent harness and pass the tools of the server as client tools, because the MCP connector is not offered on Bedrock."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "The same Messages API shape does not mean the same feature set on every platform. Each feature page lists the platforms that support it, and the Amazon Bedrock page lists the MCP connector among the features that are not supported there. A server-side feature that a platform lacks has to be replaced in the application: here the harness runs its own MCP client and offers the tools of the server to Claude as client tools.",
+  "rationale": [
+   "Incorrect: Moving to the newest beta version is right when a platform that offers the connector rejects a deprecated version. The Amazon Bedrock page lists the MCP connector among the features that are not supported there, so no version of the beta can enable it.",
+   "Incorrect: A pass-through gateway is useful for central credentials, logging and routing. It forwards mcp_servers to the same Bedrock endpoint, which rejects it as before. A gateway cannot add a server-side feature that the upstream platform does not run.",
+   "Incorrect: Global and regional endpoints differ in routing, data residency and price. They do not change which features the platform supports, so the request with mcp_servers is rejected on either one. The choice matters for availability and residency.",
+   "Correct: The request works once mcp_servers is removed, so the platform rejects the connector and nothing else. An MCP client in the harness connects to the CRM server, lists its tools, passes them as client tools and executes the calls, which needs no connector support from Bedrock."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "id": "2.1.3-10",
+  "obj": "2.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A platform team at Contoso, Ltd. routes 900 developers who use Claude Code through an LLM gateway that exposes the Anthropic Messages format and forwards to the Claude API. The gateway keeps an allowlist of anthropic-beta values. After the client release of this week:\n\n```\ngateway log   anthropic-beta received: 7 values; forwarded: 6 values (1 not on the allowlist, dropped)\nupstream      HTTP 400 invalid_request_error: unrecognized field in a tool definition\nscope         every request from the new client release; older clients are unaffected\nhistory       third incident of this kind in two months, each after a client release\n```\n\nWhich change should the team make to the gateway?",
+  "choices": [
+   "Add the new value to the allowlist and review the list after each client release, because the gateway must know every capability that it forwards.",
+   "Remove the unrecognized field from the request body when its beta value is dropped, because header and body then agree and the request succeeds.",
+   "Forward the anthropic-beta and anthropic-version headers unchanged, because the set of values changes with client releases and pairs with body fields.",
+   "Hold all 900 developers on the previous client release until the allowlist is reviewed, because a fixed client version sends a fixed set of beta values."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A gateway in front of an Anthropic-format upstream must forward the anthropic-beta and anthropic-version request headers unchanged and treat headers and body fields as open lists. New capabilities arrive as new beta values that travel together with new body fields; a gateway that strips the header while passing the body produces 400 errors, and one pinned to an observed list breaks on the release that introduces the next capability.",
+  "rationale": [
+   "Incorrect: Adding the value ends this incident and suits a one-off miss. It is the third incident in two months, each after a client release, so an allowlist that trails every release keeps failing. The list is the design fault, and the gateway has no need to know each value.",
+   "Incorrect: Stripping the field as well makes header and body consistent, so the 400 disappears. It also removes the capability the client asked for without telling anyone, and the gateway would need a rule for each new field. Rewriting bodies is what a pass-through layer should avoid.",
+   "Correct: The gateway dropped one beta value while the matching field in the tool definition passed through, and the upstream rejected the unpaired field. Forwarding both headers as received keeps header and body together on this release and on the next ones.",
+   "Incorrect: Pinning the client version stops new values from arriving and can buy time during an incident. It blocks every developer from fixes and features to protect a gateway rule, and the same failure returns on the day the pin is lifted."
+  ],
+  "ref": "https://code.claude.com/docs/en/llm-gateway-protocol"
+ },
+ {
+  "id": "2.1.3-11",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Tailspin Toys moved its coding agents behind a new LLM gateway on 3 March. To scan prompts for secrets, the gateway parses each request and writes it again with system and message content as plain strings. Finance reports that the daily bill rose sharply. Usage per 1,000 requests of the same workload:\n\n```\n                               before 3 March   after 3 March\nHTTP errors                         0.3%             0.3%\ninput_tokens (uncached)             2.1 M           20.4 M\ncache_read_input_tokens            17.9 M            0.0 M\ncache_creation_input_tokens         0.4 M            0.0 M\noutput_tokens                       0.9 M            0.9 M\n```\n\nThe gateway vendor suggests requesting the one-hour cache lifetime. What should the platform team do?",
+  "choices": [
+   "Request the one-hour cache lifetime through the gateway, because the secret scan adds delay and entries now expire before the next turn of a session.",
+   "Make the gateway scan without rewriting and pass cache_control and block-form content through, because the cache markers are lost without any error.",
+   "Ask the provider for a higher input-token rate limit, because ten times more uncached input tokens will soon exhaust the limit of the organization.",
+   "Shorten the system prompt of the agents until the bill is back to normal, because the full prompt is now charged as uncached input on every turn."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Prompt caching depends on cache_control markers that sit on content blocks. A gateway that rewrites request bodies, for example by turning block-form system or message content into plain strings, removes those markers. Nothing fails: every turn is billed as uncached input, which shows as high input_tokens with no cache activity in usage. A gateway should inspect requests without modifying them and forward cache_control wherever it appears.",
+  "rationale": [
+   "Incorrect: A longer lifetime helps when cache entries are written but expire between turns. After 3 March cache creation is 0.0 M as well, so no entry is written at all and there is nothing whose lifetime could be extended. The markers never reach the provider.",
+   "Correct: Total input stayed at about 20.4 M tokens, but reads and writes of the cache both fell to zero on the day the gateway began to rewrite content as plain strings. That removes the cache_control markers with no error. Passing the blocks through unchanged restores caching.",
+   "Incorrect: More quota is right when legitimate load outgrows a limit. The workload and the output tokens are unchanged; the uncached volume is a side effect of the lost markers. A higher limit would make room for the waste and leave the bill where it is.",
+   "Incorrect: A shorter prompt lowers cost for any workload and is worth doing when the prompt is bloated. It treats the symptom: the same prompt cost a fraction before 3 March because it was read from the cache, and a shorter prompt would still be billed in full on every turn."
+  ],
+  "ref": "https://code.claude.com/docs/en/llm-gateway-protocol"
+ },
+ {
+  "id": "2.1.3-12",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Litware, Inc. serves a coding assistant from one shared system prompt on two model tiers: Sonnet for standard tenants and Opus for premium tenants. Prompt revision r52 added the line \"Keep text between tool calls to one sentence.\" to curb the verbosity of a newly adopted Opus model, and went to all traffic after a check on the Opus evaluation set alone. One week later:\n\n```\ntier     model change this month   task completion r51 -> r52   output tokens per task r51 -> r52\nOpus     new model adopted               84.0% -> 84.6%               9,400 -> 6,100\nSonnet   none                            79.5% -> 73.8%               5,200 -> 4,900\n```\n\nThe team wants to keep the token saving on the Opus tier. Which two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Version the prompt per model and apply the new line to the Opus model alone, because the instruction was written for that model and harms the other.",
+   "Revert revision r52 for both tiers and accept the earlier verbosity, because a prompt that lowers completion on one tier is unsafe on every tier.",
+   "Move the standard tenants to the Opus model as well, because revision r52 was tuned for that model and reaches a higher completion rate on it.",
+   "Run the evaluation set of each served model before a prompt revision ships, because r52 was checked on one model and regressed on the other.",
+   "Raise the effort setting of the Sonnet tier until completion recovers, because more reasoning per task offsets the loss from shorter messages."
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "A prompt is tuned against a model, so a prompt revision is a versioned artifact that belongs to the model it was written and evaluated for. Anthropic's own postmortem on a verbosity instruction that hurt coding quality led to two commitments that apply here: gate model-specific prompt changes to the model they target, and run per-model evaluations for every system prompt change before it ships.",
+  "rationale": [
+   "Correct: The line was written to curb one Opus model, where it cut output tokens from 9,400 to 6,100 at a slightly higher completion rate. On Sonnet it cost 5.7 points of completion. Prompt versions that are bound to a model keep the gain on Opus and restore r51 behavior on Sonnet.",
+   "Incorrect: A full revert is a sound first mitigation during an incident. As the lasting change it gives up the Opus result that the team wants to keep, where r52 saved about a third of the output tokens with no loss of completion. The data calls for separating the tiers.",
+   "Incorrect: Moving tenants to a higher tier is a pricing and capacity decision that suits tasks the smaller model cannot do. Sonnet reached 79.5% before r52 without a model change, so the regression comes from the prompt line, and a tier change would raise cost for every standard tenant.",
+   "Correct: r52 shipped to both tiers after a check on the Opus set alone, and the Sonnet regression was found a week later in production. Running the evaluation set of every served model before a revision ships would have shown the 79.5% to 73.8% drop before release.",
+   "Incorrect: Effort trades tokens for thoroughness and suits tasks that need more reasoning. Nothing changed in the Sonnet model or its effort; the loss came with one prompt line. Raising effort adds cost and latency on every task to compensate for an instruction that should not apply."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "2.1.3-13",
+  "obj": "2.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Alpine Ski House runs a booking agent on Claude Managed Agents. Two pipelines update the same agent and send no version field: a migration job that sets the target model together with a prompt rewritten for it, and a prompt job that sends the system field alone. After the deploy on Tuesday the escalation rate doubled. The version history of the agent:\n\n```\nversion   time        model     system prompt                written by\n12        Mon 16:40   current   r31                          prompt job\n13        Tue 10:02   target    r32 (rewritten for target)   migration job\n14        Tue 10:03   target    r31 with one edited line     prompt job (had read version 12 at 09:55)\n```\n\nWhich change should the team make to the pipelines?",
+  "choices": [
+   "Send the version that each job last read with its update, because the stale write of the prompt job is then rejected and has to be read again.",
+   "Set the model of each session through a per-session override, because the agent configuration then no longer needs a model change at all.",
+   "Archive the agent after each migration and create a new one, because an archived agent is read-only and later jobs cannot overwrite it.",
+   "Add a retry with backoff to both jobs for 429 responses, because too many writes at once make updates fail and leave a mixed configuration."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A Managed Agents agent is a versioned configuration that bundles the model, the system prompt, tools, MCP servers and skills, so a prompt and the model it was written for change together. Each update creates a new version, and fields that an update omits are preserved. An update that carries the version last read applies only if the agent is still at that version; otherwise it returns 409. Without the field the update applies unconditionally and the last write wins without an error.",
+  "rationale": [
+   "Correct: The prompt job read version 12, then wrote the system field over version 13. Omitted fields are preserved, so version 14 pairs the target model with a prompt written for the current one. With the version supplied, that write returns 409 and the job must read r32 before it edits.",
+   "Incorrect: A session override replaces the model for one session without changing the agent and suits experiments. It moves the pairing of model and prompt out of the versioned configuration, and the prompt job could still overwrite r32 with an edit of r31.",
+   "Incorrect: Archiving makes an agent read-only, cannot be undone, and stops new sessions from referencing it; it is meant for agents that are no longer used. A fresh agent per migration would be open to the same unconditional overwrite one minute later.",
+   "Incorrect: Backoff on 429 is right when too many writes reach an agent at once and a request fails. Both writes on Tuesday succeeded; the fault is that the second one silently replaced part of the first. Retrying successful updates changes nothing."
+  ],
+  "ref": "https://platform.claude.com/docs/en/managed-agents/agent-setup"
+ },
+ {
+  "id": "2.1.3-14",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "First Up Consultants runs a research agent whose sessions last a median of three hours. Harness release 5 changes the format of search tool results and ships a prompt that depends on the new format. The team wants release 5 live this week. Facts from the last seven days and from a staging test:\n\n```\nsessions in flight per hour     minimum 1,900, maximum 3,400 (no quiet window)\nstaging A: 20 sessions started on release 4 and resumed on release 5\n           -> 14 of 20 failed: the release 5 prompt misread stored results in the old format\nstaging B: 20 sessions started on release 5 -> 0 of 20 failed\n```\n\nWhich rollout should the team choose?",
+  "choices": [
+   "Switch all traffic to release 5 in the hour with the fewest sessions, because a cutover at minimum load limits the number of users who notice it.",
+   "Replace instances one by one and resume each session on release 5, because checkpoints let a session continue after its instance was replaced.",
+   "Hold release 5 until no session is in flight and then deploy it everywhere, because a deploy without running sessions cannot break any of them.",
+   "Run both releases side by side, start new sessions on release 5 and let running ones finish on release 4, because resumed sessions misread old results."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Long-running agents are stateful, so at any deploy some of them are in the middle of their work, and a small change in prompt or tool format can cascade into large changes in behavior. Anthropic describes rainbow deployments for this case: traffic shifts gradually from the old version to the new one while both keep running, so running agents are not disrupted. New work starts on the new version and existing sessions finish on the version that created their state.",
+  "rationale": [
+   "Incorrect: A cutover at low load suits stateless services with a quiet window. At least 1,900 sessions are in flight in every hour, and each would continue on release 5 with stored results in the old format, the case in which 14 of 20 staging sessions failed.",
+   "Incorrect: A rolling replacement with resume from a checkpoint is right when the new release can read the state of the old one. Staging test A shows that it cannot: sessions resumed on release 5 misread old-format results in 70% of cases, so each replaced instance breaks its sessions.",
+   "Incorrect: Waiting for an empty system is safe and works for batch workloads that drain. With a minimum of 1,900 sessions in flight every hour that moment does not come without refusing new sessions for hours, and the team wants the release live this week.",
+   "Correct: Sessions that start on release 5 work (0 of 20 failed) and sessions that move to it mid-run fail (14 of 20). Running both releases side by side keeps every session on the release that produced its stored results, and traffic shifts to release 5 as old sessions end."
+  ],
+  "ref": "https://www.anthropic.com/engineering/multi-agent-research-system"
+ },
+ {
+  "id": "2.1.3-15",
+  "obj": "2.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "VanArsdel, Ltd. plans one release for its claims agent: a new model ID, prompt r40 written for that model, and version 3 of its MCP server. The previous combined release went to 100% after a 30-minute canary and caused a regression. The postmortem data of that release:\n\n```\ncanary (30 min, 2% of traffic)   error rate and latency unchanged -> promoted to 100%\nregression                       wrong payout proposals in sessions longer than 4 hours\nerror rate during regression     unchanged\ntime to detect                   26 hours after promotion\ntime to recover                  6 hours (the previous prompt had to be rebuilt from chat logs)\n```\n\nWhich two changes should the team make to the rollout plan? Each correct answer presents part of the solution.",
+  "choices": [
+   "Keep the 30-minute canary and add an alert on the HTTP error rate of the canary, because a faster alert on errors shortens the time to detect.",
+   "Run the canary on employee traffic alone for the same 30 minutes, because internal users report wrong payout proposals faster than customers.",
+   "Widen exposure in stages and hold each stage longer than the longest sessions, because the regression appeared only after four hours of a session.",
+   "Promote directly to 100% in the hour with the least traffic, because fewer sessions are open at that time and fewer users meet a regression.",
+   "Store each prompt revision with the model ID it was written for and keep the last set deployable, because rollback is then one configuration change."
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explanation": "Progressive delivery of a prompt, model or MCP server change has two halves. Exposure grows gradually, with a soak period at each stage that is long enough for slow failures to appear, and promotion depends on quality signals as well as error rates. Rollback must be prepared in advance: the previous prompt revision, the model ID it was written for and the previous server version stay stored and deployable, so that returning is a configuration change.",
+  "rationale": [
+   "Incorrect: An error-rate alert catches crashes and rejected requests and belongs in any canary. This regression left the error rate unchanged and appeared only in sessions longer than four hours, so a 30-minute window with an error alert would have promoted the release again.",
+   "Incorrect: Internal traffic is a useful first ring when staff use the product as customers do. Half an hour of employee sessions cannot contain a failure that needs four hours to appear, and a narrower population makes the canary less representative.",
+   "Correct: The fault showed only in sessions longer than four hours, so a 30-minute canary could not see it. Staged exposure with a soak period that outlasts the longest sessions lets slow failures surface while a small share of traffic is affected.",
+   "Incorrect: Promotion at low traffic reduces how many sessions are open at the moment of the switch and suits changes that fail at once. This regression developed over hours, so every session that started later was exposed, and detection took 26 hours.",
+   "Correct: Recovery took six hours because the previous prompt had to be rebuilt from chat logs. Storing each prompt revision together with the model ID it was written for, and keeping the last known-good set deployable, turns rollback into one change and keeps prompt and model matched."
+  ],
+  "ref": "https://www.anthropic.com/engineering/april-23-postmortem"
+ },
+ {
+  "id": "2.1.4-01",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Margie's Travel runs an internal assistant that answers staff questions about its travel policies. The knowledge base is 140 pages, about 60,000 tokens, and changes once a month. Today a retrieval pipeline passes the top 5 chunks to the model. The team of two has no capacity to operate more retrieval infrastructure. An evaluation of 300 questions:\n\n```\ngold passage among the 5 retrieved chunks          84%\nanswer correct when the gold passage is supplied   98%\nanswer correct end to end                          82%\nrequests per day                                   2,500, mostly in office hours\n```\n\nThe team plans to add a reranking service. Which change should the team make?",
+  "choices": [
+   "Add the planned reranking step over the top 150 chunks, because a reranker moves the gold passage into the 5 chunks that the model receives.",
+   "Place the whole knowledge base in the prompt behind a cache breakpoint, because it fits in the context window and no retrieval step can miss.",
+   "Split the pages into smaller chunks and retrieve the top 20, because smaller chunks let more distinct passages fit in the same token budget.",
+   "Replace the embedding search with keyword search on policy terms, because staff questions repeat the exact terms that the policies use."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Retrieval is a means to fit knowledge into a context window, and it adds a stage that can fail. Anthropic's guidance is that a knowledge base under about 200,000 tokens can be included in the prompt in full, with prompt caching to make repeated use faster and cheaper. Chunking, embeddings, hybrid search and reranking are for corpora that do not fit.",
+  "rationale": [
+   "Incorrect: Reranking is the right step when the gold passage is among the candidates but ranked too low, on a corpus too large for the prompt. Here it adds a service the team cannot operate and can still miss, while the whole corpus is 60,000 tokens.",
+   "Correct: End-to-end accuracy of 82% is retrieval recall of 84% times 98% answer accuracy, so retrieval is the limit. A 60,000-token knowledge base fits in the prompt, where nothing can be missed, and a cached prefix that changes monthly keeps 2,500 daily requests fast and cheap.",
+   "Incorrect: Smaller chunks and a larger top-k raise recall on a large corpus where passages compete for a token budget. They keep the whole pipeline in place for a knowledge base that fits in the prompt, and some questions would still miss their passage.",
+   "Incorrect: Keyword search suits questions with exact identifiers or technical terms. Nothing in the evaluation says the misses are term mismatches, it is one more index to operate, and it cannot reach the recall of a prompt that holds every page."
+  ],
+  "ref": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "id": "2.1.4-02",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A platform team at Adventure Works runs an operations agent that answers questions from engineers about runbooks and service configuration in a monorepo. Answers are delivered as tickets, with a target of five minutes per answer. Retrieval uses an embedding index that a nightly job rebuilds. Last month:\n\n```\nfiles changed per working day                  about 6% of 48,000 files\nanswers that quoted content changed that day   11% of 3,900 answers\nnightly index job                              failed on 4 of 30 nights; 2 on-call pages\nmedian answer time                             14 seconds\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Rebuild the embedding index every hour in place of every night, because a fresher index narrows the window in which an answer can quote old text.",
+   "Add a reranking model after retrieval that prefers recently indexed chunks, because newer chunks are less likely to hold content that has changed.",
+   "Give the agent file search and read tools on the repository in place of the index, because live files are current and the target allows slower search.",
+   "Retrieve the top 50 chunks in place of the top 10 from the index, because a wider result set raises the chance that a current passage is included."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Semantic search over a pre-built index is usually faster than agentic search, but it is harder to maintain and less transparent, and an index is only as fresh as its last build. Agentic search, in which the agent finds and reads live files with tools such as grep and glob, trades latency for freshness and removes the index pipeline. Anthropic suggests starting with agentic search and adding semantic search only when faster results or more variations are needed.",
+  "rationale": [
+   "Incorrect: An hourly rebuild shortens the stale window and suits a corpus that changes slowly against a strict latency target. The job already fails on 4 of 30 nights; running it 24 times a day multiplies that burden and still leaves answers up to an hour out of date.",
+   "Incorrect: A recency preference helps when old and new versions of a passage are both indexed. A chunk indexed last night still holds last night's text of a file that changed today, so ranking by index time cannot surface content that the index does not contain.",
+   "Correct: About 6% of files change per working day and 11% of answers quoted content that had changed, while the index job itself pages on-call. Answers have five minutes, far above the 14-second median, so searching the live files directly buys freshness with latency the task can afford.",
+   "Incorrect: A larger top-k raises recall when the right passage exists in the index but ranks low. Every chunk in a stale index is equally stale, so 50 results contain the same outdated text as 10, at five times the tokens."
+  ],
+  "ref": "https://claude.com/blog/building-agents-with-the-claude-agent-sdk"
+ },
+ {
+  "id": "2.1.4-03",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Woodgrove Bank runs a policy assistant for branch staff over a library of 40 million tokens that changes monthly. Interactive answers have a p95 latency SLO of 3 seconds and an accuracy target of 95%; the product owner accepts a labelled research mode of up to 30 seconds for questions that need several documents. A comparison of two prototypes on 1,000 production questions:\n\n```\nquestion type     share   index retrieval: correct / p95   agentic search: correct / p95\nsingle fact        88%          96% / 2.1 s                      97% / 19 s\nmulti-document     12%          55% / 2.4 s                      93% / 24 s\nall questions     100%          91.1%                            96.5%\n```\n\nIn the multi-document failures of index retrieval, the second document could be found only with a query built from the first one. Which architecture should the team choose?",
+  "choices": [
+   "Answer from index retrieval and let the agent search further in research mode for multi-document questions, because each path then meets its target.",
+   "Move all questions to agentic search on a smaller model tier, because a faster model brings the 19-second p95 of the agent under the 3-second SLO.",
+   "Keep index retrieval for all questions and raise the result count from 20 to 100 chunks, because a wider result set contains the second document.",
+   "Move all questions to agentic search and show a progress indicator, because 96.5% correct answers outweigh a latency SLO on interactive answers."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Retrieval from a pre-computed index is fast but answers only what one query can find; exploration at runtime follows leads across documents but is slower. A hybrid strategy retrieves some context up front for speed and lets the agent explore further at its discretion, and Anthropic notes that it suits less dynamic content such as legal or finance work. The split should follow measured cohorts: which questions one retrieval step answers, and which need iterative search.",
+  "rationale": [
+   "Correct: Index retrieval answers 88% of questions at 96% within 2.1 seconds, and the agent reaches 93% on the multi-document 12% within the accepted 30 seconds. Combined accuracy is 0.88 x 96% + 0.12 x 93% = 95.6%, so the SLO and the accuracy target both hold.",
+   "Incorrect: A smaller tier lowers time per model call and suits simple single-step tasks. Agentic latency comes from many sequential search and read steps, so a sixfold cut from 19 seconds is not plausible, and a weaker model puts the 97% and 93% accuracy at risk.",
+   "Incorrect: A larger result set helps when the needed passage matches the question but ranks low. The stem states that the second document is found only with a query built from the first, so no single query retrieves it, and 100 chunks add tokens and latency to every question.",
+   "Incorrect: Agentic search for everything gives the best accuracy and suits work without a latency SLO. A p95 of 19 seconds on the 88% of questions that index retrieval answers at 96% in 2.1 seconds breaks the 3-second SLO for one extra point of accuracy."
+  ],
+  "ref": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+ },
+ {
+  "id": "2.1.4-04",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Wide World Importers runs a parts assistant whose retrieval is BM25 keyword search over 2 million chunks; the top 20 chunks go to the model. An evaluation of 800 questions:\n\n```\nquery type                              share   gold chunk in top 20   gold chunk in top 150\npart number or exact term                30%          96%                    99%\nparaphrase (\"pump keeps tripping\")       70%          52%                    58%\nanswer correct when the gold chunk is supplied: 97% for both types\n```\n\nWhich two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Replace BM25 with embedding search over the same chunks, because semantic search matches a paraphrase and serves both query types with one index.",
+   "Add an embedding index over the same chunks and query it next to BM25, because semantic search finds passages that share no terms with the question.",
+   "Rerank the top 150 BM25 results with a reranking model and keep the best 20, because a reranker moves the gold chunk from a low rank to the top.",
+   "Maintain a synonym list that expands each question before the BM25 search, because expanded questions repeat more of the terms used in the manuals.",
+   "Merge the two result lists with rank fusion and remove duplicates before the top 20 are chosen, because each search arm ranks on a scale of its own."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "Lexical search such as BM25 matches exact words and is strong on identifiers and technical terms; embedding search matches meaning and finds passages that share no terms with the question. Each misses what the other finds, so hybrid search runs both, then combines and deduplicates the two result lists with rank fusion before the top chunks go to the model. Anthropic's measurements show embeddings plus BM25 beating embeddings alone.",
+  "rationale": [
+   "Incorrect: Embedding search alone suits a corpus without exact identifiers. Here 30% of the questions are part numbers or exact terms that BM25 finds 96% of the time, and embeddings can return related content while missing an exact string, so replacing BM25 puts that cohort at risk.",
+   "Correct: For paraphrases the gold chunk is outside even the top 150 BM25 results in 42% of cases, because the question and the passage share no terms. An embedding arm retrieves by meaning and covers that cohort, while BM25 keeps serving exact part numbers.",
+   "Incorrect: A reranker reorders candidates and is the right step when the gold chunk is retrieved but ranked low. For paraphrases only 58% of gold chunks are among the top 150 BM25 results, so reranking those candidates cannot lift recall above 58% for 70% of the traffic.",
+   "Incorrect: A curated synonym list can help a small, closed vocabulary. Users describe faults in open-ended ways such as \"pump keeps tripping\", so the list never ends and has to be maintained by hand, while an embedding index covers paraphrases without it.",
+   "Correct: Two search arms return two ranked lists whose scores are not comparable and which overlap. Rank fusion merges them by rank and deduplication stops one passage from taking two of the 20 slots, so that the model receives the best chunks of both arms."
+  ],
+  "ref": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "id": "2.1.4-05",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Lucerne Publishing runs a rights-and-permissions assistant. Retrieval fuses embedding search and BM25 and passes the 20 highest-ranked chunks, about 16,000 tokens, to the model. The latency budget leaves 400 ms for one more retrieval step. Stage measurements on 500 questions:\n\n```\ngold chunk within the top 150 fused results      97%\ngold chunk within the top 20 fused results       71%\nanswer correct when the gold chunk is supplied   96%\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Pass all 150 fused results to the model in place of the top 20, because the gold chunk is then in the context for 97% of the questions.",
+   "Replace the embedding model and index the corpus again, because a gold chunk that ranks below 20 shows that the embeddings are too weak.",
+   "Ask the model to quote the supporting passage before it answers, because quotes keep the answer tied to the chunks that were retrieved.",
+   "Rerank the top 150 results with a reranking model and pass its best 20, because the gold chunk is found but ranked too low to be used."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Stage metrics show where a retrieval pipeline loses the answer. When the gold chunk is among a wide candidate set but outside the few chunks that reach the model, candidate generation works and ordering fails. A reranking model scores each candidate against the question; the usual pattern is to retrieve a wide set such as 150 chunks, rerank, and pass the best 20, at the price of a small amount of latency and cost.",
+  "rationale": [
+   "Incorrect: A wider context suits a small corpus or a cheap, latency-tolerant task. At about 800 tokens per chunk, 150 chunks are roughly 120,000 tokens per request, more than seven times today, with the gold chunk buried among mostly irrelevant passages.",
+   "Incorrect: A better embedding model is the fix when the gold chunk is missing from the candidates. It is among the top 150 for 97% of questions, so candidate generation works; indexing the corpus again is costly and does not target the ordering between rank 20 and rank 150.",
+   "Incorrect: Quote extraction helps when the model has the passage but drifts from it. With the gold chunk supplied the model is right 96% of the time; in 29% of questions the chunk never reaches the model, and a quote cannot be taken from text that is absent.",
+   "Correct: The gold chunk is retrieved for 97% of questions but reaches the model for 71%, so 26 points are lost in ordering. A reranker over the 150 candidates that passes its best 20 targets that gap, keeps the prompt at 16,000 tokens and fits one extra step of 400 ms."
+  ],
+  "ref": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "id": "2.1.4-06",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Nod Publishers adopted contextual retrieval: at ingestion a Haiku model writes a short context for each chunk from the full document, and the context is prepended before embedding and BM25 indexing. The ingestion bill is far above the estimate, which assumed that each document is read from the cache after its first call. New documents must be searchable within minutes of upload. One document of 8,000 tokens with 10 chunks, as logged:\n\n```\nprompt template   [instructions][chunk text][full document]   cache breakpoint: end of prompt\ncall   cache_creation_input_tokens   cache_read_input_tokens   output_tokens\n1               8,950                         0                   82\n2               8,930                         0                   77\n...\n10              8,960                         0                   85\n```\n\nRetrieval quality with the generated contexts meets the target. Which change should the team make?",
+  "choices": [
+   "Generate one context per document and prepend it to all of its chunks, because a single call per document removes nine of the ten model calls.",
+   "Stop generating contexts and prepend the document title to each chunk, because a title gives most of the benefit without a model call per chunk.",
+   "Put the full document first with the cache breakpoint after it and the chunk last, because the calls of one document then share a cached prefix.",
+   "Send the ten calls of each document through the Message Batches API, because batch requests cost half the standard price and run unattended."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Contextual retrieval prepends a short, chunk-specific context to each chunk before it is embedded and indexed for BM25. The context is generated with the whole document in the prompt, once per chunk, so the document is sent many times. Prompt caching makes this affordable: the document is loaded into the cache once and read on the following calls. A cache reuses a prefix, so the shared document must come before the part that differs per call.",
+  "rationale": [
+   "Incorrect: One context per document is cheaper and helps when chunks only lack the name of their document. The technique that meets the quality target situates each chunk within the document; a shared context would change the retrieval result that the team wants to keep.",
+   "Incorrect: Titles are a cheap baseline and may be enough for short, uniform documents. Retrieval quality meets the target with generated contexts, and nothing shows that titles would reach it. The cost problem is ten uncached copies of the document, not the technique itself.",
+   "Correct: Each call writes about 8,900 tokens to the cache and reads nothing, because the chunk text precedes the document and differs on every call. With the document first and the breakpoint after it, calls 2 to 10 read the 8,000 document tokens from the cache.",
+   "Incorrect: Batch processing halves the price of work that can wait and would lower this bill as well. Results arrive asynchronously, which conflicts with documents being searchable within minutes, and no call would read the document from the cache with this template."
+  ],
+  "ref": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "id": "2.1.4-07",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Blue Yonder Airlines runs a maintenance assistant over 9,000 task cards. The ingestion job cuts each card into pieces of 512 characters with no overlap, and retrieval passes the top 10 chunks to the model. Technicians report wrong torque values. The trace of one wrong answer:\n\n```\nquestion      \"What torque applies to the access panel bolts on the left nacelle?\"\nretrieved[0]  card=71-00-12 chunk=3  text=\"... 6. Install the access panel. 7. Torque the bolts to 4\"\nretrieved[7]  card=71-00-12 chunk=4  text=\"5 Nm in a cross pattern. 8. Apply sealant ...\"\nanswer        \"Torque the bolts to 4 Nm.\"  (source: card 71-00-12, chunk 3)\n```\n\nIn an audit of 200 wrong answers, 63 had a value or a step split across two chunks in this way. Which change should the team make?",
+  "choices": [
+   "Chunk each card along its numbered steps with an overlap between chunks and index again, because the splits cut values and steps in two.",
+   "Raise the number of chunks passed to the model from 10 to 40, because the neighboring chunk of a split step is then more often included.",
+   "Instruct the model to state a torque value only when the sentence is complete, because the model can see that a retrieved text is cut off.",
+   "Add a reranking model after retrieval, because a reranker moves the chunk that holds the rest of a value next to the chunk before it."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Chunking decides what a retrieved passage can say. Chunk size, chunk boundaries and overlap all affect retrieval, and a splitter that cuts at a fixed character count breaks values, sentences and procedures at arbitrary points. No later stage can repair that reliably, because each piece is embedded, ranked and presented on its own. Chunking along the structure of the document, with overlap, keeps units of meaning intact.",
+  "rationale": [
+   "Correct: The value 45 Nm was cut into \"4\" at the end of chunk 3 and \"5 Nm\" at the start of chunk 4, and 63 of 200 audited errors show the same pattern. Chunks that follow the numbered steps, with overlap, keep each step and its value in one piece.",
+   "Incorrect: A larger top-k helps when a relevant chunk ranks just outside the cut. In the trace chunk 4 was already among the 10 chunks, at rank 7, and the answer was still wrong, because nothing tells the model that two separate passages join in the middle of a number.",
+   "Incorrect: An instruction to distrust truncated text can reduce confident wrong values and is a fair safeguard. It turns wrong answers into refusals for questions that the task cards do answer, and the split value stays split, so the assistant is no more useful.",
+   "Incorrect: A reranker orders chunks by relevance to the question and helps when the right chunk ranks too low. It does not join chunks or mark them as adjacent, and chunk 4, which starts with \"5 Nm in a cross pattern\", looks less relevant on its own than it is."
+  ],
+  "ref": "https://www.anthropic.com/news/contextual-retrieval"
+ },
+ {
+  "id": "2.1.4-08",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Bellows College runs a literature assistant with hybrid retrieval. Last week a refactoring moved all embedding calls into one helper. Since then answer quality fell. Recall of the gold chunk in the top 20, per search arm, on the same 400 questions:\n\n```\nsearch arm          before refactoring   after refactoring\nBM25                      81%                  81%\nembedding search          88%                  69%\n```\n\nThe diff of the refactoring:\n\n```\n- vo.embed(chunks, model=EMBED_MODEL, input_type=\"document\")    # ingestion\n- vo.embed([question], model=EMBED_MODEL, input_type=\"query\")   # query time\n+ embed_texts(texts)  # helper: vo.embed(texts, model=EMBED_MODEL, input_type=\"document\")\n```\n\nThe corpus was not embedded again after the refactoring. Which change should the team make?",
+  "choices": [
+   "Embed the corpus again with the new helper, because vectors that were written before the refactoring no longer match the vectors of new questions.",
+   "Raise the weight of the BM25 arm in the rank fusion, because BM25 recall is unchanged and can carry the questions that embedding search now misses.",
+   "Move to an embedding model with more dimensions and index again, because a recall of 69% shows that the vectors hold too little information.",
+   "Let the helper take the input type and embed questions as queries again, because questions are now embedded with the setting meant for documents."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Embedding models for retrieval can treat queries and documents differently. With Voyage AI models the input_type parameter prepends a different prompt for a query than for a document, and the documentation says to set it for every retrieval task because it can lead to better retrieval quality. A regression in one search arm that starts with a code change, while the stored vectors are untouched, points to the query side of the embedding stage.",
+  "rationale": [
+   "Incorrect: Embedding the corpus again is needed when the document vectors are wrong or the model changes. The stored vectors were created with input_type=\"document\", which is correct, and the helper would produce the same vectors again at the cost of a full ingestion run.",
+   "Incorrect: Shifting weight to BM25 hides a weak arm and can be a stopgap during an incident. It gives up the questions that only semantic search answers, and the embedding arm stays 19 points below its earlier recall although the cause is one parameter.",
+   "Incorrect: A larger or better model is worth testing when recall is limited by the embeddings themselves. The same model reached 88% a week ago, and the drop arrived with the refactoring, so the model is not the limit and a new index would cost a full ingestion run.",
+   "Correct: BM25 recall is unchanged and embedding recall fell from 88% to 69% with a diff in which questions are embedded with input_type=\"document\". Embedding questions as queries again restores the earlier behavior, and the stored document vectors need no change."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/embeddings"
+ },
+ {
+  "id": "2.1.4-09",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A government benefits agency runs a multi-turn assistant for caseworkers. Before each model call the application embeds the latest user message and passes the top 10 passages as search results. Accuracy fell as conversations grew longer. Measurements on 600 labelled turns:\n\n```\nturn in conversation   gold passage in top 10   answer correct when the gold passage is supplied\nfirst turn                     92%                         96%\nlater turns                    44%                         95%\nlater turns whose gold passage was retrieved in an earlier turn: 18%\nlogged search input, turn 3:   \"and for applicants over 65?\"\n```\n\nAn engineer proposes to pass the top 40 passages on later turns. Which change should the team make?",
+  "choices": [
+   "Pass the top 40 passages on later turns as proposed, because a larger result set gives the gold passage more chances to be included in the context.",
+   "Expose the search as a tool so that Claude writes the query with the conversation in view, because the latest message alone does not name the topic.",
+   "Keep the passages of earlier turns in the context and skip retrieval on later turns, because follow-up questions concern the same passages.",
+   "Have the model extract supporting quotes before it answers on later turns, because long conversations make the model drift from the passages."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A retrieval failure can sit in the query before any index is involved. A follow-up such as \"and for applicants over 65?\" has no meaning without the conversation, so searching with the latest message alone retrieves by the wrong text. When search results come from a tool call, Claude formulates the query at runtime with the whole conversation in context, which is the dynamic form of retrieval that search result blocks support.",
+  "rationale": [
+   "Incorrect: A larger result set helps when the right passage matches the query but ranks just below the cut. The logged query \"and for applicants over 65?\" names no benefit or rule, so the ranking is driven by the wrong text, and 40 passages mostly add noise and tokens.",
+   "Correct: Recall falls from 92% on first turns to 44% on later turns, while answers stay about 95% correct once the gold passage is supplied. The logged query is a bare follow-up. A search tool lets Claude write a standalone query from the conversation, which repairs the query.",
+   "Incorrect: Reusing earlier passages saves a search when a follow-up stays on the same text. Only 18% of later turns have their gold passage among earlier results, so this would leave most follow-up questions without the passage they need.",
+   "Incorrect: Quote extraction helps when the passage is in the context and the answer drifts from it. Answers are 95% correct on later turns when the gold passage is supplied, so generation is sound; the passage is missing from the top 10 in 56% of later turns."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/search-results"
+ },
+ {
+  "id": "2.1.4-10",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Humongous Insurance runs a coverage assistant. Hybrid retrieval returns 20 ranked chunks; a context builder then sorts them by document date, oldest first, appends them until a cap of 6,000 tokens is reached and drops the rest. Stage measurements on 500 questions:\n\n```\ngold chunk in the 20 ranked chunks                          95%\ngold chunk in the final prompt                              68%\nprompts that hold the same passage two or more times        41%  (returned by both search arms)\nanswer correct when the gold chunk is in the final prompt   96%\nmedian rank of the gold chunk when it was dropped           3\n```\n\nWhich two changes should the team make to the context builder? Each correct answer presents part of the solution.",
+  "choices": [
+   "Fill the prompt in rank order and drop the lowest-ranked chunks at the cap, because the builder now removes highly ranked chunks by their date.",
+   "Retrieve 60 chunks in place of 20 before the builder runs, because a longer ranked list makes it more likely that the gold chunk is found.",
+   "Remove duplicate passages before the cap is applied, because copies that both search arms return use up tokens that other chunks need.",
+   "Replace the embedding model with a larger one and index again, because a gold chunk that is missing from the prompt points to weak vectors.",
+   "Add an instruction that the model must weigh every passage equally, because the model overlooks passages that sit far from the question."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Context assembly is a stage of its own between retrieval and generation. A pipeline can retrieve the right chunk and still lose it when results are ordered, capped or duplicated on the way into the prompt. Results from several search arms should be combined and deduplicated, and when a token cap applies, only the most relevant results should be kept, so trimming has to remove the lowest-ranked chunks.",
+  "rationale": [
+   "Correct: Retrieval holds the gold chunk for 95% of questions, but the prompt holds it for 68%, and dropped gold chunks had a median rank of 3. Sorting by date before the cap discards relevance. Filling in rank order means the cap removes the least relevant chunks.",
+   "Incorrect: A wider retrieval helps when the gold chunk is missing from the ranked list. It is present for 95% of questions; the loss happens afterwards, in the builder. More chunks under the same 6,000-token cap and the same date ordering would be dropped in the same way.",
+   "Correct: In 41% of prompts the same passage appears two or more times because both search arms returned it. Each copy consumes part of the 6,000-token cap without adding information. Removing duplicates before the cap frees room for distinct chunks.",
+   "Incorrect: A stronger embedding model is the fix when recall of the retrieval stage is low. Recall is 95% here and the dropped gold chunks ranked third at the median, so the vectors do their job. A new index would leave the builder and its 27-point loss untouched.",
+   "Incorrect: An instruction about attention can help when a passage is in the prompt but ignored. Answers are 96% correct when the gold chunk is in the prompt; in the failing cases the builder removed the chunk, and no instruction lets a model use text it never received."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/search-results"
+ },
+ {
+  "id": "2.1.4-11",
+  "obj": "2.1.4",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "City Power & Light reviews recorded service calls with Claude. Each transcript is sent as a plain text document with citations enabled, and supervisors must see which speaker turn supports each finding. Transcripts come from speech recognition; they carry speaker labels but almost no punctuation. A sampled finding:\n\n```\nfinding       \"The agent promised a credit without checking eligibility.\"\ncited text    1,870 characters that span 23 speaker turns (characters 4,102 to 5,972)\nsupervisors   reject 38% of findings as not traceable to one turn\n```\n\nWhich change should the team make?",
+  "choices": [
+   "Convert each transcript to a PDF before it is sent, because citations of PDF documents carry page numbers that supervisors can look up.",
+   "Add an instruction to cite one speaker turn per finding, because the model then narrows each citation to the turn that supports it.",
+   "Send each transcript as a custom content document with one block per speaker turn, because the API then cites whole blocks as given.",
+   "Send each transcript as one search result block with a title and a source, because search result citations name the source they cite."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "With the citations feature, the way a document is chunked sets the smallest unit that can be cited. Plain text and PDF documents are chunked into sentences automatically; custom content documents are used as provided, with no further chunking, and citations then refer to content block indexes. For material such as transcripts or bullet lists, where sentence chunking does not match the unit reviewers need, the application supplies its own blocks.",
+  "rationale": [
+   "Incorrect: PDF input suits documents whose pages are the unit of reference. PDF text is also chunked into sentences and cited by page range, so an unpunctuated transcript would still produce long spans, and a page number is coarser than a speaker turn.",
+   "Incorrect: An instruction can steer which passage is cited when several qualify. It cannot make the citable unit smaller than the chunks the API created: with almost no punctuation, a sentence chunk runs across many turns, as the 1,870-character span shows.",
+   "Correct: The cited span covers 23 turns because automatic sentence chunking finds few sentence ends in unpunctuated text. Custom content documents are not chunked further, so one block per speaker turn makes the turn the citable unit, identified by its block index.",
+   "Incorrect: Search result blocks suit retrieved passages that need a source and a title on each citation. Claude cites whole text blocks of a search result, so a transcript in one block would be cited as a whole, which is coarser than today."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "id": "2.1.4-12",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso Pharmaceuticals extracts dosage facts from product leaflets. Each leaflet is sent as a document with citations enabled, so that reviewers can check each value against the source. To make parsing reliable, a developer added a JSON schema through output_config.format. Since that change:\n\n```\nrequest         1 document (citations enabled), output_config.format with a JSON schema\nresult          HTTP 400 on every request\nrollback test   schema removed -> HTTP 200, values carry citations\n```\n\nReviewers still require a citation for each extracted value. Which change should the team make?",
+  "choices": [
+   "Remove the schema, ask for one line per field and parse the lines in code, because citations and structured outputs cannot be used in one request.",
+   "Keep the schema, disable citations and add a quote field for each value, because the model can copy the supporting sentence into the JSON output.",
+   "Remove the schema and instruct the model to return a JSON object and nothing else, because a strict prompt gives parseable output with citations.",
+   "Keep the request as it is and retry the 400 responses with backoff, because validation of a new schema fails until the schema has been compiled."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Citations interleave citation data with text blocks, which is incompatible with the strict JSON constraint of structured outputs; a request that enables both returns a 400 error. To get structured data with a citation per value, the documented pattern is to prompt for one line per field and parse the lines in code, then check that every field has a value and at least one citation, because the API guarantees neither.",
+  "rationale": [
+   "Correct: The 400 appears on every request that combines citations with output_config.format and disappears when the schema is removed. One line per field keeps citations on each value; the code parses the lines and verifies that every field has a value and at least one citation.",
+   "Incorrect: A quote field keeps the schema and suits cases where an approximate source is enough. Quotes that the model writes are not guaranteed to match the leaflet, whereas the citations feature returns pointers that are valid by construction. Reviewers require the latter.",
+   "Incorrect: A JSON-only prompt without a schema avoids the 400, and the request succeeds. The documentation warns that such a prompt can yield few or no citations, so the output would parse while the per-value citations that reviewers require go missing.",
+   "Incorrect: Backoff suits transient failures such as overload or rate limits. This 400 is a deterministic rejection of two features that cannot be combined, shown by the rollback test, so a retry of the same request fails each time."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/citations"
+ },
+ {
+  "id": "2.1.4-13",
+  "obj": "2.1.4",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Fourth Coffee runs a franchise-support assistant that answers from its operations manual through a search tool. When the search finds nothing, the tool raises an exception and the harness returns an error result. The trace of a question on a topic that the manual does not cover:\n\n```\nturn 1  tool_use     search_manual {\"query\": \"espresso machine lease buyout terms\"}\nturn 1  tool_result  is_error=true  \"SearchError: 0 hits\"\nturn 2  tool_use     search_manual {\"query\": \"lease buyout\"}\nturn 2  tool_result  is_error=true  \"SearchError: 0 hits\"\nturn 3  text         \"Franchisees can buy out a leased machine after 24 months for the residual value.\"\n```\n\nIn an audit, 64% of the answers that followed an empty search contained claims with no source. Which change should the team make?",
+  "choices": [
+   "Lower the similarity threshold of the search so that it returns its nearest passages for every query, because the model then has text to cite.",
+   "Retry the search inside the tool three times before an error is returned, because an empty result is a transient condition of the search index.",
+   "Move the assistant to a larger model tier, because a more capable model is less likely to answer from memory after a tool call has failed.",
+   "Return a plain message that no results were found in place of the error, because the model can then tell the user that the manual has no answer."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "An empty search is information, and the tool result has to say so. The guidance for search results is to handle a failed or empty search by returning a plain text block that describes the outcome, such as \"No results found.\", so that Claude explains the empty result to the user and the conversation continues. Reporting a missing source in plain words, rather than as a tool failure, is what lets the model declare that the documents do not answer the question.",
+  "rationale": [
+   "Incorrect: A lower threshold raises recall when relevant passages are filtered out. The manual does not cover lease buyouts, so the nearest passages would be about something else, and an answer built on them looks sourced while it is still wrong.",
+   "Incorrect: Retries inside a tool suit timeouts and other transient faults. Zero hits for a topic that the manual does not cover is a stable, correct result, so three more searches return the same and add latency before the same unsourced answer.",
+   "Incorrect: A larger tier can help when reasoning over retrieved text is the weak point. The model here was told that its tool failed, twice, and was given nothing else to work with. The gap is in what the tool reports, which a different model does not change.",
+   "Correct: The tool reports an empty search as an error, the model retries, and then answers from memory. A result that plainly says no results were found tells the model the manual is silent, so it can say so to the franchisee and stop."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/search-results"
+ },
+ {
+  "id": "2.1.4-14",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Lamna Healthcare Company runs a guideline assistant for clinicians. Each request passes 10 guideline excerpts as documents and asks for an answer in prose. An audit of 500 answers:\n\n```\nanswers with at least one claim that no excerpt supports      31 of 500 (6.2%)\nof those: no excerpt in the library covers the question       25 of 31\nclinicians who could tell supported from unsupported claims   2 of 12 in a blind review\n```\n\nConstraints: one model call per question, and every claim must be traceable to its source on screen. Which two changes should the team make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Run each question three times and show the answer only when the runs agree, because disagreement between runs marks claims that may be invented.",
+   "Instruct the model to use the excerpts alone and to state when they do not answer the question, because most unsupported claims fill a gap.",
+   "Pass 40 excerpts in place of 10 with each request, because a wider selection makes it more likely that an excerpt covers the question.",
+   "Enable citations on the documents and mark each sentence that carries no citation on screen, because clinicians then see what is sourced.",
+   "Add a second model call that checks each claim against the excerpts and removes unsupported ones, because a verifier catches invented claims."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Grounding has three parts. Restrict the model to the provided documents; give it explicit permission to say that the documents do not contain the answer, which sharply reduces invented content; and make every claim auditable through citations to the source. A sentence that carries no citation is then a visible signal of lower confidence for the reader. None of this removes the need to validate critical information.",
+  "rationale": [
+   "Incorrect: Comparing several runs is a documented way to spot inconsistencies that can indicate hallucination. It needs three model calls per question, which the one-call constraint excludes, and agreement between runs does not put a source on screen.",
+   "Correct: In 25 of 31 flawed answers no excerpt in the library covers the question, so the model filled a gap from general knowledge. Limiting it to the excerpts and permitting the statement that they do not answer the question removes the reason to invent.",
+   "Incorrect: More excerpts raise recall when the library holds the answer and retrieval misses it. In 25 of 31 cases the library does not cover the question at all, so 40 excerpts add tokens and unrelated text while the gap that the model fills remains.",
+   "Correct: Only 2 of 12 clinicians could tell supported from unsupported claims. Citations tie each claim to an exact passage in one call, and marking uncited sentences shows at a glance which statements have no source, which is what the on-screen requirement asks for.",
+   "Incorrect: A verification pass that retracts claims without a supporting quote is a documented technique and works well where latency and cost allow it. It is a second model call per question, which the stated constraint rules out."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "2.1.4-15",
+  "obj": "2.1.4",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Consolidated Messenger stores 600 million chunk vectors of 1,024 dimensions and ranks by dot product. To cut memory, a job last week kept the first 256 dimensions of every stored vector; the embedding model supports shortened vectors of that size, and query vectors are now requested at 256 dimensions from the embedding API. Since the job ran:\n\n```\ngold chunk in top 20 (embedding arm)     87% -> 58%\ngold chunk in top 150 (embedding arm)    96% -> 66%\nlength (L2 norm) of stored vectors       1.00 before; 0.31 to 0.78 after (mean 0.52)\nlength of query vectors from the API     1.00\nthe 40 chunks with the longest vectors   appear in 31% of all result lists\n```\n\nEmbedding the corpus again is not approved this quarter, and the memory saving must stay. Which change should the team make?",
+  "choices": [
+   "Restore the stored vectors to 1,024 dimensions from the backup, because recall was 87% before the job and the shortened vectors lost information.",
+   "Normalize the shortened stored vectors to unit length again and rebuild the index, because dot product now favors chunks with longer vectors.",
+   "Raise the weight of the BM25 arm in the rank fusion, because keyword results are unaffected by the job and can outvote the embedding arm.",
+   "Add a reranking model over the top 150 results, because a reranker scores each chunk against the question and ignores the vector length."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Embedding vectors from Voyage AI models are normalized to length 1, which is why dot product and cosine similarity give the same ranking. Models that support several output dimensions allow stored vectors to be shortened by keeping the leading dimensions, but the shortened vectors must then be normalized again. Without that step their lengths differ, and a dot-product index ranks by vector length as well as by direction.",
+  "rationale": [
+   "Incorrect: Going back to 1,024 dimensions would restore the earlier recall and is the right rollback if the saving can be given up. The stem requires the memory saving to stay, and the evidence points to a missing step in the shortening, which is supported at 256 dimensions.",
+   "Correct: After truncation the stored vectors have lengths from 0.31 to 0.78, and 40 long vectors appear in 31% of result lists, so dot product rewards length. Normalizing the shortened vectors to unit length again makes the ranking depend on direction, at 256 dimensions.",
+   "Incorrect: More weight on BM25 limits the damage of a broken arm and can serve as a stopgap. It hides a fault that has a direct fix, and the questions that only semantic search answers stay unanswered while the embedding arm keeps returning the same long vectors.",
+   "Incorrect: A reranker is right when the gold chunk is among the candidates but ranked low. Recall in the top 150 fell from 96% to 66%, so a third of gold chunks never reach a reranker, and the skew in candidate generation would remain."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/embeddings"
+ }
+]
