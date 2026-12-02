@@ -16,6 +16,7 @@ difficulty levels. Original questions, not exam dumps.
 | GH-900 | GitHub Foundations | `docs/gh900/` |
 | CCAR-F | Claude Certified Architect - Foundations | `docs/ccarf/` |
 | CCDV-F | Claude Certified Developer - Foundations | `docs/ccdvf/` |
+| CCAR-P | Claude Certified Architect - Professional | `docs/ccarp/` |
 | CCDV-P | Claude Certified Developer - Professional | `docs/ccdvp/` |
 
 Open `docs/index.html` in a browser, or host it on GitHub Pages:

@@ -1,0 +1,515 @@
+[
+ {
+  "id": "6.1.1-01",
+  "obj": "6.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Contoso Pharmaceuticals is building a service that drafts plain-language summaries of clinical study reports with a Sonnet model on the Messages API, using the current API version. The quality assurance team proposes this clause for the internal service agreement:\n\n```text\n4.2 Reproducibility. For a given source report, the service returns a\n    byte-identical summary every time it runs, so that QA can re-run any\n    past submission and diff the result against the archived copy.\n```\n\nThe architect must revise the clause so that the proposed architecture can meet it.\n\nWhich revision should the architect propose?",
+  "choices": [
+   "Keep the archived summary with its model ID and prompt version as the record, and replace the byte-identical test with an eval consistency target",
+   "Keep the clause and send temperature 0 with each request, with the model ID pinned so that token sampling repeats exactly on each run",
+   "Keep the clause and turn on prompt caching for the source report so that every re-run reuses the cached summary text",
+   "Keep the clause and pin the model ID, because a pinned snapshot keeps its weights fixed and so returns identical text"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Claude generates text by sampling, so identical inputs can produce different outputs. The current API version rejects temperature, top_p and top_k, and Anthropic states that no other setting restores the old low-temperature effect; model IDs pin the weights, but serving-infrastructure updates can still shift behavior slightly. A reproducibility requirement is met by storing outputs with their model and prompt versions and by measuring consistency in evals, not by promising identical generations.",
+  "rationale": [
+   "Correct: current models sample with default settings and no parameter makes generation repeatable, so the clause is rewritten around what the architecture controls: the archived summary, tagged with model ID and prompt version, is the record QA audits, and re-runs are judged against an eval-measured consistency target instead of a byte diff.",
+   "Incorrect: in the current API version a request that sends temperature returns a 400 error, and Claude 4.7 and later models, the current Sonnet among them, accept only the default value anyway. On models that accepted lower values it made output more consistent, and Anthropic states that no other setting replaces that effect.",
+   "Incorrect: prompt caching reuses the processing of an identical prompt prefix to cut cost and rate-limit usage; the response is still generated fresh on each request, and Claude's outputs are not stored. Use caching when a large document is reused across many requests.",
+   "Incorrect: a model ID does pin the weights, but sampling still varies from run to run, and Anthropic notes that serving-infrastructure updates can change observable behavior on an unchanged ID. Pin the ID to control model changes, not to obtain identical text."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/migration-2026-10-21"
+ },
+ {
+  "id": "6.1.1-02",
+  "obj": "6.1.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Margie's Travel is scoping an assistant that answers customer questions about entry and visa requirements. The design retrieves passages from a licensed visa database and has Claude answer with citations. The discovery notes contain this entry from the business owner:\n\n```text\nAcceptance: zero hallucinations. Any incorrect visa answer in production\nis a defect that blocks sign-off. Target accuracy: 100%.\n```\n\nA wrong answer can cause a traveler to be refused boarding.\n\nWhat should the architect do with this requirement?",
+  "choices": [
+   "Keep the target and restrict Claude to the retrieved passages, with an instruction to ignore its general knowledge",
+   "Keep the target and have Claude answer each question three times, sending a reply when the three answers match",
+   "Restate it as an accuracy threshold measured on a held-out question set, and route unsupported answers to a human agent",
+   "Keep the target and move to the Opus tier at a higher effort level so that answer accuracy reaches the stated figure in production"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Anthropic documents that even the most advanced models can produce statements that are incorrect or inconsistent with the given context, and that grounding, citations and permission to say 'I do not know' reduce but do not eliminate them. Good success criteria are specific, measurable and achievable for current models. An absolute such as 'zero hallucinations' is replaced by an eval-measured threshold plus a verification path for high-stakes answers.",
+  "rationale": [
+   "Incorrect: restricting Claude to provided documents is one of the documented techniques for reducing hallucinations, but Anthropic states that these techniques do not eliminate them. The 100 percent target would stay unmeetable; use the restriction inside the design, not as proof of the target.",
+   "Incorrect: best-of-N comparison can expose inconsistent answers that suggest a hallucination, but agreement across runs does not prove correctness, and a consistently wrong answer still passes. It is a useful extra check within a measured target, not a guarantee of zero errors.",
+   "Correct: hallucinations can be reduced but not eliminated, and success criteria must be measurable and achievable. A threshold measured on a task-specific eval set, with answers the sources do not support handed to a person, addresses the boarding risk the business owner cares about.",
+   "Incorrect: a more capable model at higher effort can raise accuracy, but no model tier is documented as free of hallucinations, so the 100 percent target stays unsupportable. Choose a larger tier when evals show that the smaller one misses a measured threshold."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+ },
+ {
+  "id": "6.1.1-03",
+  "obj": "6.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Wide World Importers is adding Claude-based tariff classification to its customs brokerage portal. Brokers submit one declaration at a time and wait on screen for the result, so each call must return within 10 seconds. Each request sends about 9,000 input tokens, about 8,000 of them a shared tariff schedule, and returns about 400 output tokens. The organization's Rate limits page in the Claude Console shows the following for the Haiku model in the design:\n\n```text\nRequests per minute (RPM):        1,000\nInput tokens per minute (ITPM):   2,000,000\nOutput tokens per minute (OTPM):  400,000\n```\n\nThe draft SLA states: 'The service guarantees a sustained 1,500 declarations per minute from day one.'\n\nWhat should the architect do before the SLA is signed?",
+  "choices": [
+   "Send the declarations through the Message Batches API, which has rate limits that are separate from the Messages API limits",
+   "Split the traffic across two workspaces in the organization so that each workspace receives its own RPM, ITPM, and OTPM",
+   "Send half of the requests with inference_geo set to us and half with global, so that the traffic draws on two capacity pools",
+   "Cache the tariff schedule, request a tier increase, and restate the clause as throughput up to the provisioned limits"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Messages API throughput is capped per model by requests, uncached input tokens and output tokens per minute, and those limits are maximum allowed usage rather than guaranteed capacity. Cache reads do not count toward ITPM, so caching a shared prefix raises effective throughput; anything beyond that needs higher limits from Anthropic, and a launch at full volume can also meet ramp limits, which cap how fast usage on a model can grow. An SLA throughput figure must be checked against all three limits and tied to what the organization has actually provisioned.",
+  "rationale": [
+   "Incorrect: the Message Batches API has separate limits and suits work that can wait, but batches complete asynchronously, most within an hour and some up to 24 hours. Brokers wait on screen for a 10-second result, so batches cannot serve this path. Use them for overnight bulk classification.",
+   "Incorrect: workspace limits can only match or lower the organization's limits, and organization-wide limits apply even when workspace limits add up to more. Use workspace limits to keep one workload from starving another, not to add capacity to the organization.",
+   "Incorrect: rate limits are shared across all inference_geo values, so us and global requests draw from the same pool. Choose an inference geo for residency reasons; it does not change how much throughput the organization receives.",
+   "Correct: 1,500 requests per minute exceeds the RPM, ITPM and OTPM shown. Cache reads of the shared schedule do not count toward ITPM, which brings input under its limit, a tier increase lifts RPM and OTPM, and because limits are maximums rather than guaranteed minimums, the clause must be tied to provisioned limits."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "6.1.1-04",
+  "obj": "6.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "City Power & Light uses Claude to turn field-crew notes into customer-facing outage summaries for its call center. The architecture calls one Sonnet model on the Claude API standard tier, with no other model provider, and the utility has no Priority Tier commitment. A draft agreement between IT and the customer service department includes this clause:\n\n```text\nSLA-3  AI-generated outage summaries are available 99.99% of each month.\n       Each 0.01% shortfall triggers a chargeback to IT.\n```\n\nCustomer service also needs agents to keep informing callers when summaries are unavailable.\n\nWhich change should the architect specify?",
+  "choices": [
+   "Purchase a Priority Tier commitment for the Sonnet model so that prioritized capacity backs the 99.99 percent figure",
+   "Configure the SDK to retry 429 and 5xx responses with backoff so that transient overload errors stay hidden from agents",
+   "Measure availability at the call-center service, add a template-based degraded mode, and treat the model as best effort",
+   "Request a Custom rate-limit tier from Anthropic so that higher request and token limits keep summaries available at peaks"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The standard tier processes requests with best-effort availability, overloaded errors can occur when traffic is high across all users, and Priority Tier, which targeted 99.5 percent uptime, is no longer sold. An SLA cannot promise more availability than its single dependency supports. The fix is to define availability for the end-to-end service, design a degraded mode, and treat the model call as a best-effort component.",
+  "rationale": [
+   "Incorrect: Priority Tier commitments are no longer available for purchase, and even existing ones target 99.5 percent uptime, below the clause. Priority Tier suited organizations that wanted fewer overloaded errors at peak times, not a four-nines guarantee.",
+   "Incorrect: SDK retries with backoff absorb short bursts of 429 and 5xx errors and belong in the design, but they cannot make a best-effort dependency meet 99.99 percent during sustained overload. They reduce visible errors; they do not make the commitment supportable.",
+   "Correct: the standard tier offers best-effort availability, and 529 overloaded errors can occur during high traffic across all users. Defining the SLA on the call-center service with a degraded mode keeps agents informing callers and stops the chargeback depending on a figure no one can back.",
+   "Incorrect: a Custom tier raises the organization's rate limits, which helps when the utility's own traffic causes 429 errors. Rate limits are maximums, not availability commitments, so higher limits do nothing about provider-side overload or outages."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/service-tiers"
+ },
+ {
+  "id": "6.1.1-05",
+  "obj": "6.1.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Bellows College's academic board approved a Claude-based assistant that drafts feedback on student essays after a nine-month validation study of one pinned Sonnet model ID on the Claude API. The accreditation plan in the requirements document reads:\n\n```text\nR-7  The validated model remains in production, unchanged, for the full\n     five-year accreditation cycle.\nR-8  Any change of model requires a new nine-month validation study before\n     it reaches students.\n```\n\nThe models overview lists that model's retirement as 'Not sooner than' a date about 11 months away.\n\nWhich requirement change should the architect recommend?",
+  "choices": [
+   "Keep R-7 and R-8 and deploy the same model through Amazon Bedrock, whose catalog keeps each version for the accreditation cycle",
+   "Replace R-7 with use of the pinned ID until its announced retirement, and R-8 with an automated eval gate run on successor models",
+   "Keep R-8 and replace R-7 with a dateless Sonnet ID, which tracks the newest Sonnet version so that no retirement event occurs",
+   "Keep R-7 and R-8 and pin a dated snapshot ID, because snapshot IDs stay callable for as long as a customer keeps sending requests"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Every model ID has its own deprecation and retirement schedule: deprecated models keep working until the retirement date, after which requests fail, and Anthropic gives at least 60 days' notice for publicly released models. Requirements that assume a model version lasts for years, or that revalidation can take longer than the notice period, are unsupportable. The usual fix is to pin a model ID, track its retirement date and keep an automated eval suite that can qualify the replacement quickly.",
+  "rationale": [
+   "Incorrect: Amazon Bedrock sets its own retirement schedule, so its dates can differ from Anthropic's, but no surface documents a five-year commitment for a model version. Choose Bedrock for AWS boundary or procurement reasons, not to extend a model's life past its retirement.",
+   "Correct: the five-year cycle runs past the model's 'not sooner than' date, and a firm retirement date can come with as little as 60 days' notice, far less than nine months. A pinned ID plus a continuously run eval gate lets the college qualify a successor inside that window.",
+   "Incorrect: Anthropic documents this as a common misconception. From the 4.6 generation on, a dateless ID is itself a pinned snapshot with its own retirement date, and updates ship under new IDs. A model that moved on its own would also break the validation rule in R-8.",
+   "Incorrect: once a model is retired, requests to it fail, and on the Claude API they return a 404 error, however long a customer has used it. Recording the exact ID is still correct, but R-7 and R-8 stay unmeetable because the retirement date falls inside the cycle."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+ },
+ {
+  "id": "6.1.1-06",
+  "obj": "6.1.1",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Lucerne Publishing, based in Germany, is deploying an editorial assistant on Claude in Amazon Bedrock through the bedrock-mantle Messages API endpoint. The discovery notes record two commitments:\n\n```text\nC1  Manuscripts, and any prompt that contains manuscript text, are\n    processed in AWS regions in Europe and nowhere else.\nC2  The assistant verifies author biographies against the web by using\n    Claude's server-side web search tool. Bio checks quote manuscript\n    passages for context.\n```\n\nThe draft architecture calls the Bedrock global endpoint for maximum availability.\n\nWhich two changes should the architect specify? Each correct answer presents part of the solution.",
+  "choices": [
+   "Replace the global endpoint with a European regional endpoint or the EU inference profile, and update the cost estimate for regional pricing",
+   "Set inference_geo on each request to restrict inference to European regions while the deployment keeps calling the global endpoint",
+   "Replace the server-side web search tool with a client-side search tool that runs in its European environment and calls an approved search service",
+   "Move the biography checks to the Claude API, where web search is available, and keep manuscript drafting on Amazon Bedrock",
+   "Keep the global endpoint and use CloudTrail logs to show which AWS region processed each request that contains manuscript text"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "The surface and endpoint decide both where inference runs and which features exist. On Amazon Bedrock, global endpoints route dynamically across regions while regional endpoints and geographic inference profiles keep processing in a chosen geography at a premium, and server-side tools such as web search, together with Agent Skills, the MCP connector and Message Batches, are not supported. A commitment that names a region or a feature must be checked against the endpoint and surface in the design and resolved by changing one or the other.",
+  "rationale": [
+   "Correct: the global endpoint routes dynamically across all available regions, which breaks C1. A regional endpoint in Europe or the EU inference profile keeps processing in European regions, and because regional endpoints carry a 10 percent premium over the global endpoint, the cost estimate must change too.",
+   "Incorrect: on Amazon Bedrock the inference region is set by the endpoint URL or inference profile, so inference_geo does not apply, and its values are us and global in any case. Use inference_geo on the Claude API when a workload needs US inference.",
+   "Correct: server-side tools such as web search are not supported on Claude in Amazon Bedrock, so C2 cannot be met as written. A client-side tool keeps the capability, runs where the publisher controls data location, and keeps manuscript quotes inside the European boundary.",
+   "Incorrect: the Claude API supports web search, but its inference geo offers us or global rather than Europe, and the bio-check prompts carry manuscript passages. Splitting the workload would send manuscript text outside Europe; it fits only when the moved requests hold no restricted content.",
+   "Incorrect: CloudTrail and CloudWatch logs record activity and support investigations, but they do not change where the global endpoint routes requests. Evidence of a violation is not a control; use logs to support a residency claim that the endpoint choice already enforces."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock"
+ },
+ {
+  "id": "6.1.1-07",
+  "obj": "6.1.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Humongous Insurance is reviewing the requirements for a claims-notes summarizer that calls a current Sonnet model on the Claude API before the design is approved. The requirements and the current design read:\n\n```text\nREQ-14  Claims notes are processed for inference on US-based\n        infrastructure and nowhere else.\nREQ-15  The unit cost per claim is calculated from the standard\n        Messages API rate card for the chosen model.\nDESIGN  Workspace claims-prod: workspace geo us; default inference geo\n        global (unchanged since creation); requests omit inference_geo.\n```\n\nWhich change should the architect specify?",
+  "choices": [
+   "Keep the design as it is, because the workspace geo of us determines where claims notes are stored and where inference runs",
+   "Send inference_geo set to us on each request and keep REQ-15 as written, because the geography setting has no effect on price",
+   "Allow the us inference geo alone in claims-prod, make it the default, and recalculate REQ-15 at the US inference rate",
+   "Move the summarizer to the Amazon Bedrock global endpoint, which keeps inference inside AWS and is priced at the standard rate"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "On the Claude API, inference geo and workspace geo are separate settings: inference geo decides where model inference runs and defaults to global, while workspace geo decides where data is stored at rest. Workspace settings can restrict the allowed inference geos and set the default, which enforces residency without relying on each request. US-only inference costs 1.1 times the standard rate on current models, so a residency commitment usually changes the cost commitment too.",
+  "rationale": [
+   "Incorrect: workspace geo controls where data is stored at rest and where endpoint processing such as image transcoding runs. Inference location is a separate setting, and a global default lets inference run in any available geography, so REQ-14 is not met.",
+   "Incorrect: setting inference_geo to us keeps inference in the US, but on current models US-only inference is priced at 1.1 times the standard rate across input, output and cache tokens, so REQ-15 would understate cost. It also relies on every caller remembering the parameter.",
+   "Correct: restricting allowed_inference_geos to us and making it the default enforces REQ-14 for every key in the workspace, even when a request omits the parameter. Recalculating REQ-15 at the 1.1 times rate keeps the cost commitment accurate.",
+   "Incorrect: the Bedrock global endpoint routes dynamically across all available regions, including regions outside the US, so it breaks REQ-14 rather than fixing it. A Bedrock regional endpoint or US inference profile would keep inference in the US, at a premium."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/data-residency"
+ },
+ {
+  "id": "6.1.2-01",
+  "obj": "6.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Woodgrove Bank's architecture board is reviewing ADR-019 for an agent that triages inbound customer emails and can call a place_card_hold tool. The security team requires every ADR for an agent with side-effecting tools to state its residual prompt-injection risk honestly. The draft reads:\n\n```text\nADR-019  Email triage agent\nDecision      Claude reads each inbound email and may call place_card_hold.\nConsequences  The system prompt tells Claude to ignore instructions found\n              in emails, so the model will never act on an injected\n              instruction.\nResidual risk None.\n```\n\nWhich revision should the architect make to the ADR?",
+  "choices": [
+   "Cite Anthropic guidance that Claude treats instructions inside tool results with skepticism, and keep the residual risk recorded as none",
+   "Replace the claim with red-team results on injected emails, the layered controls and monitoring, and the named owner of remaining risk",
+   "Add an explicit untrusted-content policy to the system prompt, and restate the consequence as a guarantee that the prompt enforces",
+   "Move the injection analysis into a separate threat model document, and keep ADR-019 limited to the decision and its rationale"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "An ADR for a model-driven component should not claim certainty about model behavior. Anthropic's injection guidance layers controls: untrusted content delivered in tool results, an explicit policy in the system prompt, least privilege, screening, red-teaming and continuous monitoring. A sound ADR replaces 'the model will never' with measured test results, the controls and fallbacks that bound the impact, and the name of whoever accepted the remaining risk.",
+  "rationale": [
+   "Incorrect: Claude is trained to treat instructions inside tool results with skepticism, but Anthropic presents this as one layer among several and recommends red-teaming and monitoring. Citing it as proof of zero risk still overstates certainty about model behavior.",
+   "Correct: measured results from deliberately injected test emails show how the model behaves, the controls and monitoring show what catches the rest, and naming who accepted the residual risk gives security the honest trade-off it requires for a side-effecting tool.",
+   "Incorrect: an explicit untrusted-content policy in the system prompt is a documented mitigation and worth adding, but calling it a guarantee repeats the original overstatement. Prompt guidance lowers the odds of a successful injection; it does not remove them.",
+   "Incorrect: a separate threat model is good practice for detailed analysis, but the security team requires the ADR itself to state the residual injection risk. Moving it out leaves the record of the decision silent on the constraint it is reviewed against."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
+ },
+ {
+  "id": "6.1.2-02",
+  "obj": "6.1.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Tailwind Traders' finance team signs off on any ADR that changes the monthly AI budget, and it requires each cost claim to list the assumptions it rests on. The draft ADR for a retail product-question assistant reads:\n\n```text\nADR-044  Cache the product catalog prefix\nDecision      Mark the 60,000-token catalog and system prompt with\n              cache_control on every request.\nConsequences  Input token cost falls by 90 percent on every request.\n```\n\nStore traffic drops to a few requests per hour overnight, and merchandisers update the catalog twice a day.\n\nWhich revision should the architect make to the ADR?",
+  "choices": [
+   "State the write premium, the traffic and update pattern the hit rate depends on, the pilot hit rate, and the cost if the rate drops",
+   "Switch the cache to the 1-hour duration and keep the 90 percent figure, since a longer lifetime turns the overnight requests into hits",
+   "Remove the cost figure from the ADR and point finance to the monthly invoice, which shows the real effect of caching after launch",
+   "Keep the 90 percent figure and add a note that Anthropic pricing can change, so that finance treats the number as an estimate"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Prompt caching cuts the cost of repeated prefixes, but the savings depend on the hit rate: a cache write costs more than a normal input token, the default entry lives 5 minutes from its last use, and any change to the cached content creates a new prefix. A cost claim in an ADR should state the expected hit rate, the traffic pattern that produces it, measured pilot results and the cost when the assumption fails.",
+  "rationale": [
+   "Correct: cache reads cost a fraction of the base input price, but 5-minute cache writes cost 1.25 times base, entries expire after 5 minutes without use, and a catalog change creates a new prefix. Listing these assumptions with the pilot hit rate and a downside case gives finance a defensible forecast.",
+   "Incorrect: the 1-hour duration helps sparse traffic, but its writes cost twice the base input price, and a twice-daily catalog change still forces new writes because hits need an identical prefix. The claim stays overstated; use 1-hour caching when gaps between requests exceed 5 minutes.",
+   "Incorrect: invoices show actual spend after the fact, which finance will review anyway, but the team requires the ADR to state the assumptions behind a cost claim before approval. Dropping the figure hides the trade-off instead of making it explicit.",
+   "Incorrect: a pricing-change caveat is harmless, but the error is not in the price list: the 90 percent figure assumes that every request hits the cache. Without the hit-rate assumptions, finance cannot see why overnight traffic and catalog updates will raise cost."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+ },
+ {
+  "id": "6.1.2-03",
+  "obj": "6.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Proseware, Inc. has a Legacy zero data retention (ZDR) arrangement for its Claude API organization, and its legal team must approve any design whose data handling differs from that arrangement. The draft ADR for a service that extracts fields from scanned shipping manifests reads:\n\n```text\nADR-012  Manifest extraction pipeline\nDecision      Upload scanned manifests with the Files API; re-extract the\n              full archive nightly through the Message Batches API.\nConsequences  All Claude processing is covered by our ZDR arrangement.\n```\n\nWhich revision should the architect make to the ADR?",
+  "choices": [
+   "Keep the consequence, because requests from a ZDR organization are rejected when they include a feature the arrangement excludes",
+   "List the Files API and batch storage as outside ZDR with their retention, record the inline option and its cost, and name legal's decision",
+   "Keep the consequence and add that every stored manifest is encrypted at rest, which meets the intent of the ZDR arrangement for the legal team",
+   "Replace the nightly batch job with Files API references in synchronous requests, and keep the consequence as written for legal review"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Legacy ZDR covers the Messages and Token Counting APIs for eligible features; stateful features such as the Message Batches API, the Files API, code execution and Agent Skills are not eligible. Under Legacy ZDR the API does not block them, so an ADR must name which components step outside the arrangement, what each retains and for how long, the alternative that was considered, and who accepted the result.",
+  "rationale": [
+   "Incorrect: that blocking behavior belongs to HIPAA readiness, which returns a 400 error for non-eligible features. Under Legacy ZDR the API does not block them; using one steps outside the arrangement for that data, so a request that succeeds proves nothing about coverage.",
+   "Correct: batch processing retains data for 29 days and the Files API keeps files until they are deleted or expire, so neither is ZDR-eligible. Naming them, recording the rejected inline alternative and its higher cost, and stating legal's decision makes the trade-off explicit.",
+   "Incorrect: encryption at rest is a sound safeguard, but ZDR means that prompts and responses are not stored at rest after the response returns. Encrypted storage is still storage, so the consequence stays false for the Files API and batch data.",
+   "Incorrect: Files API references still store the manifests until they are deleted or expire, so the Files API stays outside ZDR. The change gives up the batch discount without fixing the claim; inline content in synchronous requests is what stays inside the arrangement."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention"
+ },
+ {
+  "id": "6.1.2-04",
+  "obj": "6.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Trey Research runs its Claude API organization under a Legacy zero data retention (ZDR) arrangement, which the data owner requires for all research data. The draft ADR for a research-summary agent reads:\n\n```text\nADR-031  Agent runtime\nDecision      Run the agent loop with the Claude Agent SDK on our own\n              Kubernetes cluster.\nConsequences  Full control over the runtime.\n```\n\nThe operations lead comments: 'A hosted runtime exists. Why is my team taking on a container fleet, and who agreed to that?'\n\nWhich revision should the architect make to the ADR?",
+  "choices": [
+   "Change the decision to hosted Claude Managed Agents, because operations capacity is the binding constraint and the ZDR arrangement covers its sessions",
+   "Add that the Agent SDK is the standard runtime for production agents, so a hosted alternative needs no entry in options considered",
+   "Keep the decision and move the operations concern into the team runbook, since an ADR records the technical choice, not staffing",
+   "Record hosted Managed Agents as rejected because its sessions persist outside ZDR, list the runtime work accepted, and name who accepted it"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A useful ADR records the options considered, why each was rejected, the consequences of the chosen option for every affected team, and who accepted them. Here the choice between a self-run Agent SDK loop and Anthropic-hosted Managed Agents turns on data retention: hosted Managed Agents sessions are stateful, persist until deleted and are not covered by Legacy ZDR, so the ZDR obligation decides and operations accepts the runtime work. Self-hosted Managed Agents, where the organization runs the server and stores transcripts itself, is the exception, but it brings its own server, database and sandboxes to operate.",
+  "rationale": [
+   "Incorrect: hosted Managed Agents would remove the container fleet, but its sessions are stateful, persist until deleted, and are not eligible for Legacy ZDR. Switching would break the data owner's requirement; it fits workloads that carry no ZDR obligation.",
+   "Incorrect: the Agent SDK and Managed Agents are both production options with different ownership models, so the statement is not true, and it hides the comparison the operations lead asked for. An ADR should record credible alternatives and why they lost.",
+   "Incorrect: runbooks hold procedures for running the system, but the operations burden is a consequence of this decision, and the operations lead is asking who accepted it. Moving it out leaves the ADR silent on a stakeholder constraint that the decision creates.",
+   "Correct: the record now explains why the hosted runtime lost, because its persistent sessions fall outside ZDR, states the patching, scaling and session-state work the team takes on, and names who accepted that trade-off, which answers the operations lead directly."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention"
+ },
+ {
+  "id": "6.1.2-05",
+  "obj": "6.1.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Lamna Healthcare Company is approving an ADR for a patient-portal feature in which Claude flags messages that describe urgent symptoms for same-day nurse callback. The clinical safety officer must sign the ADR and will not sign a claim the team cannot evidence, nor a residual risk that the ADR leaves unmanaged. The draft reads:\n\n```text\nADR-007  Urgent-message flagging\nDecision      Claude classifies each portal message as urgent or routine.\nConsequences  Claude will never miss an urgent symptom.\nEval          Pilot: 2,000 labeled messages, 212 urgent; recall on urgent\n              messages 98.6% (3 missed); precision 91%.\n```\n\nWhich revision should the architect make to the ADR?",
+  "choices": [
+   "Replace the claim with the pilot recall and its 3 misses, add sampled production review, a deterministic fallback rule, and the officer's sign-off",
+   "Replace the claim with the pilot recall and its 3 misses, and attach the labeled pilot set so that the officer can check how recall was measured",
+   "Keep the claim and require 100 percent recall on a larger labeled message set before launch, so that the evidence matches the statement made in the ADR",
+   "Keep the claim and add citation and direct-quote grounding to the prompt, the documented techniques that stop Claude from producing errors"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A sound ADR states model behavior as evidence: the eval set, the metric and the observed failures. Because no prompt or technique eliminates errors, the record also needs the monitoring that shows whether production matches the eval, the deterministic fallback or human path that bounds the impact of a miss, and the named person who accepted the residual risk. Success criteria themselves must be measurable and achievable for current models.",
+  "rationale": [
+   "Correct: the measured recall and its misses replace the unsupported absolute, sampled review shows whether production matches the pilot, a deterministic fallback catches some of what the model misses, and the officer's named acceptance records who owns the remaining risk.",
+   "Incorrect: stating the measured recall and misses is the right first step, and the data supports it. But the 3 misses are a residual risk the ADR would leave unmanaged: nothing says how misses are detected in production, what limits their impact, or who accepted them.",
+   "Incorrect: success criteria must be achievable for current models, and errors can be reduced but not eliminated. A 100 percent gate would block launch indefinitely or invite overfitting to the test set, and the absolute claim would remain in the ADR.",
+   "Incorrect: quote and citation grounding reduces hallucinations in document tasks, but Anthropic states that such techniques do not eliminate errors, and citations do little for a classification miss. The absolute claim would remain unsupported."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "6.1.2-06",
+  "obj": "6.1.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Wide World Importers is reviewing ADR-052 for a Haiku-based classifier that reads customer shipment emails and returns JSON with a category for the routing service. The operations team owns the routing service and will approve the ADR only if it separates what the platform guarantees from what was measured, and says how misroutes are caught. The draft reads:\n\n```text\nADR-052  Shipment email classifier\nDecision      Haiku tier; few-shot prompt; JSON output requested in the\n              system prompt.\nConsequences  The model will always return valid JSON and the correct\n              category, because the model ID is pinned.\nEval          1,500 labeled emails: category accuracy 96.2%.\n```\n\nWhich two revisions should the architect make? Each correct answer presents part of the solution.",
+  "choices": [
+   "Use structured outputs, state schema compliance as a platform guarantee with its documented exceptions, and category accuracy as the measured 96.2 percent",
+   "Prefill the assistant turn with an opening brace and state that the prefill guarantees valid JSON, while category accuracy stays a measured figure",
+   "Add sampled weekly review of routed emails with an alert when agreement falls below the eval baseline, and name who accepted the misroute rate",
+   "Keep the consequence for category accuracy, because a pinned model ID keeps the weights and so the behavior fixed until the model is retired",
+   "Add more few-shot examples and state that the expanded example set makes category assignment deterministic for every incoming email"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "An ADR should separate platform guarantees from measured model behavior. Structured outputs use constrained decoding to guarantee schema-compliant responses, apart from documented exceptions such as refusals, max_tokens cutoffs and enum capitalization; whether the chosen category is right is a property measured in evals. The residual error rate then needs a detection path in production, such as sampled review against the eval baseline with an alert, and a named owner who accepted it.",
+  "rationale": [
+   "Correct: structured outputs use constrained decoding, so schema compliance is a platform guarantee with documented exceptions: a refusal or a max_tokens stop can break the schema, and enum values can differ in case. Category correctness is model judgment, so the ADR states it as the measured eval result.",
+   "Incorrect: Claude 4.6 and later models, the current Haiku among them, reject a prefilled assistant turn with a 400 error, and prefilling is incompatible with structured JSON outputs. A prefill only steers how a response starts; schema-constrained decoding is what structured outputs add.",
+   "Correct: operations asked how misroutes are caught. Sampled review against the eval baseline detects drift in production, the alert makes it actionable, and naming who accepted the residual misroute rate makes the trade-off explicit.",
+   "Incorrect: a pinned ID keeps the weights fixed, but sampling still varies and serving-infrastructure updates can change observable behavior. Pinning controls model changes; it does not make a classifier with 96.2 percent measured accuracy correct on every email.",
+   "Incorrect: examples are an effective way to improve consistency, and more of them may raise accuracy, but they do not make sampling deterministic. Claiming that they do repeats the overstatement the operations team objected to."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+ },
+ {
+  "id": "6.1.2-07",
+  "obj": "6.1.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Contoso Pharmaceuticals wants its lab-report agent on the Claude API to use an assay-formatting Skill published in a vendor's public repository. The agent's requests also include a client-side send_report tool that emails results to study sponsors. The security team requires each ADR that adds third-party code to state the residual risk and who accepted it. The draft reads:\n\n```text\nADR-063  Adopt vendor assay-formatting Skill\nDecision      Upload the vendor Skill through the Skills API.\nConsequences  Skills run in a sandboxed container with no network\n              access, so the Skill introduces no security risk.\n```\n\nWhich revision should the architect make to the ADR?",
+  "choices": [
+   "Keep the consequence, because a Skill on the Claude API runs in a container without network access and so cannot send data out",
+   "Record the audit of every bundled file, the tools the Skill could steer Claude toward, the in-house option rejected, and the approver",
+   "Replace the consequence with the vendor's reputation and download count as evidence, and record the residual risk as low",
+   "Move the Skill to Claude Code, where Skills are filesystem-based, and keep the consequence because no upload to Anthropic servers takes place"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Agent Skills package instructions and code that Claude follows, so a malicious or compromised Skill can steer Claude to misuse tools or expose data even when its own scripts are sandboxed. Anthropic recommends using Skills from trusted sources, auditing every bundled file, and treating adoption like installing software. An ADR that adopts a third-party Skill should record the audit, the remaining exposure, the alternatives considered and the approver.",
+  "rationale": [
+   "Incorrect: Skills on the Claude API do run without network access, but a malicious Skill can still direct Claude to call other tools in the request, such as send_report, in ways that do not match its stated purpose. The sandbox limits the Skill's code, not Claude's tool calls.",
+   "Correct: Anthropic advises auditing every file in a third-party Skill and treating adoption like installing software. Naming the tools it could misuse, the rejected in-house option and the approver turns 'no risk' into an explicit trade-off that someone owns.",
+   "Incorrect: reputation and popularity are weak evidence, and even a trustworthy Skill can be compromised when its external dependencies change. Without an audit and a named approver, 'low' is as unsupported as 'none'. Popularity can help decide which Skill to audit first.",
+   "Incorrect: Claude Code Skills are filesystem-based, but there they have the same network access as any program on the user's computer, which widens the exposure. Where the Skill runs does not remove the need to audit it and record the residual risk."
+  ],
+  "ref": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
+ },
+ {
+  "id": "6.1.3-01",
+  "obj": "6.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Northwind Traders is taking over a Claude-powered order-status assistant from a contractor whose engagement ends on Friday. The handoff checklist includes this entry:\n\n```text\nCredential   Production key for workspace orders-prod\nType         Personal key, linked to the contractor's Console account\nExpiration   Never\nRotation     Not documented\n```\n\nNorthwind's security policy requires every production credential to be tied to an identity that Northwind controls.\n\nWhat should the receiving team require before accepting the handoff?",
+  "choices": [
+   "A service account key for orders-prod owned by Northwind, kept in its secrets manager, with an expiration and a named rotation owner",
+   "A change to the existing key's expiration to 30 days, so that the contractor's key rotates on a fixed schedule after the engagement ends",
+   "A legacy workspace key for orders-prod, because it is linked to no person and so keeps working after the contractor has left",
+   "Workspace Admin access to orders-prod for the on-call lead, so that the team can take over the contractor's key after Friday"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A Developer API key's type decides when it stops working: a personal key ends with its owner's membership in the organization, a service account key ends when the service account is archived, and a legacy workspace key ends with its workspace. Shared or unattended workloads should use a service account key kept in a secrets manager, with an expiration and a rotation owner recorded in the handoff.",
+  "rationale": [
+   "Correct: a personal key stops working when its owner leaves or is removed from the organization. A service account key survives staff changes and is tied to an identity Northwind controls, and an expiration plus a named rotation owner closes the gap the checklist left open.",
+   "Incorrect: a key's expiration is chosen at creation and cannot be changed afterward, and an expiring key is not a rotated one. The key would also stop working when the contractor is removed. Short expirations suit keys that a secrets manager replaces on a schedule.",
+   "Incorrect: a workspace key does outlive the people who created it, but it acts as no one, which fails the identity policy, and Anthropic treats it as legacy. Use one only while migrating an existing integration to a personal or service account key.",
+   "Incorrect: Workspace Admin lets the on-call lead create keys in the workspace, but the contractor's personal key still stops working once the contractor leaves the organization. The production assistant would fail regardless of who can manage keys."
+  ],
+  "ref": "https://platform.claude.com/docs/en/manage-claude/api-keys"
+ },
+ {
+  "id": "6.1.3-02",
+  "obj": "6.1.3",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Adatum Corporation is receiving a Claude-based loan-document checker that runs on the Claude API from its innovation lab. The handoff package states:\n\n```text\nModel      'The current Sonnet model' -- read from MODEL in deploy.env\nLifecycle  Not documented\nContacts   Innovation lab distribution list (closes after handoff)\n```\n\nThe receiving team must be able to plan model changes at least one quarter ahead.\n\nWhat should the handoff package add?",
+  "choices": [
+   "The pinned model ID, its published retirement date, the mailbox that gets Anthropic deprecation notices, and the migration-eval owner",
+   "The model tier name alone, since Anthropic moves each model ID to the newest snapshot of that tier when an update is released",
+   "The pinned model ID and a note to migrate when requests begin failing, because a retired model routes its calls to the named replacement",
+   "The pinned model ID and a monthly review of the Console usage export, which flags requests sent to a model near retirement"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Model lifecycle is part of operations: active models carry a 'not sooner than' retirement date, deprecated models get a firm retirement date with at least 60 days' notice for publicly released models, and requests to retired models fail. A handoff should record the exact model ID, its lifecycle status and date, who receives deprecation notices, and who owns the eval that qualifies a replacement.",
+  "rationale": [
+   "Correct: an active model's 'not sooner than' date marks its earliest retirement, so the team can start migration evals a quarter before it, and Anthropic emails customers with active deployments when a retirement is announced. A monitored mailbox and a named migration owner turn those dates into a plan.",
+   "Incorrect: model IDs are pinned snapshots, and Anthropic ships updates under new IDs rather than changing an existing one. Recording the tier alone loses the exact model the checker was validated on, along with its retirement date.",
+   "Incorrect: requests to a retired model fail, and on the Claude API they return a 404 not_found_error; nothing routes them to the recommended replacement. Waiting for failures leaves no planning time, and even the 60-day minimum notice is shorter than the quarter required.",
+   "Incorrect: the usage export breaks usage down by API key and model, which helps find calls to deprecated models, but it is an audit the team runs, not a notice of upcoming dates. It complements recording the ID and retirement date; it does not replace them."
+  ],
+  "ref": "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+ },
+ {
+  "id": "6.1.3-03",
+  "obj": "6.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Relecloud is handing a Claude-based support assistant from its pilot team to the platform team. The handoff package contains:\n\n```text\nForecast      $14,000 per month after full rollout on the 1st\nOrg tier      Build (shown on the Console Rate limits page)\nRunbook       On HTTP 429: SDK retries with backoff; if errors persist,\n              reduce concurrency until they stop.\nLimits owner  Not documented\n```\n\nThe Build tier carries a monthly spend cap of $1,000.\n\nWhat should the platform team require in the handoff package before the rollout?",
+  "choices": [
+   "A workspace spend limit of $14,000 on the assistant's workspace, so that the forecast spend is reserved for the assistant",
+   "A dashboard of the rate-limit response headers, so that the team sees remaining requests and tokens before 429 errors begin",
+   "A runbook change to longer backoff with more retries, so that 429 errors on heavy days resolve before agents notice them",
+   "A named owner who requests the tier increase, the tier cap compared with the forecast, and a runbook entry for the spend-cap 429"
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Usage tiers carry both rate limits and a monthly spend cap. When the cap is reached, requests return a 429 rate_limit_error with the enforced_spend_limit_reached code and no retry-after header, and usage stays paused until the next month unless a higher limit is granted. A handoff should record the tier, the cap compared with the forecast, who can request an increase, and how on-call tells the spend-cap 429 apart from rate and ramp limits.",
+  "rationale": [
+   "Incorrect: a workspace limit cannot lift the organization above its tier's cap, because organization-wide limits always apply, and a limit you set returns 400 errors when reached. It caps one workspace's share; it does not raise the $1,000 ceiling the forecast exceeds.",
+   "Incorrect: the anthropic-ratelimit headers show remaining requests and tokens for rate limits, which is useful monitoring, but the spend cap is a monthly dollar ceiling. The dashboard would not warn that usage is about to pause until the next month.",
+   "Incorrect: when the tier spend cap is reached, the API returns a 429 with error code enforced_spend_limit_reached and no retry-after header, and retries keep failing until access resumes next month. Longer backoff helps with rate limits, not with the cap.",
+   "Correct: at $14,000 a month the assistant would hit the Build cap early in the month and stop. A named owner requests a tier increase before rollout, and the runbook teaches on-call to recognize the spend-cap 429 instead of throttling concurrency."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/rate-limits"
+ },
+ {
+  "id": "6.1.3-04",
+  "obj": "6.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "VanArsdel, Ltd. is taking over a Claude-based product-description generator from an agency. The receiving team expects to adjust the prompt monthly as merchandising rules change, and it must show that each change does not reduce quality. The handoff package states:\n\n```text\nPrompt        Latest version saved in the agency's Console workbench\nModel config  Haiku tier, max_tokens 800 (set in the agency's code)\nQuality       'We reviewed about 200 outputs by hand; quality was good.'\n```\n\nWhat should the receiving team require before accepting the handoff?",
+  "choices": [
+   "The 200 reviewed outputs exported with the agency's notes, so that the team can spot-check new outputs against them after a change",
+   "The prompt and model configuration in version control, with the eval set, grading code, and baseline scores for that version",
+   "A runbook section that documents the prompt text and schedules a quarterly human review of a sample of production outputs",
+   "The pinned model ID for the Haiku model, so that later prompt changes cannot move quality away from the level the agency saw"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Anthropic recommends defining specific, measurable success criteria and building task-specific evals with automated grading where possible, favoring volume over a small hand-graded set. For a system that will keep changing, the handoff must include the versioned prompt and configuration, the eval set and graders, and baseline scores, so that each change can be compared with the last.",
+  "rationale": [
+   "Incorrect: the reviewed outputs are useful examples, but hand spot-checks against them give no repeatable metric or baseline, so the team cannot show that a prompt change kept quality. Saved examples can seed an eval set; they are not one.",
+   "Correct: versioned prompts and configuration let the team tie each result to a change, and a task-specific eval set with automated grading and a recorded baseline turns 'quality was good' into a measurable regression gate for monthly prompt changes.",
+   "Incorrect: documenting the prompt helps, and periodic human review catches drift, but a quarterly sample cannot gate a monthly change before release and gives no baseline to compare against. Use sampled review alongside an automated eval, not instead of it.",
+   "Incorrect: recording the pinned model ID belongs in a complete handoff, but it controls model changes, not prompt changes; a new prompt can change quality on the same model. The team still needs an eval and a baseline to compare versions."
+  ],
+  "ref": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+ },
+ {
+  "id": "6.1.3-05",
+  "obj": "6.1.3",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Alpine Ski House contracted a developer to build a nightly Claude Code job that reconciles rental bookings. The contract has ended, and the receiving team now runs the job with claude -p on its own CI runner. The first run logs:\n\n```text\n$ claude -p \"Reconcile the rental bookings from the previous day\"\n[warn] MCP: no server named \"bookings\" is configured\n[warn] Skill \"booking-rules\" was not found\n```\n\nThe handoff note says: 'The bookings MCP server was added with claude mcp add and signed in through /mcp. The booking-rules Skill is uploaded to our claude.ai team account.'\n\nWhich addition to the handoff package should the receiving team require?",
+  "choices": [
+   "The developer's ~/.claude.json copied to the CI runner, so that the server definition and its stored sign-in state carry over to the job",
+   "A project .mcp.json for bookings that reads a team-owned token from an environment variable, and the Skill source under .claude/skills",
+   "A one-time /mcp sign-in on the CI runner by the receiving team, and the Skill uploaded from claude.ai to an API workspace",
+   "An enableAllProjectMcpServers setting committed to .claude/settings.json, and the claude.ai Skill shared with the receiving team"
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A handoff must inventory every external dependency the system needs and where it is defined. In Claude Code, claude mcp add defaults to local scope, which lives in one user's ~/.claude.json, while project scope puts servers in a versioned .mcp.json whose headers can expand credentials from environment variables. Custom Skills do not sync across claude.ai, the API and Claude Code, so the handoff must say which surface each Skill lives on and where its source is kept.",
+  "rationale": [
+   "Incorrect: claude mcp add defaults to local scope, stored in ~/.claude.json and private to that user, so copying a departed developer's personal file moves an undocumented, person-bound configuration. It also does nothing about the missing Skill.",
+   "Correct: project scope puts the server definition in a versioned .mcp.json, which claude -p loads without an approval prompt; a header can expand a team-owned token from the environment, since a -p run cannot run the OAuth flow itself; and a project Skill under .claude/skills travels with the repository.",
+   "Incorrect: a one-time interactive sign-in is the documented way to give a -p run an OAuth server, but only once the server is defined, which the runner still lacks. Custom Skills also do not sync across surfaces: a Skill uploaded to an API workspace is not available to Claude Code.",
+   "Incorrect: enableAllProjectMcpServers approves servers already defined in .mcp.json, is ignored when committed in an untrusted folder, and is not needed in -p runs, which load project servers without asking; here no project server exists. Sharing a claude.ai Skill does not reach Claude Code on the runner."
+  ],
+  "ref": "https://code.claude.com/docs/en/mcp"
+ },
+ {
+  "id": "6.1.3-06",
+  "obj": "6.1.3",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "Margie's Travel is handing a Claude-based itinerary assistant to its operations team. The cost estimate in the handoff package reads:\n\n```text\nMonthly cost  $9,800\nBasis         Daytime chat: 40,000-token policy prefix, cached with the\n              default cache lifetime. Nightly re-summarization of all open\n              bookings through the Message Batches API.\n```\n\nAfter handoff, the policy team will start editing the policy text several times a day, and operations may move the nightly job to synchronous requests so that it finishes sooner. The operations team cannot tell how either change affects cost.\n\nWhich two items should the handoff package add? Each correct answer presents part of the solution.",
+  "choices": [
+   "The cache assumptions: the cached prefix, the 5-minute lifetime refreshed on each hit, what invalidates it, and the measured hit rate",
+   "A note that batch and cache discounts do not combine, so the estimate should be recalculated with whichever discount is larger",
+   "The batch assumptions: the jobs priced at the 50 percent batch discount, their 24-hour completion window, and their synchronous cost",
+   "A replacement of the estimate with last month's total from the Cost page, because actual spend already reflects caching and batching",
+   "A note that a 1-hour cache lifetime costs the same as the default, so the team can lengthen it whenever traffic becomes sparse"
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Claude cost estimates usually rest on caching and batching assumptions. Prompt caching saves money only while an identical prefix is reused within its lifetime, and cache writes cost more than base input; the Message Batches API halves the price in exchange for asynchronous completion within 24 hours, and the two discounts stack. A handoff should record these assumptions and the measured hit rate so that the receiving team can price a change before making it.",
+  "rationale": [
+   "Correct: cache savings depend on an identical prefix being reused within its lifetime, and a policy edit creates a new prefix that must be written again at a premium. Recording these assumptions with the hit rate measured on the Usage page lets operations price frequent edits.",
+   "Incorrect: Anthropic states that prompt caching and Message Batches discounts stack, so recalculating with one discount would overstate cost. The handoff should note the stacking, along with the best-effort cache hit rates inside batches.",
+   "Correct: batch requests cost half the synchronous price and can take up to 24 hours, though most batches finish within an hour. Naming which workload carries the discount, and what it costs synchronously, shows operations the price of finishing sooner.",
+   "Incorrect: actual spend is a useful baseline, but it hides the assumptions that produced it, so the team still cannot predict how policy edits or a synchronous nightly job would change cost. Keep the actuals next to the documented assumptions.",
+   "Incorrect: 1-hour cache writes cost twice the base input price, compared with 1.25 times for the 5-minute default. Lengthening the lifetime can still pay off for sparse traffic, but the trade-off has to be priced, not presented as free."
+  ],
+  "ref": "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+ },
+ {
+  "id": "6.1.3-07",
+  "obj": "6.1.3",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Blue Yonder Airlines is taking over a Claude-based rebooking assistant from a vendor whose support contract ends this month. The handoff runbook contains:\n\n```text\nAlert      Error rate above 5% for 10 minutes -> page on-call\nDashboard  Claude Console Usage page\nProcedure  If Claude errors: retry, then contact the vendor\n```\n\nDuring irregular operations, gate agents must keep rebooking passengers when the assistant is unavailable.\n\nWhat should the receiving team require the vendor to add to the runbook?",
+  "choices": [
+   "Alerts on the remaining-token rate-limit headers at 80 percent of the limit, shown next to the Usage page charts for on-call to watch",
+   "An SDK configuration that raises the maximum retries to ten for every error type, so that on-call is paged for sustained failures",
+   "Actions per error type, a manual-rebooking switch with the person who decides to use it, and request ID capture for support cases",
+   "A path to Anthropic support for every alert, with the dashboard link and the current error rate attached to each support request"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "An operational handoff needs incident procedures, not just an error-rate alert. The Claude API distinguishes rate-limit, ramp-limit and spend-cap 429 errors, 529 overloaded errors that can occur under high traffic across all users, and 500 errors that should be retried only when x-should-retry allows it. The runbook should map each to an action, define the degraded mode and who triggers it, and capture the request ID that Anthropic support asks for.",
+  "rationale": [
+   "Incorrect: headroom alerts on the anthropic-ratelimit headers give early warning for rate limits, but they say nothing about overload or server errors, and they leave on-call without actions or a fallback for gate agents. Add them next to a procedure, not instead of one.",
+   "Incorrect: retries help with transient 429 and 5xx errors, but a spend-cap 429 keeps failing until access resumes, and a 500 should not be retried when x-should-retry is false. Ten blind retries would also delay the switch to manual rebooking.",
+   "Correct: each error type needs a different response, from waiting out retry-after to raising a spend cap, and some cannot be retried away. A defined switch to manual rebooking with a decision owner keeps gate agents working, and request IDs speed up Anthropic support.",
+   "Incorrect: Anthropic support asks for the request ID of a failed call rather than a dashboard link, and many 429 errors need customer action such as backing off or raising limits. Paging support for every alert also leaves gate agents without a fallback while they wait."
+  ],
+  "ref": "https://platform.claude.com/docs/en/api/errors"
+ }
+]
