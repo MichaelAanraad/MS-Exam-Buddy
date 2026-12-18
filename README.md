@@ -14,6 +14,7 @@ difficulty levels. Original questions, not exam dumps.
 | AB-731 | AI Transformation Leader | `docs/ab731/` |
 | AI-200 | Developing AI Cloud Solutions on Azure | `docs/ai200/` |
 | GH-900 | GitHub Foundations | `docs/gh900/` |
+| GH-300 | GitHub Copilot | `docs/gh300/` |
 | CCAR-F | Claude Certified Architect - Foundations | `docs/ccarf/` |
 | CCDV-F | Claude Certified Developer - Foundations | `docs/ccdvf/` |
 | CCAR-P | Claude Certified Architect - Professional | `docs/ccarp/` |
@@ -100,9 +101,10 @@ in `template.html` if your exam differs.
 
 Open this folder in Claude Code and the project skills load automatically:
 
-- `ai500-buddy` / `ab650-buddy` / `gh600-buddy` / `ai300-buddy`: interactive quiz
-  partner in chat for AI-500, AB-650, GH-600 or AI-300, with score and weak-domain
-  tracking. Say "AI-500", "AB-650", "GH-600" or "AI-300".
+- `ai500-buddy` / `ab650-buddy` / `gh600-buddy` / `ai300-buddy` / `gh300-buddy`:
+  interactive quiz partner in chat for AI-500, AB-650, GH-600, AI-300 or GH-300,
+  with score and weak-domain tracking. Say "AI-500", "AB-650", "GH-600", "AI-300"
+  or "GH-300".
   For another exam, copy one of these folders and change the exam ID.
 - `ms-cert-item-creator`: writes exam-realistic questions for any Microsoft
   exam, following the WWL style guide.
