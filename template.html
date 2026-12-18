@@ -193,7 +193,9 @@ function grade(q, p) {
   if (q.type === "yesno") return p.filter((v, i) => v === q.answer.includes(i)).length / p.length;
   return p.filter((v, i) => v === q.answer[i]).length / p.length; // dragdrop, dropdown
 }
-const item = q => ({ q, order: !q.choices ? [] : q.series ? [0, 1] : shuffle(q.choices.map((_, i) => i)), picked: blank(q), checked: false, locked: false, mark: false });
+const item = q => ({ q, order: !q.choices ? [] : q.series ? [0, 1] : shuffle(q.choices.map((_, i) => i)),
+  opts: q.type === "dropdown" ? q.targets.map(t => shuffle(t.options.map((_, k) => k))) : [], // per-box display order; values stay option indexes
+  picked: blank(q), checked: false, locked: false, mark: false });
 
 // ---------- home ----------
 let S = null, tick = null;
@@ -368,7 +370,7 @@ function casePanel(id) {
 function sel(it, i, lock, reveal) {
   const q = it.q, t = q.targets[i], p = it.picked;
   const cls = reveal ? (p[i] === q.answer[i] ? "correct" : "wrong") : "";
-  return `<select data-t="${i}" class="${cls}" ${lock ? "disabled" : ""} aria-label="Box ${i + 1}"><option value="">Select...</option>${t.options.map((o, k) => `<option value="${k}" ${p[i] === k ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+  return `<select data-t="${i}" class="${cls}" ${lock ? "disabled" : ""} aria-label="Box ${i + 1}"><option value="">Select...</option>${it.opts[i].map(k => `<option value="${k}" ${p[i] === k ? "selected" : ""}>${esc(t.options[k])}</option>`).join("")}</select>`;
 }
 
 function stemHTML(it, lock, reveal) {
@@ -422,7 +424,7 @@ function answerHTML(it, lock, reveal) {
         const ok = p[i] === q.answer[i];
         return `<tr><td>${inStem ? `Box ${i + 1}` : inline(t.label)}</td><td>${inStem ? "" : sel(it, i, lock, reveal)}
           ${reveal ? `<div class="why"><span class="${ok ? "ok" : "bad"}">${ok ? "Your answer is correct" : p[i] === null ? "No answer" : "Your answer is incorrect"}</span>
-            <ul>${t.options.map((o, k) => `<li class="${k === q.answer[i] ? "ok" : k === p[i] ? "bad" : ""}"><code>${esc(o)}</code>: ${inline(t.why[k])}</li>`).join("")}</ul></div>` : ""}</td></tr>`;
+            <ul>${it.opts[i].map(k => `<li class="${k === q.answer[i] ? "ok" : k === p[i] ? "bad" : ""}"><code>${esc(t.options[k])}</code>: ${inline(t.why[k])}</li>`).join("")}</ul></div>` : ""}</td></tr>`;
       }).join("")}</table>`;
     }
   }
