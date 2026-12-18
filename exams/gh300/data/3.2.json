@@ -1,0 +1,694 @@
+[
+ {
+  "id": "3.2.1-01",
+  "obj": "3.2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A trainer at Blue Yonder Airlines draws the life of a GitHub Copilot inline suggestion as a chain of stages: the developer types code, Copilot gathers context and builds a prompt, the proxy filters the prompt, the language model generates a response, [gap], and the suggestion appears in the editor.\n\nWhich stage should the trainer put in the gap?",
+  "choices": [
+   "Post-processing that screens the response before delivery",
+   "Pre-processing that adds the code after the cursor (FIM)",
+   "Proxy filtering that blocks attempts to manipulate the model",
+   "A feedback loop that records whether the suggestion is kept"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The suggestion lifecycle has an inbound half (context gathering, prompt building, proxy and toxicity filtering, generation) and an outbound half. On the way out, the response is post-processed and validated: harmful content is removed, the code is checked for common vulnerabilities and, if enabled, for matches with public code. Only responses that pass these checks are delivered to the developer, and the developer's action then closes the loop.",
+  "rationale": [
+   "Correct: after the model generates a response, the toxicity filter and the proxy apply a final layer of checks for harmful content, common vulnerabilities such as SQL injection, and optional public code matches. A response that fails is truncated or discarded, so this stage sits between generation and delivery.",
+   "Incorrect: Fill-in-the-Middle (FIM) is pre-processing during context gathering, at the start of the chain. It lets Copilot use the code before and after the cursor, so it happens before the prompt reaches the proxy, not after generation.",
+   "Incorrect: blocking attempts to hack the prompt or make the system reveal how it generates code is the job of the proxy on the inbound prompt. The chain already lists that stage before generation, so it cannot fill the gap after it.",
+   "Incorrect: the developer's accept or reject decision is feedback, but it can only happen after the suggestion appears in the editor. It belongs after the last stage of the chain, not between generation and display."
+  ],
+  "ref": "https://learn.microsoft.com/training/modules/introduction-prompt-engineering-with-github-copilot/3-github-copilot-user-prompt-process-flow"
+ },
+ {
+  "id": "3.2.1-02",
+  "obj": "3.2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer at Wingtip Toys uses GitHub Copilot with its default setup in IntelliJ IDEA. The developer pauses while typing a Java method, and Copilot gathers the code around the cursor and from open tabs and builds a prompt. The developer's manager asks what happens to the prompt next, before any code is generated.\n\nWhat should you tell the manager?",
+  "choices": [
+   "It is sent over HTTPS to a GitHub proxy, which filters it before the model runs.",
+   "It is passed to a model inside the IDE, so nothing leaves the developer's computer.",
+   "It is compared with public code on GitHub, and matching prompts are blocked.",
+   "It is shown to the developer, who approves it before it is sent to the model."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Once context is gathered and the prompt is built, the inbound half of the lifecycle continues on GitHub's side: the prompt is transmitted securely over HTTPS to a proxy in a GitHub-owned Microsoft Azure tenant, filtered, and only then passed to the language model. Generation, post-processing, and delivery follow in that order.",
+  "rationale": [
+   "Correct: the prompt is transmitted securely over HTTPS to a proxy server hosted in a GitHub-owned Azure tenant. The proxy, together with the toxicity filter, screens the prompt before the filtered prompt is passed to the language model.",
+   "Incorrect: with the default setup, Copilot sends the prompt to a large language model in the Copilot service; the IDE extension gathers context but does not generate suggestions itself. Local processing is not the next stage.",
+   "Incorrect: the comparison with public code on GitHub happens after generation, on the suggestion and its surrounding code, during post-processing. It does not screen the prompt on its way in.",
+   "Incorrect: inline suggestions do not ask the developer to approve the prompt. The developer's decision point comes at the end of the lifecycle, when the generated suggestion is shown and can be accepted or rejected."
+  ],
+  "ref": "https://learn.microsoft.com/training/modules/introduction-prompt-engineering-with-github-copilot/3-github-copilot-user-prompt-process-flow"
+ },
+ {
+  "id": "3.2.1-03",
+  "obj": "3.2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A support engineer at City Power & Light asks GitHub Copilot in Windows Terminal for a command that deletes log files older than 30 days. Copilot returns a suggested command in the chat pane.\n\nWhat should the engineer expect to happen next?",
+  "choices": [
+   "The engineer inserts the command into the command line and runs it.",
+   "Copilot asks the engineer to approve the command, and then Copilot runs it.",
+   "Copilot runs the command in a local sandbox and shows what it would delete.",
+   "Copilot runs the command at once, because the engineer asked for a command."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "In Windows Terminal, Copilot combines the prompt with the name of the active shell and the chat history, and the model returns a suggested command or an explanation. The lifecycle then ends with the user: suggested commands are not run automatically. Inserting and running a command are deliberate user actions, which matters for destructive commands such as deletes.",
+  "rationale": [
+   "Correct: suggested commands are not run automatically in Windows Terminal. The engineer must click the command to insert it into the command line and then run it manually, which leaves room to check a destructive command before it runs.",
+   "Incorrect: asking for approval and then running the tool is how GitHub Copilot CLI handles commands that are not already allowed. Copilot in Windows Terminal does not run commands; it only suggests them for the user to insert and run.",
+   "Incorrect: local sandboxing restricts the files, network, and credentials that commands run by Copilot CLI or the Copilot app can reach. Copilot in Windows Terminal does not run or sandbox the suggested command; the engineer decides whether to run it.",
+   "Incorrect: Copilot in Windows Terminal does not run the commands it suggests, even when the user asks for one. The user stays responsible for any command executed, which is why the run step is manual."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/chat"
+ },
+ {
+  "id": "3.2.1-04",
+  "obj": "3.2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "User1 at Coho Vineyard has a Copilot Business seat. User1 accepts a GitHub Copilot inline suggestion that adds a helper function to a Go file, and then starts typing a new function below it that should call the helper.\n\nWhat should User1 expect for the next suggestion?",
+  "choices": [
+   "Copilot builds a new prompt that includes the accepted helper as context.",
+   "Copilot reuses the prompt of the accepted suggestion until User1 saves the Go file to disk.",
+   "Copilot first adds the accepted helper to the training data of the model that it uses.",
+   "Copilot waits until User1 rates the accepted suggestion before it builds a new prompt."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The suggestion lifecycle is a loop: as you keep typing, Copilot gathers the surrounding code again, builds and filters a new prompt, and generates a new suggestion. Code you accepted is now ordinary code in the file, so it becomes context for the next round. Some training material describes a feedback loop that grows Copilot's knowledge from accepted suggestions, but GitHub Docs is clear that Copilot Business and Copilot Enterprise customer data is not used to train AI models.",
+  "rationale": [
+   "Correct: each new suggestion starts from input processing again. The code around the cursor, plus context such as open tabs, is combined into a new prompt, so the helper that User1 just accepted is available to the next suggestion like any other code in the file.",
+   "Incorrect: Copilot does not keep reusing an old prompt. Each suggestion is generated from a fresh prompt built from the current editor content as User1 types, and saving the file is not part of the lifecycle.",
+   "Incorrect: GitHub does not use Copilot Business or Copilot Enterprise customer data to train AI models. The helper influences the next suggestion only because it is now in the file and part of the context, not because the model learned it.",
+   "Incorrect: inline suggestions have no rating step that holds up the next suggestion; the developer accepts, dismisses, or keeps typing. Ratings with thumbs up and thumbs down are feedback on Copilot Chat responses, not a stage of the inline suggestion lifecycle."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/inline-suggestions"
+ },
+ {
+  "id": "3.2.1-05",
+  "obj": "3.2.1",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "User1 at Bellows College has a Copilot Business seat that the college's organization on GitHub Enterprise Cloud assigns. User1 asks which part of the inline suggestion lifecycle User1 decides personally, as opposed to stages that run automatically or that the organization controls.\n\nWhich part should you identify?",
+  "choices": [
+   "Whether a delivered suggestion is applied to the file",
+   "Whether suggestions that match public code are blocked",
+   "Whether the proxy screens the prompt before generation",
+   "Whether responses are checked for common vulnerabilities"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Different parties control different stages. The filtering and checking stages run automatically for every request. Policy-driven behavior, such as blocking suggestions that match public code, is set by the organization or enterprise for users who receive a seat from them. The developer owns the last stage: nothing is applied until the developer accepts it, and the developer reviews and validates what is accepted.",
+  "rationale": [
+   "Correct: inline suggestions follow human-in-the-loop principles. A suggestion is applied only when the user explicitly accepts it, and the user can accept all or part, dismiss it, or keep typing to ignore it, so this decision belongs to User1.",
+   "Incorrect: members who receive a Copilot seat through an organization on GitHub Enterprise Cloud cannot configure suggestions matching public code in their personal settings; the setting is inherited from the organization or enterprise. A Copilot Pro user would control it personally.",
+   "Incorrect: the proxy filter screens every prompt automatically, blocking attempts to hack it or make the system reveal how it works. Neither User1 nor the organization switches it on or off per request.",
+   "Incorrect: post-processing checks for common bugs and vulnerabilities, such as SQL injection, run automatically on generated responses. User1 cannot change them; User1's own review and tests come after delivery."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/inline-suggestions"
+ },
+ {
+  "id": "3.2.1-06",
+  "obj": "3.2.1",
+  "difficulty": "medium",
+  "type": "order",
+  "stem": "A developer at Adventure Works Cycles types a comment that describes a JavaScript function to validate order numbers, and then pauses. Moments later, a gray inline suggestion appears, and the developer reviews and accepts it.\n\nWhich six actions should you list in sequence to describe the life of this suggestion? To answer, move the appropriate actions from the list of actions to the answer area and arrange them in the correct order.",
+  "choices": [
+   "Copilot gathers context, such as the code around the cursor and open tabs, and builds a prompt.",
+   "The prompt is sent over HTTPS to the Copilot proxy, which filters it before generation.",
+   "A language model generates a suggestion from the filtered prompt and its context.",
+   "The response passes post-processing checks, such as harmful content and code quality.",
+   "The suggestion is shown in the editor as gray text that is distinct from the code.",
+   "The developer reviews the suggestion and accepts it, which applies it to the file.",
+   "Copilot combines the prompt with the chat history from earlier questions in the session.",
+   "Copilot writes the edit into the file, and the developer keeps or undoes it afterward."
+  ],
+  "answer": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "explanation": "An inline suggestion starts with context: the code before and after the cursor, the file type, and open tabs are combined into a prompt. The prompt travels securely to the proxy, is filtered, and is passed to the model. The response is then post-processed and validated, and only a response that passes is shown as a visually distinct suggestion. Nothing changes in the file until the developer accepts it.",
+  "rationale": [
+   "Step 1: the lifecycle starts with context gathering. Copilot collects the code before and after the cursor, the file name and type, and information from open tabs, and turns it with the comment into a prompt.",
+   "Step 2: the prompt is transmitted securely over HTTPS to a proxy hosted in a GitHub-owned Azure tenant. The proxy blocks attempts to hack the prompt before anything reaches the model, together with the toxicity filter.",
+   "Step 3: after filtering, the prompt is passed to the language model, which analyzes it and generates the suggestion from the prompt and the surrounding context, such as the code before and after the cursor.",
+   "Step 4: on the way out, harmful content is removed and the proxy checks the code for common bugs and vulnerabilities and, if enabled, public code matches. A response that fails is truncated or discarded.",
+   "Step 5: a response that passes every check is delivered and presented inline as a suggested change that is visually distinct from the surrounding code.",
+   "Step 6: the suggestion is applied to the file only when the developer explicitly accepts it. Human oversight is the last stage: no code changes occur without a deliberate action by the developer, who stays responsible for reviewing what is accepted.",
+   "Incorrect: chat history is context for Copilot Chat, where the prompt is combined with open files, the repository, and earlier turns. Inline suggestions build their prompt from the code around the cursor and context such as open tabs, not from a chat session.",
+   "Incorrect: writing edits first and reviewing them afterward is how agent mode works, where you undo any streamed edits that you do not want. An inline suggestion is shown as a proposal and is applied only when the developer explicitly accepts it."
+  ],
+  "ref": "https://learn.microsoft.com/training/modules/introduction-prompt-engineering-with-github-copilot/3-github-copilot-user-prompt-process-flow"
+ },
+ {
+  "id": "3.2.1-07",
+  "obj": "3.2.1",
+  "difficulty": "medium",
+  "type": "dragdrop",
+  "stem": "VanArsdel, Ltd. is preparing training material about the GitHub Copilot suggestion lifecycle for inline suggestions in Visual Studio Code. The trainer must label four events with the lifecycle stage in which each event happens.\n\nWhich stage should you assign to each event? To answer, drag the appropriate stages to the correct events. Each stage may be used once, more than once, or not at all.",
+  "choices": [
+   "Input processing and prompt building",
+   "Proxy filtering of the prompt",
+   "Code generation by the language model",
+   "Post-processing and response validation",
+   "Suggestion delivery and developer action"
+  ],
+  "answer": [
+   0,
+   3,
+   4,
+   2
+  ],
+  "explanation": "Map an event to a stage by asking what exists at that moment. Before the model runs, there is only the developer's code and the prompt built from it. The model produces the suggestion, including where the next edit should go. After generation, the response is screened, and once it is delivered, every remaining step is the developer's choice.",
+  "rationale": [
+   "Event1 happens before anything is sent: the surrounding code from the cursor is pre-processed and combined with context, such as snippets from open tabs, to build the prompt that goes to the model.",
+   "Event2 needs a generated suggestion to inspect. After generation, the proxy applies a final layer of checks, including common vulnerabilities such as SQL injection and cross-site scripting, before anything is delivered.",
+   "Event3 is a developer decision after delivery. Copilot shows the suggestion, and the developer can accept all or part of it, such as the next word, dismiss it, or keep typing to ignore it.",
+   "Event4 is part of what the model produces. For inline suggestions, the model generates both the code change and a prediction of where the next edit should occur, based on the current and open files."
+  ],
+  "ref": "https://learn.microsoft.com/training/modules/introduction-prompt-engineering-with-github-copilot/3-github-copilot-user-prompt-process-flow",
+  "targets": [
+   "Event1: Copilot combines the code before and after the cursor with snippets from open tabs",
+   "Event2: a generated suggestion is checked for insecure patterns such as SQL injection",
+   "Event3: the developer accepts only the next word of a suggestion",
+   "Event4: Copilot predicts where the next edit is likely to be and what it should be"
+  ],
+  "notes": [
+   "The first stage: the code around the cursor, the file type, and context such as open tabs are gathered and turned into a prompt, including Fill-in-the-Middle pre-processing. Use this label for anything that shapes the input.",
+   "The proxy in a GitHub-owned Azure tenant screens the incoming prompt and blocks attempts to hack it or make the system reveal how it generates code. It acts before generation, so it cannot check generated code.",
+   "The language model analyzes the prompt and generates the response. For inline suggestions, this includes predicting what to insert, change, or delete and where in the file the change belongs.",
+   "After generation, harmful content is removed and the proxy checks the response for common bugs and vulnerabilities and, if enabled, public code matches. Responses that fail are truncated or discarded.",
+   "The suggestion appears inline, visually distinct from the code, and nothing is applied until the developer acts: accept all or part, cycle alternatives, dismiss, or keep typing."
+  ]
+ },
+ {
+  "id": "3.2.1-08",
+  "obj": "3.2.1",
+  "difficulty": "medium",
+  "type": "yesno",
+  "stem": "Developers at Proseware, Inc. use GitHub Copilot inline suggestions, including next edit suggestions, in Visual Studio Code. A team lead writes a one-page guide about what developers control after Copilot shows a suggestion.\n\nFor each of the following statements, select Yes if the statement is true. Otherwise, select No.",
+  "choices": [
+   "If a developer keeps typing text that differs from a suggestion, the suggestion is not applied, and Copilot can offer a new one for the updated code.",
+   "When a developer dismisses a suggestion, Copilot inserts the next alternative suggestion into the file.",
+   "A next edit suggestion can propose a change away from the cursor, and the change is not applied unless the developer accepts it."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Delivery is the stage where the developer takes over. Inline suggestions, at the cursor or at another predicted location, are shown as visually distinct proposals, and no code changes occur without a deliberate accept. Ignoring or dismissing a suggestion leaves the file unchanged, and the lifecycle simply starts again with the code as it now stands.",
+  "rationale": [
+   "Yes: keeping typing is one way to ignore a suggestion, so nothing from it is applied. As the developer types, the lifecycle starts again with the updated surrounding code, and Copilot can offer a new suggestion.",
+   "No: dismissing rejects the suggestion, and nothing is written to the file. Alternatives are only shown when the developer asks for the next or previous suggestion, and even then they are applied only when accepted.",
+   "Yes: next edit suggestions predict both where the next edit is likely to be and what it should be, so they can point to a location away from the cursor. Like every inline suggestion, the change is applied only when the developer explicitly accepts it."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/inline-suggestions"
+ },
+ {
+  "id": "3.2.1-09",
+  "obj": "3.2.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer at Trey Research uses next edit suggestions in Visual Studio Code. The developer changes a Go function so that it returns an error together with its result, and then accepts a next edit suggestion that updates one caller to handle the error. Two more callers are further down the file, outside the visible part of the editor.\n\nWhat should the developer expect next?",
+  "choices": [
+   "Copilot can predict the next caller to update and point to it, even outside the view.",
+   "Copilot updates the remaining callers in the file automatically after the first acceptance.",
+   "Copilot opens a chat response that lists the remaining callers for the developer to update.",
+   "Copilot shows no further edits until the developer moves the cursor to the next caller."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Next edit suggestions continue the lifecycle after each accepted edit: based on the edits you are making, Copilot predicts the location of the next edit you are likely to make and what it should be. The developer navigates to each predicted edit and decides whether to accept it, so a chain of related edits stays under the developer's control.",
+  "rationale": [
+   "Correct: based on the edits you are making, Copilot predicts the location of the next edit you are likely to make and suggests it. An arrow in the gutter indicates the available edit suggestion and points up or down when it is outside the current view.",
+   "Incorrect: accepting one suggestion does not apply the others. Each predicted edit is a separate suggestion that the developer navigates to and accepts, because no code changes occur without deliberate user action.",
+   "Incorrect: next edit suggestions are shown in the editor, not as a chat response. A list of callers in chat is what you might get by asking Copilot Chat a question about the code.",
+   "Incorrect: next edit suggestions are designed to find the next relevant edit without manual searching, including edits outside the visible area. The developer does not have to move the cursor to the caller first."
+  ],
+  "ref": "https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/copilot-for-common-tasks/get-ide-code-suggestions"
+ },
+ {
+  "id": "3.2.1-10",
+  "obj": "3.2.1",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "User1 at Consolidated Messenger uses GitHub Copilot in GitHub Desktop to generate a commit message. User1 has changes in four files but plans to commit only the two files that fix a billing bug. The generated title and description also describe a logging change that is in the other two files.\n\nWhat should User1 do?",
+  "choices": [
+   "Clear the two logging files, and generate the message again.",
+   "Clear the two logging files, and keep the generated message.",
+   "Keep the four files selected, and generate the message again.",
+   "Keep the four files selected, and commit them with the message."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Commit message generation has the same lifecycle as other suggestions: the input you select becomes the context, Copilot generates a suggested title and description, and you review, edit, or regenerate before committing. In GitHub Desktop, choosing specific files or lines is how you control the input, and a message is not refreshed on its own when that input changes.",
+  "rationale": [
+   "Correct: Copilot bases the message on the changes you have selected, and in GitHub Desktop you can select specific files or lines to improve accuracy and regenerate before finalizing. Clearing the logging files and regenerating gives a message about the billing fix alone.",
+   "Incorrect: changing the selection does not refresh a message that was already generated, so it would still describe the logging change that is no longer in the commit. Keep a message only after checking that it matches the selected changes.",
+   "Incorrect: regenerating with the same four files selected gives Copilot the same input, so the new message will still cover the logging change. Regenerate with the same selection only when the first wording was poor.",
+   "Incorrect: committing all four files breaks User1's plan to commit only the billing fix. Commit everything only when all selected changes belong together in one commit."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/chat"
+ },
+ {
+  "id": "3.2.1-11",
+  "obj": "3.2.1",
+  "difficulty": "hard",
+  "type": "order",
+  "stem": "User1 at First Up Consultants opens a pull request on GitHub.com for a fix to the invoice export. While typing the description, User1 pauses, and GitHub Copilot offers a sentence that continues the text. User1 accepts the sentence and then creates the pull request.\n\nWhich five actions should you list in sequence to describe what happens from the pause until the pull request is created? To answer, move the appropriate actions from the list of actions to the answer area and arrange them in the correct order.",
+  "choices": [
+   "Copilot builds a prompt from the pull request content, such as the title, the text so far, and the commits.",
+   "A language model generates a prose continuation, and content filters screen it.",
+   "The suggested sentence appears in the description field, distinct from the typed text.",
+   "User1 accepts the suggested sentence, which adds it to the description.",
+   "User1 reviews the whole description for accuracy before creating the pull request.",
+   "Copilot builds a prompt from the code diffs and returns a prose overview of the changes.",
+   "Copilot adds the conversation history from Copilot Chat to the prompt."
+  ],
+  "answer": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "explanation": "Pull request text completion follows the same lifecycle as an inline suggestion in the IDE, with different inputs. When you pause, Copilot builds a prompt from the pull request content, a language model generates a continuation that is filtered and shown as a distinct suggestion, and nothing is added until you accept it. Because the text can contain plausible but inaccurate statements, you review the description before you publish it.",
+  "rationale": [
+   "Step 1: when User1 pauses, pull request text completion combines the pull request title, existing description text, commit titles, partial diffs, and recently viewed pull request and issue titles into a prompt.",
+   "Step 2: a simple-prompt flow sends the prompt through the Copilot API to a generic large language model, which generates prose that continues the text. Generated suggestions are run through content filters.",
+   "Step 3: the response is presented in the text field as a suggestion that is visually distinct from the typed text. Nothing is added to the description until User1 accepts it.",
+   "Step 4: User1 accepts the suggestion, for example with Tab, and only then does the sentence become part of the description. Continuing to type instead would reject the suggestion.",
+   "Step 5: pull request text completion can produce statements that sound plausible but are inaccurate, so User1 reviews the whole description, including the accepted sentence, before creating the pull request.",
+   "Incorrect: building a prompt from the code diffs and returning a prose overview with a bulleted list of key changes is how a pull request summary works. A summary is generated only when someone requests it, not while User1 types.",
+   "Incorrect: chat history is context for Copilot Chat conversations. Pull request text completion builds its prompt from the pull request itself and recently viewed pull request and issue titles, not from a chat."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/inline-suggestions"
+ },
+ {
+  "id": "3.2.1-12",
+  "obj": "3.2.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A developer at The Phone Company accepts a GitHub Copilot inline suggestion in a TypeScript service. The suggestion calls a retryWithJitter() method on the company's HTTP client, but the client library has no such method, and the build fails. The organization blocks suggestions that match public code. A security lead asks where in the suggestion lifecycle the invented method should have been caught.\n\nWhich point should you identify?",
+  "choices": [
+   "The developer's review before accepting, followed by the build and tests",
+   "Post-processing, which screens each response before it is delivered",
+   "The proxy filter, which screens the prompt before the model generates code",
+   "Duplication detection, which compares suggestions with public code"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Each automated stage of the lifecycle has a narrow job: the proxy screens the incoming prompt, and post-processing screens the response for harmful content, common vulnerabilities, and, if enabled, public code matches. None of them checks whether a method exists in your dependencies. A plausible but invented API is a hallucination, and catching it is the job of the human review at delivery and of the developer's own builds and tests.",
+  "rationale": [
+   "Correct: GitHub states that users are responsible for reviewing and validating suggestions before accepting them, and for testing generated code. Hallucinated APIs look plausible, so the developer's review and the build or tests are the stages that can catch them.",
+   "Incorrect: post-processing checks for harmful or offensive content, common bugs and vulnerabilities such as SQL injection, and optional public code matches. It does not check the suggestion against the company's client library, so the invented method can pass it.",
+   "Incorrect: the proxy filter acts on the incoming prompt, blocking attempts to hack it or make the system reveal how it works. It runs before any code exists, so it cannot detect a method that the model invents later.",
+   "Incorrect: duplication detection only checks whether a suggestion matches public code on GitHub, and with Block it hides matching suggestions. An invented method does not match public code, so this filter has nothing to catch."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/inline-suggestions"
+ },
+ {
+  "id": "3.2.1-13",
+  "obj": "3.2.1",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Graphic Design Institute adopts a rule for AI-generated code in Visual Studio Code: no generated code may be written into a source file until a developer has looked at that specific code and explicitly accepted it. Undoing a change after Copilot writes it does not satisfy the rule.\n\nWhich GitHub Copilot experience should the developers use to follow the rule without extra configuration?",
+  "choices": [
+   "Inline suggestions, including next edit suggestions",
+   "Agent mode in Copilot Chat, with terminal commands approved one by one",
+   "Plan mode, followed by the approved implementation",
+   "Copilot cloud agent, with the work assigned in an issue"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Where human approval happens differs by experience. Inline suggestions, including next edit suggestions, stop at delivery and change the file only on an explicit accept. Agent mode and Copilot cloud agent make the changes first and ask you to review them afterward, and plan mode adds an approval step for the plan rather than for the code.",
+  "rationale": [
+   "Correct: inline suggestions follow human-in-the-loop principles. They are visually distinct from the surrounding code and are applied only when the user explicitly accepts them, so no code reaches the file without a deliberate action on that specific code.",
+   "Incorrect: approving terminal commands controls what runs, not what is written. In agent mode, Copilot streams the edits into the editor, and you review them and undo any you do not want, so code reaches the file before anyone has accepted it.",
+   "Incorrect: the plan agent makes no code changes until you approve the plan, but approving a plan is not reviewing the specific code. After approval, the plan is handed to the default agent, which writes the edits for review afterward.",
+   "Incorrect: Copilot cloud agent makes the changes in its own environment on a branch and then asks for review, often in a pull request. Files are changed before anyone looks at the code, so it does not meet the rule."
+  ],
+  "ref": "https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/use-copilot-agents/use-agent-mode"
+ },
+ {
+  "id": "3.2.2-01",
+  "obj": "3.2.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A new developer at Litware, Inc. accepts a GitHub Copilot inline suggestion for a Python function that checks for leap years. The code compiles and looks idiomatic, but it returns the wrong result for the year 1900. The developer asks how Copilot can produce code that looks right but is wrong.\n\nWhich explanation should you give?",
+  "choices": [
+   "Copilot generates likely code from patterns in its training data and context, without running it.",
+   "Copilot copies the closest match from public repositories, and that code may contain the bug.",
+   "Copilot runs each suggestion against sample inputs, and those inputs did not include the year 1900.",
+   "Copilot reuses suggestions that other customers accepted, and one of them fit a different need."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A large language model generates code probabilistically: it predicts what is likely, given its training data and the context in the prompt. That is why output can be fluent, idiomatic, and still semantically wrong, a risk that GitHub calls inaccurate code or hallucination. The model does not execute or test its output, so validation with review and tests stays with the developer.",
+  "rationale": [
+   "Correct: Copilot generates new code in a probabilistic way, based on patterns learned from training data and on the context it receives. Nothing in the lifecycle runs the code, so a suggestion can look valid but not be semantically correct or not reflect the developer's intent.",
+   "Incorrect: Copilot generates new code rather than copying it. A suggestion can occasionally match public code, but that is a low-probability case that the public code filter and code referencing address, not the reason code looks right but is wrong.",
+   "Incorrect: inline suggestions are not executed or tested before they are shown. Post-processing checks look for harmful content, common vulnerabilities, and optional public code matches; testing the behavior is the developer's job.",
+   "Incorrect: Copilot does not look up suggestions that other customers accepted. Each suggestion is generated by the model for your own prompt and context, which is why it can be wrong in ways that are specific to your code."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/inline-suggestions"
+ },
+ {
+  "id": "3.2.2-02",
+  "obj": "3.2.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer at Southridge Video uses Copilot Chat in ask mode in Visual Studio Code to find out why the video upload service fails for some users in production. Copilot has no tools or connections to the production environment, and its answer lists general causes, such as timeouts and file size limits. The developer can read the service's production logs.\n\nWhat should the developer do to get a diagnosis that fits this failure?",
+  "choices": [
+   "Add the relevant log errors and stack trace to the prompt.",
+   "Ask Copilot to check the production logs for the failed uploads by itself.",
+   "Send the same question in a new conversation to get a different answer.",
+   "Ask Copilot to search the web for the most common causes of upload failures."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A language model knows its training data and whatever context it receives; it has no runtime knowledge of your systems. Copilot Chat combines the prompt with context such as the repository and open files, but production behavior is not part of that context unless you supply it. Giving Copilot the actual error output turns a generic answer into a diagnosis of this failure.",
+  "rationale": [
+   "Correct: Copilot can propose fixes based on the error message, the code, and the surrounding context. The production logs hold the runtime facts that Copilot cannot see, so pasting the relevant errors and stack trace supplies exactly what is missing.",
+   "Incorrect: the stem states that Copilot has no tools or connections to the production environment, so it cannot read those logs. Letting an agent gather runtime output works only where it has tools that can reach the system.",
+   "Incorrect: a new conversation gives the model the same lack of runtime information, so it can only produce another general answer. Starting over helps when earlier history is misleading, not when facts are missing.",
+   "Incorrect: a web search can find common causes for upload failures in general, but not what happened in this service. It suits questions about new technologies or public information, not your own system's runtime state."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/chat"
+ },
+ {
+  "id": "3.2.2-03",
+  "obj": "3.2.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "A developer at Margie's Travel types the following comment in a Python file and waits:\n\n```python\n# Why does apply_discount return None when the cart is empty?\n```\n\nGitHub Copilot responds with an inline suggestion that adds another line of code instead of an explanation.\n\nWhat should the developer do to get an explanation?",
+  "choices": [
+   "Select the function, and ask the question in Copilot Chat.",
+   "Rewrite the comment as a longer and more detailed question.",
+   "Cycle through the alternative inline suggestions for the comment.",
+   "Move the question into the docstring of the apply_discount function."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Inline suggestions are scoped to code: they are fine-tuned to predict code edits in a defined window and are intended to generate code and code-related output, not natural language answers. Copilot Chat is the experience for questions about code in natural language. Choosing the right tool is the fix for this limitation, not a better comment.",
+  "rationale": [
+   "Correct: Copilot Chat is best suited for answering questions about code in natural language, and selecting the function gives it the code as context. Inline suggestions are not designed to return explanations.",
+   "Incorrect: a longer comment is still input to inline suggestions, which produce code and code-related output rather than natural language answers. More detail in a comment helps when you want better generated code.",
+   "Incorrect: alternative suggestions are other code completions for the same input, so they share the same limitation. Cycling helps when you want to compare different implementations.",
+   "Incorrect: a docstring is still read by inline suggestions as code context, and the output stays code or code-related text. Docstrings help Copilot generate an implementation that matches the documented intent."
+  ],
+  "ref": "https://docs.github.com/en/copilot/get-started/best-practices"
+ },
+ {
+  "id": "3.2.2-04",
+  "obj": "3.2.2",
+  "difficulty": "easy",
+  "type": "single",
+  "stem": "Northwind Traders creates a Copilot space to answer questions about the picking service of its warehouse app. The space owner attaches 12 entire repositories, although the picking service code and its design documents are in two folders of one repository. Answers often draw on unrelated services and miss details of the picking service.\n\nWhat should the space owner do?",
+  "choices": [
+   "Replace the repositories with the two folders that the questions need.",
+   "Attach the remaining repositories of the warehouse app to the space.",
+   "Add an instruction that tells Copilot to read the whole space before it answers.",
+   "Start a new conversation in the space for each question."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Context is limited even when you curate it. Spaces have size limits, and Copilot Chat processes only a portion of the content in a space for each response; for an attached repository it searches and retrieves what looks relevant. Unneeded sources dilute that context, so GitHub recommends being selective and adding the specific files or folders that matter.",
+  "rationale": [
+   "Correct: when you attach a repository, Copilot retrieves only the content that seems most relevant, and adding the specific files or folders that matter gives the best results. Removing the unrelated repositories stops them from diluting the context for picking service questions.",
+   "Incorrect: more repositories add more unrelated content to a space that is already overloaded, and Copilot still processes only a portion of it. Add a source when the questions need content that the space does not have yet.",
+   "Incorrect: space instructions describe what Copilot should focus on and avoid, but they cannot lift the size limits or make Copilot process every source. Use instructions to set the focus, together with curated sources.",
+   "Incorrect: a new conversation clears the chat history but not the sources, so each answer still draws on the same diluted context. Start a new conversation when earlier turns mislead Copilot or a new task begins."
+  ],
+  "ref": "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/copilot-spaces/create-copilot-spaces"
+ },
+ {
+  "id": "3.2.2-05",
+  "obj": "3.2.2",
+  "difficulty": "easy",
+  "type": "yesno",
+  "stem": "Developers at Wide World Importers are new to GitHub Copilot. A trainer prepares statements that explain why Copilot inline suggestions are sometimes less helpful than expected.\n\nFor each of the following statements, select Yes if the statement is true. Otherwise, select No.",
+  "choices": [
+   "Suggestions for a framework that was released very recently can be less accurate than suggestions for a well-established framework.",
+   "Suggestions take into account the values that variables hold while the application runs in production.",
+   "Opening the files that are relevant to the current task can improve suggestions, because Copilot uses open files as context."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "Most limitations have a root cause in one of two places: what the model learned from its training data, and what context it receives for this request. Newer technologies are thin in the training data, and runtime state is never part of the context. Open files are part of the context, which is why curating them is a practical fix.",
+  "rationale": [
+   "Yes: the foundation models are trained on a large body of existing public code, and suggestions reflect that data. For newer or less common technologies, Microsoft Learn notes that suggestions may be less accurate or relevant.",
+   "No: inline suggestions are based on the code around the cursor and context such as open tabs. Copilot has no knowledge of runtime values in production unless that information is part of the code or text you give it.",
+   "Yes: GitHub advises opening relevant files and closing irrelevant ones for code completions, because Copilot uses your open files to understand your request. Better context directly improves what the model can predict."
+  ],
+  "ref": "https://learn.microsoft.com/training/modules/developer-use-cases-for-ai-with-github-copilot/5-understand-limitations-measure-impact"
+ },
+ {
+  "id": "3.2.2-06",
+  "obj": "3.2.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Lucerne Publishing automates typesetting with an in-house scripting language that has never been used outside the company. Developers report that GitHub Copilot suggestions for these scripts often mix in syntax from popular languages. The team wants to keep using Copilot for the scripts.\n\nWhat should the team do?",
+  "choices": [
+   "Keep files with correct examples of the language open, and review each suggestion.",
+   "Turn off Copilot for the scripts, because Copilot supports a fixed list of languages.",
+   "Ask an organization owner to block suggestions that match public code for the scripts.",
+   "Cycle through alternative suggestions until one of them uses the correct syntax."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Suggestion quality for each language depends on the volume and diversity of its training data, and a private language has none. The model then falls back on patterns from languages it knows well. What a team can change is the context: correct examples in open files and in prompts show Copilot the syntax, and careful review catches what still goes wrong.",
+  "rationale": [
+   "Correct: Copilot uses open files and examples as context, and GitHub recommends giving examples so Copilot understands what you want. Because the language is missing from the training data, every suggestion still needs careful review before it is accepted.",
+   "Incorrect: Copilot works across a broad range of languages, not a fixed list; quality varies with the training data available for each one. Turning it off is a choice, not a requirement, and the team wants to keep using it.",
+   "Incorrect: the public code filter hides suggestions that match public code on GitHub. Mixed-in syntax from other languages is caused by missing training data, not by public code matches, so the filter does not help.",
+   "Incorrect: alternative suggestions come from the same model and the same context, so they share the same gap in knowledge. Cycling helps to compare implementations in a language Copilot already knows well."
+  ],
+  "ref": "https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering"
+ },
+ {
+  "id": "3.2.2-07",
+  "obj": "3.2.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Tailspin Toys assigns issues to Copilot cloud agent in a repository that needs a specific compiler version and several build tools. The session logs show that the agent tries a different way to install the tools in each session, and in some sessions it gives up before running the tests. The repository administrator wants every session to start with the same, working environment.\n\nWhat should the administrator do?",
+  "choices": [
+   "Preinstall the tools in a Copilot setup steps workflow.",
+   "Describe the installation commands in the repository custom instructions.",
+   "Include the installation commands in the text of each issue for the agent.",
+   "Let Copilot Memory store the install steps as a fact about the repository."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Two limitations meet here: the agent has no built-in knowledge of what your project needs, and an LLM working by trial and error is non-deterministic. GitHub's answer is to take installation out of the model's hands. A Copilot setup steps workflow runs deterministic steps before the agent starts, so every session begins in the same prepared environment.",
+  "rationale": [
+   "Correct: Copilot can discover and install dependencies by trial and error, but GitHub notes that this is slow and unreliable because LLMs are non-deterministic. A Copilot setup steps workflow (copilot-setup-steps.yml) installs the tools deterministically before Copilot starts work.",
+   "Incorrect: custom instructions give the agent guidance, but because of the non-deterministic nature of AI, Copilot may not follow them the same way every time. The model would still be doing the installation, so sessions could still differ.",
+   "Incorrect: commands in the issue text are still instructions that the model interprets and runs at its own discretion, and they must be repeated in every issue. That does not make installation deterministic.",
+   "Incorrect: Copilot Memory stores facts that Copilot checks against their citations and uses when it judges them relevant. A stored fact can help the agent, but the model still decides what to run, so it does not guarantee the same environment."
+  ],
+  "ref": "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-environment"
+ },
+ {
+  "id": "3.2.2-08",
+  "obj": "3.2.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "A developer at Fourth Coffee has a Copilot Business seat and joins a large TypeScript monorepo. The developer suspects that a helper for rounding tax amounts already exists somewhere in it, but does not know which file holds it. While the developer works in invoice.ts in Visual Studio Code, GitHub Copilot inline suggestions keep generating new rounding code.\n\nWhich explanation and next step should you give the developer?",
+  "choices": [
+   "Inline suggestions draw on open files, so ask Copilot Chat to search the repository for the helper.",
+   "The model was not trained on this repository, so wait for Copilot to learn the codebase over the coming weeks.",
+   "The public code filter hides suggestions that call the helper, so allow suggestions that match public code.",
+   "Inline suggestions search the semantic code index, so wait until indexing finishes and then type again."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Each Copilot experience works with a limited context. Inline suggestions combine the code around the cursor with snippets from open editor tabs, so code in files you have not opened is outside their view. When you do not know where the relevant code is, Copilot Chat can search the repository through its semantic code search index; once you know the file, open it so that inline suggestions can use it.",
+  "rationale": [
+   "Correct: inline suggestions use the surrounding code plus context such as open tabs, so a helper in an unknown, unopened file is invisible to them. Copilot Chat in Visual Studio Code can use the repository's semantic index to find the relevant code by meaning.",
+   "Incorrect: Copilot does not learn a codebase over time by training on it, and GitHub does not use Copilot Business or Copilot Enterprise data to train models. Copilot knows your code through the context of each request.",
+   "Incorrect: the public code filter hides suggestions that match public code on GitHub. A call to a private helper is not a public code match, so allowing matches would not make the helper appear.",
+   "Incorrect: the semantic code search index is used by Copilot Chat on GitHub and in Visual Studio Code and by Copilot cloud agent, not by inline suggestions. Indexing is also automatic, so waiting changes nothing for inline suggestions."
+  ],
+  "ref": "https://docs.github.com/en/copilot/concepts/prompting-and-context/repository-indexing"
+ },
+ {
+  "id": "3.2.2-09",
+  "obj": "3.2.2",
+  "difficulty": "medium",
+  "type": "multi",
+  "stem": "Developers at Relecloud, who have Copilot Business seats from the company's organization, upgrade a Node.js service to version 5 of an open-source payments SDK, which was released two months ago with breaking changes. Copilot Chat in Visual Studio Code keeps suggesting version 4 calls. The organization has disabled web search for Copilot. A developer saved the SDK's migration guide as docs/payments-v5-migration.md in the repository, and one module of the service is already migrated to version 5.\n\nWhich two actions should the developers take to give Copilot the knowledge that it lacks? Each correct answer presents a complete solution.",
+  "choices": [
+   "Attach docs/payments-v5-migration.md to the chat prompt as context.",
+   "Reference the migrated module, and ask Copilot to follow its version 5 usage.",
+   "Enable web search in personal Copilot settings, and ask about version 5.",
+   "Rate each version 4 answer with thumbs down, so that Copilot learns version 5.",
+   "Ask the same question in a new conversation until version 5 calls appear."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "A model only knows what was in its training data, so a library version released recently can be missing or thin, and Copilot falls back on the older API it learned. The fix is to supply the missing knowledge in the context of each request: documentation for the new version, or code that already uses it. Feedback and retries do not change what the model knows.",
+  "rationale": [
+   "Correct: attaching a file to the prompt adds it to the context that is combined with the question. The migration guide gives the model the version 5 facts that its training data lacks.",
+   "Correct: code that already uses version 5 is the best example of the new API in this codebase. Referencing it as context and asking Copilot to follow it lets the model copy real version 5 usage instead of guessing.",
+   "Incorrect: web search can help with new technologies, but the organization has disabled it, and members with a seat from the organization follow that policy. Use web search when it is allowed and public documentation is enough.",
+   "Incorrect: thumbs down is feedback that helps GitHub improve the product over time; it does not change what the model knows for your next prompt. GitHub also does not use Copilot Business or Copilot Enterprise data to train models.",
+   "Incorrect: a new conversation gives the model the same training data and no new information about version 5, so the answers stay based on version 4. Starting fresh helps when old chat history misleads Copilot."
+  ],
+  "ref": "https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering"
+ },
+ {
+  "id": "3.2.2-10",
+  "obj": "3.2.2",
+  "difficulty": "medium",
+  "type": "single",
+  "stem": "Developers at Coho Winery give their pull requests titles such as updates and write commit messages such as wip and fix. When they type pull request descriptions on GitHub.com, Copilot text completion suggests vague sentences that do not describe the changes. The pull requests are small, and the developers want to keep writing descriptions with text completion.\n\nWhat should the team do to improve the suggestions?",
+  "choices": [
+   "Write descriptive pull request titles and commit messages.",
+   "Split each pull request into several smaller pull requests.",
+   "Add a description template to the custom instructions file.",
+   "Generate a Copilot pull request summary for each change."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A model can only work with the context it receives. Pull request text completion builds its prompt from the pull request title, existing description text, commit titles, partial diffs, and recently viewed pull request and issue titles. When most of that input is vague, the suggestion is vague too, so improving the input is the fix.",
+  "rationale": [
+   "Correct: GitHub states that the quality of pull request text completion depends on the pull request title, commit messages, and text already in the description. Clear, descriptive titles and commit messages give the model better context and more relevant suggestions.",
+   "Incorrect: very large pull requests can reduce quality, because some content may not fit in the API call. These pull requests are already small, so splitting them does not address the vague titles and commit messages.",
+   "Incorrect: pull request text completion uses a simple-prompt flow built from the pull request content and recently viewed titles. Custom instructions are used by features such as Copilot Chat, Copilot code review, and Copilot cloud agent, not listed as an input here.",
+   "Incorrect: a pull request summary is a separate feature that builds a summary from the code diffs on request. It can help reviewers, but the team wants to keep writing descriptions with text completion."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/inline-suggestions"
+ },
+ {
+  "id": "3.2.2-11",
+  "obj": "3.2.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Woodgrove Bank's repository custom instructions tell Copilot to use parameterized queries for all database access. Developers use Copilot Chat in agent mode in Visual Studio Code. Most generated code follows the rule, but a security review finds two recent changes from agent mode that build SQL statements by string concatenation. The security team requires that no code that breaks the rule is merged.\n\nWhat should you recommend?",
+  "choices": [
+   "Keep the instruction as guidance, and enforce the rule with an automated check such as code scanning.",
+   "Repeat the rule in capital letters at the top of the instructions file, so Copilot cannot overlook it.",
+   "Move the rule into a prompt file that developers run before they ask agent mode for each change.",
+   "Remove the instruction, and rely on Copilot code review to flag concatenated SQL in each pull request."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Instructions shape what the model generates, but an LLM is non-deterministic: GitHub warns that Copilot may not follow custom instructions the same way every time, and that instructions do not guarantee compliance with a policy. A hard requirement therefore needs a deterministic control outside the model, such as automated tests, linting, or code scanning, with the instructions kept to improve the first draft.",
+  "rationale": [
+   "Correct: the instruction still improves most output, but GitHub states that custom instructions do not guarantee that generated content complies with a policy. An automated check such as code scanning or a linter catches violations every time, which meets the requirement that none are merged.",
+   "Incorrect: louder wording might change how often the model follows the rule, but it cannot remove the non-determinism. Copilot can still miss the rule, so the requirement that no violating code is merged is not met.",
+   "Incorrect: a prompt file must be run on purpose and is still guidance to the same non-deterministic model. It suits reusable task prompts, not enforcing a security rule on every change.",
+   "Incorrect: Copilot code review can miss problems and is itself AI output that needs human judgment. Dropping the instruction also makes violations more likely; code review supplements, rather than replaces, deterministic checks."
+  ],
+  "ref": "https://docs.github.com/en/copilot/concepts/prompting-and-context/custom-instructions"
+ },
+ {
+  "id": "3.2.2-12",
+  "obj": "3.2.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "Developers at Contoso Suites use Copilot Business. The company built an internal Java framework named Atlas that has never been published outside the company. Last month, the team released Atlas 3, which renamed most of the API. In the orders service, which has not been migrated yet, GitHub Copilot inline suggestions keep using Atlas 2 calls, even in new files. A developer has three Atlas 2 classes from the service open in editor tabs.\n\nWhich explanation should you give the developer?",
+  "choices": [
+   "Copilot follows the Atlas 2 code in the open tabs, because those files are part of its context.",
+   "The model was trained before Atlas 3 was released, so it knows Atlas 2 but not Atlas 3.",
+   "Duplication detection hides Atlas 3 calls, because they match code in public repositories.",
+   "Repository indexing is not finished, so inline suggestions still use an older version of the index."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Two root causes are easy to confuse. A training cutoff explains gaps for public technologies that changed after the model was trained. A private framework was never in the training data at all, so whatever Copilot knows about it comes from the context: the code around the cursor and snippets from open tabs. Here the context is full of Atlas 2, so the fix is to bring Atlas 3 code or the migration notes into the context.",
+  "rationale": [
+   "Correct: inline suggestions combine the surrounding code with context such as snippets from open tabs. The only Atlas code Copilot can see is Atlas 2 code, so it suggests Atlas 2 calls. Opening Atlas 3 examples and closing the Atlas 2 tabs changes the result.",
+   "Incorrect: a training cutoff explains outdated suggestions for public frameworks. Atlas has never been published, so it is not in the public training data, and GitHub does not train models on Copilot Business data. No version of Atlas comes from the model's training.",
+   "Incorrect: duplication detection compares suggestions with public code on GitHub. Atlas is private, so its calls cannot match public code, and the filter does not explain why Atlas 2 calls appear.",
+   "Incorrect: the semantic code search index is used by Copilot Chat and Copilot cloud agent, not by inline suggestions, and it is updated automatically. Indexing does not explain inline suggestions that follow the open files."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/inline-suggestions"
+ },
+ {
+  "id": "3.2.2-13",
+  "obj": "3.2.2",
+  "difficulty": "hard",
+  "type": "single",
+  "stem": "A developer at Humongous Insurance has a Java integration test that fails only on the developer's computer, where it runs against a local database in a container. In ask mode, Copilot Chat in Visual Studio Code gives general advice about flaky tests. The developer wants Copilot to base its diagnosis on what actually happens when the test runs, and must approve every command before it runs.\n\nWhat should the developer do?",
+  "choices": [
+   "Use agent mode to run and diagnose the test, and approve each command.",
+   "Assign the problem to Copilot cloud agent, which runs the tests in its own environment.",
+   "Stay in ask mode, and attach the test file and the class under test as references.",
+   "Switch to agent mode, and let terminal commands run automatically for this task."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A language model has no runtime knowledge of your system; it reasons from the text and code in its context. Agentic experiences narrow that gap with tools: agent mode can run commands, read their output, and iterate, so runtime facts enter the context. Where those tools run, and who approves them, decides whether the result reflects your environment and stays under your control.",
+  "rationale": [
+   "Correct: in agent mode, Copilot offers terminal commands and iterates on the results, so the real test output becomes context for the diagnosis. By default you confirm or reject each command before it runs, which meets the approval requirement.",
+   "Incorrect: Copilot cloud agent works in its own ephemeral environment on GitHub, which does not have the developer's local database container. The failure happens only on the developer's computer, so the agent would not see it.",
+   "Incorrect: attaching files adds code context, but not what happens when the test runs against the local database. Ask mode answers without running anything, so the diagnosis would still be based on code alone.",
+   "Incorrect: agent mode would see the real output, but commands that run automatically skip the approval that the developer requires. Auto-approval suits trusted, low-risk commands, not this requirement."
+  ],
+  "ref": "https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/use-copilot-agents/use-agent-mode"
+ },
+ {
+  "id": "3.2.2-14",
+  "obj": "3.2.2",
+  "difficulty": "hard",
+  "type": "multi",
+  "stem": "The platform team at Contoso Pharmaceuticals collects five observations about GitHub Copilot. The team lead wants to separate problems caused by the model's training data from problems caused by the context that Copilot received, because the fixes differ.\n\nWhich two observations should the team lead attribute mainly to the training data? Each correct answer presents part of the solution.",
+  "choices": [
+   "Suggestions for a lab scripting language that is rare outside the industry are weaker than for JavaScript.",
+   "Chat answers about a testing library released last month describe its predecessor's features.",
+   "Suggestions copy a misspelled variable name from a file that is open in another editor tab.",
+   "Pull request description suggestions miss several changes in a pull request with thousands of changed lines.",
+   "Copilot Chat keeps applying a requirement that the developer withdrew earlier in the same long conversation."
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explanation": "Diagnose a limitation by its root cause. Training data sets what the model knows in general: languages and frameworks with little public code, or that appeared recently, get weaker results. Context is what the model sees for one request: open tabs, chat history, and the pull request content that fits in the call. Training data gaps are fixed by supplying knowledge in context and by careful review; context problems are fixed by curating the context.",
+  "rationale": [
+   "Correct: suggestion quality for each language depends on the volume and diversity of its training data. A language that is rarely used has little public code, so weaker results compared with a well-represented language such as JavaScript come from the training data.",
+   "Correct: the model's knowledge comes from training data collected before the library was released, and newer technologies get less accurate results. Describing the predecessor is the model filling the gap with what it learned.",
+   "Incorrect: snippets from open tabs are part of the context for inline suggestions, so a misspelling in an open file can be repeated. Fix it by correcting the file or closing irrelevant tabs, not by addressing training data.",
+   "Incorrect: for very large pull requests, some content that text completion relies on may not fit into the API call. Missing changes therefore come from limited context, not from what the model learned.",
+   "Incorrect: conversational surfaces use the chat history as context, so an earlier requirement can keep influencing answers. Start a new conversation or remove the outdated turns to fix it."
+  ],
+  "ref": "https://docs.github.com/en/copilot/responsible-use/inline-suggestions"
+ }
+]
